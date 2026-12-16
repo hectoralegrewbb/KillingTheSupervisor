@@ -1,9 +1,13 @@
 // Escena de combate (overlay sobre la planta pausada). Conecta CombatSystem
-// (lógica) con CombatView (animaciones) y CombatMenu (input).
+// (lógica) con CombatView (animaciones) y CombatMenu (input). Mientras dura, el
+// cambio de tamaño de pantalla queda en espera (se aplica al volver a la planta).
 import { CombatSystem } from '../systems/combatSystem.js';
 import { palette } from '../ui/theme.js';
+import { holdResize } from '../ui/screen.js';
+import { transitionTo } from '../ui/transitions.js';
 import { CombatView } from './combatView.js';
 import { CombatMenu } from './combatMenu.js';
+import { computeCombatLayout } from './combatLayout.js';
 
 const fastForwardFactor = 0.25;
 
@@ -20,11 +24,14 @@ export class CombatScene extends Phaser.Scene {
   }
 
   create() {
+    holdResize(this);
     const incident = this.incidentId ? this.session.incidents.byId(this.incidentId) : null;
+    const layout = computeCombatLayout(this.scale.width, this.scale.height);
     this.combat = new CombatSystem({ session: this.session, incident, interceptArchetypeId: this.interceptArchetypeId });
-    this.view = new CombatView(this, this.combat);
+    this.view = new CombatView(this, this.combat, layout);
     this.menu = new CombatMenu(this, this.combat, {
       view: this.view,
+      area: layout.menuArea,
       onAction: (actionId, targetSlot) => this.playTurn(actionId, targetSlot),
       onInfo: (text) => this.view.addLog(text, palette.red),
     });
@@ -85,9 +92,11 @@ export class CombatScene extends Phaser.Scene {
     this.finished = true;
     const result = { outcome: this.combat.outcome, incidentId: this.incidentId, intercept: this.combat.isIntercept };
     this.time.delayedCall(200, () => {
-      this.onComplete?.(result);
-      this.scene.resume('plant');
-      this.scene.stop();
+      transitionTo(this, () => {
+        this.onComplete?.(result);
+        this.scene.resume('plant');
+        this.scene.stop();
+      }, { kind: 'wipe' });
     });
   }
 }

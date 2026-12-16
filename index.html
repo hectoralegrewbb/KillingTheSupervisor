@@ -38,30 +38,6 @@
       image-rendering: pixelated;
       image-rendering: crisp-edges;
     }
-    #rotateHint {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 10;
-      background: #14161f;
-      color: #f2c230;
-      font-family: 'PressStart', monospace;
-      font-size: 14px;
-      line-height: 2;
-      text-align: center;
-      padding: 40% 24px 0;
-      box-sizing: border-box;
-    }
-    #rotateHint small {
-      display: block;
-      color: #9aa3b8;
-      font-family: 'VT323', monospace;
-      font-size: 22px;
-      margin-top: 16px;
-    }
-    @media (orientation: portrait) and (pointer: coarse) {
-      #rotateHint { display: block; }
-    }
     /* Precarga de fuentes para que el canvas las tenga listas */
     .fontWarmup { position: absolute; left: -999px; visibility: hidden; }
     .fontWarmup.pressStart { font-family: 'PressStart'; }
@@ -70,7 +46,6 @@
 </head>
 <body>
   <div id="gameRoot"></div>
-  <div id="rotateHint">GIRÁ EL CELULAR<small>La planta es ancha, como la paciencia del supervisor no.</small></div>
   <span class="fontWarmup pressStart">.</span>
   <span class="fontWarmup vt">.</span>
   <script src="lib/phaser.min.js"></script>

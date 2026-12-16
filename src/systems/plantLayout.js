@@ -1,6 +1,7 @@
-// Traduce la planta modular a coordenadas de mundo (tiles de 16px). El mundo puede
-// ser más grande que la pantalla: el mapa se ve por un viewport de 500x336 a la
-// izquierda del panel de alarmas y la cámara lo recorre.
+// Traduce la planta modular a coordenadas de mundo (tiles de 16px). El mundo no
+// depende de la pantalla: arranca en (0,0) y la cámara lo muestra por el
+// rectángulo del mapa (CameraController.setViewport), así rotar o cambiar el
+// tamaño de la ventana no obliga a rearmar la planta.
 //
 // Estructura: silos a la izquierda, pasillo vertical izquierdo, líneas horizontales
 // de largo variable (cada una con su pasillo arriba), pasillo vertical derecho al
@@ -8,8 +9,6 @@
 
 export const tileSize = 16;
 export const machineHeight = 24;
-export const mapViewport = { x: 0, y: 24, width: 500, height: 336 };
-const screenSize = { width: 640, height: 360 };
 
 const layoutConfig = {
   siloBoxX: 6,
@@ -26,7 +25,7 @@ const layoutConfig = {
   bottomMargin: 6,
 };
 
-export function computeLayout(plant, viewport = mapViewport) {
+export function computeLayout(plant) {
   const config = layoutConfig;
   const lineCount = plant.lines.length;
   const longestLine = Math.max(...plant.lines.map((line) => line.lengthTiles));
@@ -35,9 +34,8 @@ export function computeLayout(plant, viewport = mapViewport) {
   const worldWidth = rightAisleOffset + config.rightMargin;
   const worldHeight = config.topMargin + rowsHeight + config.tallerGap + config.tallerHeight + config.bottomMargin;
 
-  // Si el mundo es más chico que el viewport, se centra y la cámara no se mueve.
-  const originX = viewport.x + Math.max(0, Math.floor((viewport.width - worldWidth) / 2));
-  const originY = viewport.y + Math.max(0, Math.floor((viewport.height - worldHeight) / 2));
+  const originX = 0;
+  const originY = 0;
   const world = { x: originX, y: originY, width: worldWidth, height: worldHeight };
   const leftAisleX = originX + config.leftAisleOffset;
   const rightAisleX = originX + rightAisleOffset;
@@ -114,15 +112,7 @@ export function computeLayout(plant, viewport = mapViewport) {
   taller.servicePoint = { x: leftAisleX, y: Math.round(taller.y + taller.height / 2) };
 
   return {
-    viewport,
     world,
-    scrollable: worldWidth > viewport.width || worldHeight > viewport.height,
-    cameraBounds: {
-      x: 0,
-      y: 0,
-      width: Math.max(screenSize.width, originX + worldWidth + (screenSize.width - viewport.x - viewport.width)),
-      height: Math.max(screenSize.height, originY + worldHeight + (screenSize.height - viewport.y - viewport.height)),
-    },
     leftAisleX,
     rightAisleX,
     lineStartX,

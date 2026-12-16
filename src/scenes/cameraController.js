@@ -1,7 +1,8 @@
 // Cámara del mapa de planta: arrastrar para mover (táctil o mouse), rueda y
 // flechas en PC, seguir al técnico y centrar en un punto. El mapa se ve por un
-// viewport a la izquierda del panel de alarmas, así que el "centro" útil no es
-// el centro de la pantalla: se compensa con un offset.
+// rectángulo de la pantalla (al lado o arriba del panel), así que el "centro"
+// útil no es el centro de la pantalla: se compensa con un offset. Si el mundo
+// entra entero en el rectángulo, queda centrado y la cámara no se mueve.
 
 const dragThreshold = 8;
 const followLerp = 0.12;
@@ -10,30 +11,43 @@ const wheelFactor = 0.6;
 const dragGraceMs = 80;
 
 export class CameraController {
-  constructor(scene, layout) {
+  constructor(scene, world) {
     this.scene = scene;
-    this.layout = layout;
+    this.world = world;
     this.camera = scene.cameras.main;
-    this.enabled = layout.scrollable;
+    this.enabled = false;
     this.locked = false;
     this.following = false;
     this.drag = null;
     this.lastDragEndedAt = -Infinity;
-    const viewport = layout.viewport;
-    // Diferencia entre el centro de la cámara y el centro del viewport del mapa.
-    this.offset = {
-      x: this.camera.width / 2 - (viewport.x + viewport.width / 2),
-      y: this.camera.height / 2 - (viewport.y + viewport.height / 2),
-    };
-    const bounds = layout.cameraBounds;
-    this.camera.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);
-    if (this.enabled) this.bindInput();
+    this.viewport = { x: 0, y: 0, width: this.camera.width, height: this.camera.height };
+    this.offset = { x: 0, y: 0 };
+    this.bindInput();
+  }
+
+  // Recalcula límites y offset para un nuevo rectángulo de mapa (al crear y al rotar).
+  setViewport(rect) {
+    const camera = this.camera;
+    const { width, height } = this.scene.scale;
+    if (camera.width !== width || camera.height !== height) camera.setSize(width, height);
+    const world = this.world;
+    this.viewport = { ...rect };
+    const scrollX = world.width > rect.width;
+    const scrollY = world.height > rect.height;
+    this.enabled = scrollX || scrollY;
+    const boundsX = scrollX ? world.x - rect.x : Math.round(world.x + world.width / 2 - (rect.x + rect.width / 2));
+    const boundsY = scrollY ? world.y - rect.y : Math.round(world.y + world.height / 2 - (rect.y + rect.height / 2));
+    const boundsWidth = scrollX ? world.width - rect.width + width : width;
+    const boundsHeight = scrollY ? world.height - rect.height + height : height;
+    camera.setBounds(boundsX, boundsY, boundsWidth, boundsHeight);
+    this.offset = { x: width / 2 - (rect.x + rect.width / 2), y: height / 2 - (rect.y + rect.height / 2) };
+    if (this.following) camera.setFollowOffset(-this.offset.x, -this.offset.y);
   }
 
   bindInput() {
     const input = this.scene.input;
     input.on('pointerdown', (pointer) => {
-      if (this.locked || !this.isInViewport(pointer)) return;
+      if (!this.enabled || this.locked || !this.isInViewport(pointer)) return;
       this.drag = { startX: pointer.x, startY: pointer.y, scrollX: this.camera.scrollX, scrollY: this.camera.scrollY, active: false };
     });
     input.on('pointermove', (pointer) => {
@@ -51,7 +65,7 @@ export class CameraController {
       this.drag = null;
     });
     input.on('wheel', (pointer, objects, deltaX, deltaY) => {
-      if (this.locked || !this.isInViewport(pointer)) return;
+      if (!this.enabled || this.locked || !this.isInViewport(pointer)) return;
       this.stopFollow();
       this.camera.setScroll(this.camera.scrollX + deltaX * wheelFactor, this.camera.scrollY + deltaY * wheelFactor);
     });
@@ -59,7 +73,7 @@ export class CameraController {
   }
 
   isInViewport(pointer) {
-    const viewport = this.layout.viewport;
+    const viewport = this.viewport;
     return pointer.x >= viewport.x && pointer.x < viewport.x + viewport.width && pointer.y >= viewport.y && pointer.y < viewport.y + viewport.height;
   }
 
@@ -84,7 +98,6 @@ export class CameraController {
   }
 
   follow(sprite) {
-    if (!this.enabled) return;
     this.camera.startFollow(sprite, true, followLerp, followLerp, -this.offset.x, -this.offset.y);
     this.following = true;
   }
@@ -96,17 +109,23 @@ export class CameraController {
   }
 
   centerOn(point, duration = 0) {
-    if (!this.enabled) return;
     this.stopFollow();
     const x = point.x + this.offset.x;
     const y = point.y + this.offset.y;
-    if (duration > 0) this.camera.pan(x, y, duration, 'Sine.easeInOut', true);
+    if (duration > 0 && this.enabled) this.camera.pan(x, y, duration, 'Sine.easeInOut', true);
     else this.camera.centerOn(x, y);
   }
 
-  // Rectángulo del mundo visible dentro del viewport del mapa.
+  // Lleva la cámara a la otra punta del mundo (para el paneo de presentación).
+  jumpToFarEnd() {
+    const bounds = this.camera.getBounds();
+    this.stopFollow();
+    this.camera.setScroll(bounds.x + Math.max(0, bounds.width - this.camera.width), bounds.y);
+  }
+
+  // Rectángulo del mundo visible dentro del rectángulo del mapa.
   get visibleWorldRect() {
-    const viewport = this.layout.viewport;
+    const viewport = this.viewport;
     return { x: this.camera.scrollX + viewport.x, y: this.camera.scrollY + viewport.y, width: viewport.width, height: viewport.height };
   }
 }

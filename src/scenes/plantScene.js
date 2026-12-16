@@ -1,23 +1,28 @@
 // Escena principal del día: presentación de la planta sorpresa, reloj del turno,
 // fallas, el técnico caminando por los pasillos (con cámara y minimapa si la
 // planta no entra en pantalla) y cada llegada a una falla abre el combate.
+// Responsive: el mundo no cambia; al rotar se recalculan cámara, HUD y minimapa.
 import { computeLayout, listWanderPoints, incidentServicePoint } from '../systems/plantLayout.js';
 import { planRoute } from '../systems/routePlanner.js';
 import { createRng } from '../core/rng.js';
 import { techBalance, interceptBalance } from '../config/balance.js';
 import { wandererPool } from '../data/enemies.js';
 import { shiftStartLines, shiftEndLines } from '../data/flavor.js';
-import { palette, textStyle, css, gameWidth, gameHeight } from '../ui/theme.js';
-import { PixelButton, createPanel, fixToCamera } from '../ui/uiKit.js';
+import { palette } from '../ui/theme.js';
+import { createCardOverlay } from '../ui/uiKit.js';
+import { onScreenResize } from '../ui/screen.js';
+import { transitionTo, whenRevealed } from '../ui/transitions.js';
 import { sfx, haptic } from '../ui/sfx.js';
 import { PlantView } from './plantView.js';
 import { HudView } from './hudView.js';
 import { Walker } from './walker.js';
 import { CameraController } from './cameraController.js';
 import { MinimapView } from './minimapView.js';
+import { computePlantScreen } from './plantScreenLayout.js';
 
 const wandererSpeedFactor = 0.55;
 const revealPanMs = 2600;
+const endShiftHoldMs = 2000;
 
 export class PlantScene extends Phaser.Scene {
   constructor() {
@@ -32,9 +37,12 @@ export class PlantScene extends Phaser.Scene {
   create() {
     const session = this.session;
     this.layout = computeLayout(session.plant);
+    this.screenLayout = computePlantScreen(this.scale.width, this.scale.height);
     this.plantView = new PlantView(this, session, this.layout);
     this.plantView.onMachineClick = (machineId) => this.handleMachineClick(machineId);
-    this.hud = new HudView(this, session, {
+    this.cameraController = new CameraController(this, this.layout.world);
+    this.cameraController.setViewport(this.screenLayout.map);
+    this.hud = new HudView(this, session, this.screenLayout, {
       onAlarmSelected: (incident) => this.sendTechTo(incident),
       onPause: () => this.setPaused(true),
     });
@@ -43,14 +51,14 @@ export class PlantScene extends Phaser.Scene {
     this.wanderRng = createRng(`${session.seed}:pasillos`);
     this.wanderPoints = listWanderPoints(this.layout);
     this.wanderers = this.createWanderers(techSpeed * wandererSpeedFactor);
-    this.cameraController = new CameraController(this, this.layout);
-    this.minimap = new MinimapView(this, session, this.layout, this.cameraController);
+    this.minimap = new MinimapView(this, session, this.layout, this.cameraController, this.screenLayout.minimap);
 
     this.targetIncidentId = null;
     this.started = false;
     this.inCombat = false;
     this.ended = false;
     this.paused = false;
+    this.overlayKind = null;
     this.overlayItems = [];
 
     const unsubscribers = [
@@ -65,6 +73,7 @@ export class PlantScene extends Phaser.Scene {
       unsubscribers.forEach((unsubscribe) => unsubscribe());
       this.game.events.off('hidden', onHidden);
     });
+    onScreenResize(this, () => this.relayout());
 
     this.cameraController.centerOn(this.layout.taller.servicePoint);
     this.hud.update(0, 'Esperando que fiches...');
@@ -85,30 +94,92 @@ export class PlantScene extends Phaser.Scene {
     return wanderers;
   }
 
-  // ---------- Presentación: la planta es sorpresa hasta acá ----------
+  // ---------- Pantalla adaptable ----------
 
-  showIntro() {
+  relayout() {
+    this.screenLayout = computePlantScreen(this.scale.width, this.scale.height);
+    this.cameraController.setViewport(this.screenLayout.map);
+    this.hud.relayout(this.screenLayout, this.started ? this.describeTechStatus() : 'Esperando que fiches...');
+    this.minimap.destroy();
+    this.minimap = new MinimapView(this, this.session, this.layout, this.cameraController, this.screenLayout.minimap);
+    if (this.overlayKind) this.showOverlay(this.overlayKind);
+  }
+
+  // ---------- Tarjetas (presentación, pausa, fin de turno) ----------
+
+  showOverlay(kind) {
+    this.clearOverlay();
+    this.overlayKind = kind;
+    const builders = { intro: () => this.buildIntroCard(), pause: () => this.buildPauseCard(), end: () => this.buildEndCard() };
+    this.overlayItems = builders[kind]();
+  }
+
+  clearOverlay() {
+    this.overlayItems.forEach((item) => item.destroy());
+    this.overlayItems = [];
+    this.overlayKind = null;
+  }
+
+  buildIntroCard() {
     const session = this.session;
     const plant = session.plant;
     const longestOven = Math.max(0, ...plant.machines.filter((machine) => machine.stage === 'horno').map((machine) => machine.modules));
-    const centerX = this.layout.viewport.x + this.layout.viewport.width / 2;
+    return createCardOverlay(this, {
+      area: this.screenLayout.map,
+      width: 390,
+      shade: 0.5,
+      blocks: [
+        { text: `DÍA ${session.day}`, kind: 'huge', color: palette.yellow },
+        { text: plant.company.name, kind: 'bodyLarge', color: palette.yellow, gap: 10 },
+        { text: `"${plant.company.slogan}"`, color: palette.muted, gap: 2 },
+        { text: `PLANTA ${plant.sizeLabel} · ${plant.lines.length} LÍNEAS`, kind: 'label', color: palette.blue, gap: 10 },
+        { text: `${plant.shiftType.label} ${session.clock.formatRange()} · horno más largo: ${longestOven} módulos`, gap: 6 },
+        { text: this.describeDifficulty(), color: session.day > 1 ? palette.amber : palette.green, gap: 4 },
+      ],
+      buttons: [{ label: '¡A FICHAR!', labelKind: 'title', accent: palette.green, width: 200, onClick: () => this.startShift() }],
+    });
+  }
+
+  buildPauseCard() {
+    return createCardOverlay(this, {
+      area: this.screenLayout.map,
+      width: 280,
+      shade: 0.8,
+      blocks: [
+        { text: 'PAUSA', kind: 'title', color: palette.yellow },
+        { text: 'El supervisor no sabe que paraste.', color: palette.muted, gap: 8 },
+      ],
+      buttons: [
+        { label: 'SEGUIR', accent: palette.green, onClick: () => this.setPaused(false) },
+        { label: 'SALIR AL MENÚ', accent: palette.red, onClick: () => this.exitToMenu() },
+      ],
+    });
+  }
+
+  buildEndCard() {
+    return createCardOverlay(this, {
+      area: { x: 0, y: 0, width: this.scale.width, height: this.scale.height },
+      width: 420,
+      shade: 0.65,
+      blocks: [
+        { text: '¡FIN DEL TURNO!', kind: 'huge', color: palette.yellow },
+        { text: this.endLine, kind: 'bodyLarge', gap: 12 },
+      ],
+    });
+  }
+
+  // ---------- Presentación: la planta es sorpresa hasta acá ----------
+
+  showIntro() {
     this.cameraController.locked = true;
-    this.overlayItems = [
-      fixToCamera(this.add.rectangle(0, 0, gameWidth, gameHeight, palette.bgDeep, 0.5).setOrigin(0).setDepth(200).setInteractive()),
-      createPanel(this, centerX - 195, 62, 390, 230, { depth: 201, fixed: true }),
-      fixToCamera(this.add.text(centerX, 92, `DÍA ${session.day}`, textStyle('huge')).setOrigin(0.5).setDepth(202)),
-      fixToCamera(this.add.text(centerX, 126, plant.company.name, textStyle('bodyLarge', { color: css(palette.yellow) })).setOrigin(0.5).setDepth(202)),
-      fixToCamera(this.add.text(centerX, 147, `"${plant.company.slogan}"`, textStyle('body', { color: css(palette.muted) })).setOrigin(0.5).setDepth(202)),
-      fixToCamera(this.add.text(centerX, 172, `PLANTA ${plant.sizeLabel} · ${plant.lines.length} LÍNEAS`, textStyle('label', { color: css(palette.blue) })).setOrigin(0.5).setDepth(202)),
-      fixToCamera(this.add.text(centerX, 190, `${plant.shiftType.label} ${session.clock.formatRange()} · horno más largo: ${longestOven} módulos`, textStyle('body')).setOrigin(0.5).setDepth(202)),
-      fixToCamera(this.add.text(centerX, 210, this.describeDifficulty(), textStyle('body', { color: css(session.day > 1 ? palette.amber : palette.green) })).setOrigin(0.5).setDepth(202)),
-      new PixelButton(this, { x: centerX - 100, y: 236, width: 200, height: 36, label: '¡A FICHAR!', labelKind: 'title', accent: palette.green, depth: 203, fixed: true, onClick: () => this.startShift() }),
-    ];
-    if (this.layout.scrollable) {
-      // Paneo de revelación: arranca en la otra punta de la planta y vuelve al taller.
-      this.cameras.main.setScroll(this.layout.cameraBounds.width, 0);
-      this.cameraController.centerOn(this.layout.taller.servicePoint, revealPanMs);
-    }
+    this.showOverlay('intro');
+    if (!this.cameraController.enabled) return;
+    // Paneo de revelación: arranca en la otra punta y vuelve al taller cuando se
+    // termina la pantalla de carga (si no, se haría a escondidas debajo).
+    this.cameraController.jumpToFarEnd();
+    whenRevealed(this, () => {
+      if (!this.started) this.cameraController.centerOn(this.layout.taller.servicePoint, revealPanMs);
+    });
   }
 
   describeDifficulty() {
@@ -123,11 +194,6 @@ export class PlantScene extends Phaser.Scene {
     this.cameraController.locked = false;
     sfx.unlock();
     this.hud.toast(this.wanderRng.pick(shiftStartLines), palette.yellow, 2600);
-  }
-
-  clearOverlay() {
-    this.overlayItems.forEach((item) => item.destroy());
-    this.overlayItems = [];
   }
 
   // ---------- Loop ----------
@@ -224,13 +290,16 @@ export class PlantScene extends Phaser.Scene {
   startCombat({ incident = null, interceptArchetypeId = null }) {
     this.inCombat = true;
     this.cameraController.locked = true;
-    this.scene.launch('combat', {
-      session: this.session,
-      incidentId: incident ? incident.id : null,
-      interceptArchetypeId,
-      onComplete: (result) => this.onCombatComplete(result),
-    });
-    this.scene.pause();
+    const launch = () => {
+      this.scene.launch('combat', {
+        session: this.session,
+        incidentId: incident ? incident.id : null,
+        interceptArchetypeId,
+        onComplete: (result) => this.onCombatComplete(result),
+      });
+      this.scene.pause();
+    };
+    transitionTo(this, launch, { kind: 'wipe', title: incident ? '¡AVERÍA!' : '¡TE CORTAN EL PASO!' });
   }
 
   onCombatComplete(result) {
@@ -278,17 +347,12 @@ export class PlantScene extends Phaser.Scene {
     if (this.ended || !this.started) return;
     this.paused = paused;
     this.cameraController.locked = paused;
-    this.clearOverlay();
-    if (!paused) return;
-    const centerX = gameWidth / 2;
-    this.overlayItems = [
-      fixToCamera(this.add.rectangle(0, 0, gameWidth, gameHeight, palette.bgDeep, 0.8).setOrigin(0).setDepth(200).setInteractive()),
-      createPanel(this, centerX - 130, 110, 260, 140, { depth: 201, fixed: true }),
-      fixToCamera(this.add.text(centerX, 130, 'PAUSA', textStyle('title')).setOrigin(0.5).setDepth(202)),
-      fixToCamera(this.add.text(centerX, 152, 'El supervisor no sabe que paraste.', textStyle('body', { color: css(palette.muted) })).setOrigin(0.5).setDepth(202)),
-      new PixelButton(this, { x: centerX - 110, y: 176, width: 220, height: 28, label: 'SEGUIR', accent: palette.green, depth: 203, fixed: true, onClick: () => this.setPaused(false) }),
-      new PixelButton(this, { x: centerX - 110, y: 212, width: 220, height: 28, label: 'SALIR AL MENÚ', sublabel: '', accent: palette.red, depth: 203, fixed: true, onClick: () => this.scene.start('menu', { fromGame: true }) }),
-    ];
+    if (paused) this.showOverlay('pause');
+    else this.clearOverlay();
+  }
+
+  exitToMenu() {
+    transitionTo(this, () => this.scene.start('menu', { fromGame: true }), { kind: 'fade' });
   }
 
   endShift() {
@@ -297,9 +361,10 @@ export class PlantScene extends Phaser.Scene {
     this.cameraController.locked = true;
     sfx.play('siren');
     haptic([100, 60, 100]);
-    fixToCamera(this.add.rectangle(0, 0, gameWidth, gameHeight, palette.bgDeep, 0.65).setOrigin(0).setDepth(200));
-    fixToCamera(this.add.text(gameWidth / 2, gameHeight / 2 - 14, '¡FIN DEL TURNO!', textStyle('huge')).setOrigin(0.5).setDepth(201));
-    fixToCamera(this.add.text(gameWidth / 2, gameHeight / 2 + 18, this.wanderRng.pick(shiftEndLines), textStyle('bodyLarge')).setOrigin(0.5).setDepth(201));
-    this.time.delayedCall(2000, () => this.scene.start('report', { report: this.session.buildReport(), run: this.run }));
+    this.endLine = this.wanderRng.pick(shiftEndLines);
+    this.showOverlay('end');
+    this.time.delayedCall(endShiftHoldMs, () => {
+      transitionTo(this, () => this.scene.start('report', { report: this.session.buildReport(), run: this.run }), { kind: 'loader', title: 'CERRANDO EL TURNO' });
+    });
   }
 }

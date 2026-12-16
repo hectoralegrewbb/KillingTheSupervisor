@@ -1,23 +1,24 @@
-// Minimapa (fijo a la cámara) para plantas más grandes que la pantalla: líneas
+// Minimapa (fijo a la cámara) para plantas más grandes que el mapa visible: líneas
 // coloreadas por estado, fallas titilando, técnico, gente en los pasillos y el
 // recuadro de lo que se está viendo. Tocarlo o arrastrarlo mueve la cámara.
+// Se ubica en el rectángulo que le pasa la escena y se rearma al rotar.
 import { palette, stateColors } from '../ui/theme.js';
 import { createPanel, fixToCamera } from '../ui/uiKit.js';
 import { incidentServicePoint } from '../systems/plantLayout.js';
 
-const box = { x: 390, y: 292, width: 106, height: 64 };
 const padding = 4;
 const redrawSeconds = 0.12;
 
 export class MinimapView {
-  constructor(scene, session, layout, cameraController) {
+  constructor(scene, session, layout, cameraController, box) {
     this.scene = scene;
     this.session = session;
     this.layout = layout;
     this.cameraController = cameraController;
-    this.enabled = layout.scrollable;
+    this.enabled = cameraController.enabled;
     this.timer = redrawSeconds;
     this.blink = false;
+    this.objects = [];
     if (!this.enabled) return;
 
     const { world } = layout;
@@ -28,9 +29,10 @@ export class MinimapView {
       x: box.x + padding + (innerWidth - world.width * this.scale) / 2,
       y: box.y + padding + (innerHeight - world.height * this.scale) / 2,
     };
-    createPanel(scene, box.x, box.y, box.width, box.height, { fill: palette.bgDeep, alpha: 0.88, depth: 70, fixed: true });
+    this.objects.push(createPanel(scene, box.x, box.y, box.width, box.height, { fill: palette.bgDeep, alpha: 0.88, depth: 70, fixed: true }));
     this.graphics = fixToCamera(scene.add.graphics().setDepth(71));
     const zone = fixToCamera(scene.add.zone(box.x, box.y, box.width, box.height).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(72));
+    this.objects.push(this.graphics, zone);
     const navigate = (pointer, localX, localY, event) => {
       event?.stopPropagation();
       if (this.cameraController.locked) return;
@@ -84,9 +86,21 @@ export class MinimapView {
     graphics.fillStyle(palette.yellow, 1);
     graphics.fillRect(techPoint.x - 1.5, techPoint.y - 1.5, 3, 3);
 
+    // Recuadro de lo visible, recortado al mundo (la vista puede ser más alta que la planta).
     const view = this.cameraController.visibleWorldRect;
-    const topLeft = this.toMini(view.x, view.y);
+    const { world } = this.layout;
+    const left = Math.max(world.x, view.x);
+    const top = Math.max(world.y, view.y);
+    const right = Math.min(world.x + world.width, view.x + view.width);
+    const bottom = Math.min(world.y + world.height, view.y + view.height);
+    const topLeft = this.toMini(left, top);
     graphics.lineStyle(1, palette.text, 0.8);
-    graphics.strokeRect(topLeft.x, topLeft.y, view.width * this.scale, view.height * this.scale);
+    graphics.strokeRect(topLeft.x, topLeft.y, Math.max(1, (right - left) * this.scale), Math.max(1, (bottom - top) * this.scale));
+  }
+
+  destroy() {
+    this.objects.forEach((object) => object.destroy());
+    this.objects = [];
+    this.enabled = false;
   }
 }

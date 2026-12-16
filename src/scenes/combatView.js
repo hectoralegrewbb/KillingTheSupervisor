@@ -1,6 +1,7 @@
 // Vista del combate: escenario, técnico, máquina, enemigos, barras y log.
 // Cada evento de CombatSystem tiene su animación; playEvent devuelve una promesa.
-import { palette, textStyle, css, gameWidth, gameHeight } from '../ui/theme.js';
+// Todas las posiciones salen de combatLayout (horizontal o vertical).
+import { palette, textStyle, css } from '../ui/theme.js';
 import { PixelBar, createPanel, floatText, speechBubble, wait, drawPanel } from '../ui/uiKit.js';
 import { sfx, haptic } from '../ui/sfx.js';
 import { statusInfo } from '../data/playerActions.js';
@@ -8,17 +9,11 @@ import { enemyArchetypes } from '../data/enemies.js';
 import { techBalance } from '../config/balance.js';
 import { machinePartsFor, moduleSize } from '../ui/pixelArt.js';
 
-const stageTop = 50;
-const stageBottom = 228;
-const groundY = 208;
-const techPosition = { x: 92, y: groundY };
-const machinePosition = { x: 222, y: groundY };
-const slotX = [392, 474, 556];
-const spriteScale = 4;
-const logBox = { x: 8, y: 232, width: 292, height: 124 };
 const maxLogEntries = 30;
+const labelCharWidth = 8;
+const bodyCharWidth = 7.5;
 
-const truncate = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+const truncate = (text, max) => (text.length > max ? `${text.slice(0, Math.max(1, max - 1))}…` : text);
 
 const outcomeStyles = {
   repaired: { title: '¡REPARADO!', color: palette.green, sound: 'win' },
@@ -29,9 +24,10 @@ const outcomeStyles = {
 };
 
 export class CombatView {
-  constructor(scene, combat) {
+  constructor(scene, combat, layout) {
     this.scene = scene;
     this.combat = combat;
+    this.layout = layout;
     this.session = combat.session;
     this.incident = combat.incident;
     this.enemyViews = [null, null, null];
@@ -75,44 +71,58 @@ export class CombatView {
     if (handler) await handler.call(this, event, speed);
   }
 
+  slot(slotIndex) {
+    return this.layout.slots[slotIndex];
+  }
+
   // ---------- Construcción ----------
 
   drawBackdrop() {
     const scene = this.scene;
-    scene.add.rectangle(0, 0, gameWidth, gameHeight, palette.bgDeep, 0.94).setOrigin(0).setInteractive();
-    createPanel(scene, 8, stageTop, gameWidth - 16, stageBottom - stageTop, { fill: palette.bg });
-    scene.add.tileSprite(10, stageTop + 60, gameWidth - 20, stageBottom - stageTop - 62, 'floorTile').setOrigin(0);
+    const { width, height, stageTop, stageBottom } = this.layout;
+    scene.add.rectangle(0, 0, width, height, palette.bgDeep, 0.94).setOrigin(0).setInteractive();
+    createPanel(scene, 8, stageTop, width - 16, stageBottom - stageTop, { fill: palette.bg });
+    scene.add.tileSprite(10, stageTop + 60, width - 20, stageBottom - stageTop - 62, 'floorTile').setOrigin(0);
     const wall = scene.add.graphics();
     wall.fillStyle(0x23283a, 1);
-    wall.fillRect(10, stageTop + 2, gameWidth - 20, 58);
+    wall.fillRect(10, stageTop + 2, width - 20, 58);
     wall.fillStyle(0x2c3247, 1);
-    for (let x = 10; x < gameWidth - 10; x += 32) wall.fillRect(x, stageTop + 2, 1, 58);
+    for (let x = 10; x < width - 10; x += 32) wall.fillRect(x, stageTop + 2, 1, 58);
     wall.fillStyle(0x5f6778, 1);
-    wall.fillRect(10, stageTop + 34, gameWidth - 20, 3);
-    wall.fillRect(10, stageTop + 42, gameWidth - 20, 2);
-    scene.add.tileSprite(10, stageTop + 56, gameWidth - 20, 4, 'hazard').setOrigin(0);
+    wall.fillRect(10, stageTop + 34, width - 20, 3);
+    wall.fillRect(10, stageTop + 42, width - 20, 2);
+    scene.add.tileSprite(10, stageTop + 56, width - 20, 4, 'hazard').setOrigin(0);
   }
 
   drawHeader() {
     const scene = this.scene;
-    createPanel(scene, 8, 4, gameWidth - 16, 42, { fill: palette.bgDeep });
+    const { header, width, portrait } = this.layout;
+    createPanel(scene, header.x, header.y, header.width, header.height, { fill: palette.bgDeep });
+    const titleChars = Math.floor((portrait ? header.width - 80 : header.width - 230) / labelCharWidth);
+    const causeChars = Math.floor((portrait ? header.width - 20 : header.width - 230) / bodyCharWidth);
     if (this.incident) {
       const where = this.session.describeIncident(this.incident);
-      scene.add.text(16, 10, truncate(`${where} — ${this.incident.name}`.toUpperCase(), 48), textStyle('label', { color: css(palette.yellow) }));
-      scene.add.text(16, 22, truncate(this.incident.causeText, 50), textStyle('body', { color: css(palette.muted) }));
-      this.repairLabel = scene.add.text(424, 10, 'REPARACIÓN', textStyle('label', { color: css(palette.green) }));
-      this.repairBar = new PixelBar(scene, { x: 424, y: 25, width: 136, height: 8, color: palette.green });
-      this.repairText = scene.add.text(626, 21, '', textStyle('body')).setOrigin(1, 0);
+      scene.add.text(16, 10, truncate(`${where} — ${this.incident.name}`.toUpperCase(), titleChars), textStyle('label', { color: css(palette.yellow) }));
+      scene.add.text(16, 22, truncate(this.incident.causeText, causeChars), textStyle('body', { color: css(palette.muted) }));
+      const repairX = portrait ? 16 : width - 216;
+      const repairY = portrait ? 42 : 10;
+      const barX = portrait ? 108 : repairX;
+      const barY = portrait ? 42 : 25;
+      const barWidth = portrait ? width - 108 - 64 : 136;
+      this.repairLabel = scene.add.text(repairX, repairY, 'REPARACIÓN', textStyle('label', { color: css(palette.green) }));
+      this.repairBar = new PixelBar(scene, { x: barX, y: barY, width: barWidth, height: 8, color: palette.green });
+      this.repairText = scene.add.text(width - 14, portrait ? 38 : 21, '', textStyle('body')).setOrigin(1, 0);
       this.updateRepair(this.incident.progress, this.incident.required, false);
     } else {
       scene.add.text(16, 10, '¡TE INTERCEPTARON!', textStyle('label', { color: css(palette.red) }));
-      scene.add.text(16, 22, 'Sacátelo de encima o escapá. Acá no hay nada que reparar.', textStyle('body', { color: css(palette.muted) }));
+      scene.add.text(16, 22, 'Sacátelo de encima o escapá. Acá no hay nada que reparar.', textStyle('body', { color: css(palette.muted), wordWrap: { width: header.width - 20 } }));
     }
-    this.clockText = scene.add.text(gameWidth - 14, 10, this.session.timeText, textStyle('label')).setOrigin(1, 0);
+    this.clockText = scene.add.text(width - 14, 10, this.session.timeText, textStyle('label')).setOrigin(1, 0);
   }
 
   drawPlayer() {
     const scene = this.scene;
+    const { techPosition, spriteScale, stageTop } = this.layout;
     this.techSprite = scene.add.sprite(techPosition.x, techPosition.y, 'char_tecnico', 0).setOrigin(0.5, 1).setScale(spriteScale).setDepth(10);
     createPanel(scene, 14, stageTop + 4, 138, 52, { fill: palette.bgDeep, alpha: 0.92 });
     this.patienceLabel = scene.add.text(20, stageTop + 9, '', textStyle('label'));
@@ -124,7 +134,8 @@ export class CombatView {
 
   drawMachine() {
     if (!this.incident) return;
-    // La máquina se arma con sus módulos (hasta 5 a la vista); el que falla titila.
+    // La máquina se arma con sus módulos (los que entren a la vista); el que falla titila.
+    const { machinePosition, maxModules } = this.layout;
     const machine = this.session.plant.machineById.get(this.incident.machineId);
     this.machineGroup = this.scene.add.container(machinePosition.x, machinePosition.y).setDepth(5);
     if (machine.stage === 'silos') {
@@ -132,7 +143,7 @@ export class CombatView {
       this.machineTopY = machinePosition.y - 38 * 3;
     } else {
       const scale = 2;
-      const parts = machinePartsFor(machine.modules, 5);
+      const parts = machinePartsFor(machine.modules, maxModules);
       const totalWidth = parts.length * moduleSize.width * scale;
       this.machineImages = parts.map((part, index) => this.scene.add
         .image(-totalWidth / 2 + index * moduleSize.width * scale, 0, `mod_${machine.stage}_${part}`)
@@ -150,20 +161,22 @@ export class CombatView {
   }
 
   drawLogBox() {
+    const { logBox } = this.layout;
     createPanel(this.scene, logBox.x, logBox.y, logBox.width, logBox.height, { fill: palette.bgDeep });
   }
 
-  createEnemyView(slot, archetypeId) {
+  createEnemyView(slotIndex, archetypeId) {
     const scene = this.scene;
-    const x = slotX[slot];
+    const { x, y } = this.slot(slotIndex);
+    const depth = y < this.layout.groundY ? 8 : 10;
     const archetype = enemyArchetypes[archetypeId];
-    const sprite = scene.add.sprite(x, groundY, `char_${archetypeId}`, 0).setOrigin(0.5, 1).setScale(spriteScale).setFlipX(true).setDepth(10);
-    const name = scene.add.text(x, groundY - 92, archetype.shortName, textStyle('label')).setOrigin(0.5).setDepth(11);
-    const bar = new PixelBar(scene, { x: x - 28, y: groundY - 84, width: 56, height: 5, color: palette.red, depth: 11 });
-    const status = scene.add.text(x, groundY + 4, '', textStyle('label', { color: css(palette.amber) })).setOrigin(0.5, 0).setDepth(11);
-    const zone = scene.add.zone(x - 32, groundY - 100, 64, 104).setOrigin(0).setDepth(12);
+    const sprite = scene.add.sprite(x, y, `char_${archetypeId}`, 0).setOrigin(0.5, 1).setScale(this.layout.spriteScale).setFlipX(true).setDepth(depth);
+    const name = scene.add.text(x, y - 92, archetype.shortName, textStyle('label')).setOrigin(0.5).setDepth(11);
+    const bar = new PixelBar(scene, { x: x - 28, y: y - 84, width: 56, height: 5, color: palette.red, depth: 11 });
+    const status = scene.add.text(x, y + 4, '', textStyle('label', { color: css(palette.amber) })).setOrigin(0.5, 0).setDepth(11);
+    const zone = scene.add.zone(x - 32, y - 100, 64, 104).setOrigin(0).setDepth(12);
     return {
-      slot,
+      slot: slotIndex,
       sprite,
       name,
       bar,
@@ -188,6 +201,7 @@ export class CombatView {
   }
 
   renderLog() {
+    const { logBox } = this.layout;
     this.logTexts.forEach((text) => text.destroy());
     this.logTexts = [];
     let bottom = logBox.y + logBox.height - 6;
@@ -233,19 +247,20 @@ export class CombatView {
 
   enableTargeting(slots, onPick) {
     this.disableTargeting();
-    for (const slot of slots) {
-      const view = this.enemyViews[slot];
+    for (const slotIndex of slots) {
+      const view = this.enemyViews[slotIndex];
       if (!view) continue;
+      const { x, y } = this.slot(slotIndex);
       const marker = this.scene.add.graphics().setDepth(20);
       marker.fillStyle(palette.yellow, 1);
-      marker.fillTriangle(slotX[slot] - 6, groundY - 112, slotX[slot] + 6, groundY - 112, slotX[slot], groundY - 104);
+      marker.fillTriangle(x - 6, y - 112, x + 6, y - 112, x, y - 104);
       this.scene.tweens.add({ targets: marker, y: 3, duration: 260, yoyo: true, repeat: -1 });
       this.targetMarkers.push(marker);
       view.sprite.setTint(0xfff3a0);
       view.zone.setInteractive({ useHandCursor: true });
       view.zone.once('pointerup', () => {
         this.disableTargeting();
-        onPick(slot);
+        onPick(slotIndex);
       });
     }
   }
@@ -273,7 +288,7 @@ export class CombatView {
   }
 
   // Un solo globo de diálogo a la vez para que no se pisen.
-  say(x, text, duration) {
+  say(x, text, duration, groundY = this.layout.groundY) {
     if (this.activeBubble?.active) this.activeBubble.destroy();
     this.activeBubble = speechBubble(this.scene, x, groundY - 100, text, { duration });
   }
@@ -286,22 +301,23 @@ export class CombatView {
     this.enemyViews[event.slot] = view;
     const enemy = this.combat.slots[event.slot];
     view.bar.setValue(enemy ? enemy.hp : 1, enemy ? enemy.maxHp : 1, { animate: false });
-    const targetX = view.sprite.x;
-    view.sprite.x = gameWidth + 40;
+    const { x: targetX, y } = this.slot(event.slot);
+    view.sprite.x = this.layout.width + 40;
     this.scene.tweens.add({ targets: view.sprite, x: targetX, duration: 380 * speed, ease: 'Quad.easeOut' });
-    this.say(targetX, event.quote, 1300 * Math.max(speed, 0.5));
+    this.say(targetX, event.quote, 1300 * Math.max(speed, 0.5), y);
     this.addLog(event.text, palette.muted);
     await wait(this.scene, 650 * speed);
   }
 
   async playPlayerAction(event, speed) {
     this.addLog(`${event.label}: ${event.text}`, palette.text);
-    this.scene.tweens.add({ targets: this.techSprite, x: techPosition.x + 16, duration: 140 * speed, yoyo: true });
+    this.scene.tweens.add({ targets: this.techSprite, x: this.layout.techPosition.x + 16, duration: 140 * speed, yoyo: true });
     await wait(this.scene, 520 * speed);
   }
 
   async playRepair(event, speed) {
     this.updateRepair(event.progress, event.required, true);
+    const { machinePosition, groundY } = this.layout;
     const x = machinePosition.x;
     const y = this.machineGroup ? this.machineTopY : groundY - 60;
     if (event.amount > 0) {
@@ -322,11 +338,12 @@ export class CombatView {
   async playEnemyDamaged(event, speed) {
     const view = this.enemyViews[event.slot];
     if (!view) return;
+    const { x } = this.slot(event.slot);
     view.sprite.setTintFill(0xffffff);
     this.scene.time.delayedCall(90, () => view.sprite.active && view.sprite.clearTint());
-    this.scene.tweens.add({ targets: view.sprite, x: slotX[event.slot] + 4, duration: 45, yoyo: true, repeat: 2 });
-    floatText(this.scene, slotX[event.slot], this.spriteTop(view.sprite) - 6, `-${event.amount}`, event.effective ? palette.yellow : palette.text, { kind: 'title' });
-    if (event.effective) floatText(this.scene, slotX[event.slot], this.spriteTop(view.sprite) + 12, '¡EFECTIVO!', palette.yellow);
+    this.scene.tweens.add({ targets: view.sprite, x: x + 4, duration: 45, yoyo: true, repeat: 2 });
+    floatText(this.scene, x, this.spriteTop(view.sprite) - 6, `-${event.amount}`, event.effective ? palette.yellow : palette.text, { kind: 'title' });
+    if (event.effective) floatText(this.scene, x, this.spriteTop(view.sprite) + 12, '¡EFECTIVO!', palette.yellow);
     view.bar.setValue(event.hp, event.maxHp);
     sfx.play('hit');
     await wait(this.scene, 450 * speed);
@@ -334,7 +351,8 @@ export class CombatView {
 
   async playEnemyLeft(event, speed) {
     const view = this.enemyViews[event.slot];
-    if (event.quote && view) this.say(slotX[event.slot], event.quote, 1100 * Math.max(speed, 0.5));
+    const { x, y } = this.slot(event.slot);
+    if (event.quote && view) this.say(x, event.quote, 1100 * Math.max(speed, 0.5), y);
     this.addLog(event.text, event.permanent ? palette.green : palette.muted);
     if (view) {
       this.enemyViews[event.slot] = null;
@@ -342,7 +360,7 @@ export class CombatView {
       view.bar.setVisible(false);
       view.status.setVisible(false);
       view.sprite.setFlipX(false);
-      this.scene.tweens.add({ targets: view.sprite, x: gameWidth + 60, alpha: 0.2, duration: 650 * Math.max(speed, 0.5), onComplete: () => view.destroy() });
+      this.scene.tweens.add({ targets: view.sprite, x: this.layout.width + 60, alpha: 0.2, duration: 650 * Math.max(speed, 0.5), onComplete: () => view.destroy() });
     }
     await wait(this.scene, 650 * speed);
   }
@@ -351,7 +369,7 @@ export class CombatView {
     const view = this.enemyViews[event.slot];
     this.addLog(event.text, palette.green);
     if (view) {
-      this.scene.tweens.add({ targets: view.sprite, alpha: 0.25, x: slotX[event.slot] + 24, duration: 300 * speed });
+      this.scene.tweens.add({ targets: view.sprite, alpha: 0.25, x: this.slot(event.slot).x + 24, duration: 300 * speed });
       view.status.setText('AUSENTE');
     }
     await wait(this.scene, 550 * speed);
@@ -361,7 +379,7 @@ export class CombatView {
     const view = this.enemyViews[event.slot];
     this.addLog(event.text, palette.amber);
     if (view) {
-      this.scene.tweens.add({ targets: view.sprite, alpha: 1, x: slotX[event.slot], duration: 300 * speed });
+      this.scene.tweens.add({ targets: view.sprite, alpha: 1, x: this.slot(event.slot).x, duration: 300 * speed });
       view.status.setText('');
     }
     await wait(this.scene, 450 * speed);
@@ -371,7 +389,7 @@ export class CombatView {
     const view = this.enemyViews[event.slot];
     if (view) {
       view.status.setText(statusInfo[event.status]?.label ?? '');
-      floatText(this.scene, slotX[event.slot], this.spriteTop(view.sprite), statusInfo[event.status]?.label ?? '', palette.amber);
+      floatText(this.scene, this.slot(event.slot).x, this.spriteTop(view.sprite), statusInfo[event.status]?.label ?? '', palette.amber);
       this.scene.time.delayedCall(1600, () => view.status.active && view.status.text === 'ATURDIDO' && view.status.setText(''));
     }
     this.addLog(event.text, palette.green);
@@ -382,14 +400,16 @@ export class CombatView {
     const view = this.enemyViews[event.slot];
     const enemy = this.combat.slots[event.slot];
     if (view) {
-      this.scene.tweens.add({ targets: view.sprite, x: slotX[event.slot] - 18, duration: 140 * speed, yoyo: true });
-      this.say(slotX[event.slot], event.quote, 1300 * Math.max(speed, 0.5));
+      const { x, y } = this.slot(event.slot);
+      this.scene.tweens.add({ targets: view.sprite, x: x - 18, duration: 140 * speed, yoyo: true });
+      this.say(x, event.quote, 1300 * Math.max(speed, 0.5), y);
     }
     this.addLog(`${enemy?.archetype.name ?? '???'}: ${event.name}`, palette.amber);
     await wait(this.scene, 750 * speed);
   }
 
   async playPlayerHurt(event, speed) {
+    const { techPosition } = this.layout;
     this.techSprite.setTintFill(0xff5050);
     this.scene.time.delayedCall(110, () => this.techSprite.active && this.techSprite.clearTint());
     this.scene.tweens.add({ targets: this.techSprite, x: techPosition.x - 4, duration: 45, yoyo: true, repeat: 2 });
@@ -405,14 +425,14 @@ export class CombatView {
   async playPlayerHealed(event, speed) {
     const color = event.stat === 'patience' ? palette.green : palette.blue;
     const suffix = event.stat === 'patience' ? '' : ' FOCO';
-    floatText(this.scene, techPosition.x, this.spriteTop(this.techSprite) - 4, `+${event.amount}${suffix}`, color, { kind: 'title' });
+    floatText(this.scene, this.layout.techPosition.x, this.spriteTop(this.techSprite) - 4, `+${event.amount}${suffix}`, color, { kind: 'title' });
     this.refreshPlayerStats(true);
     sfx.play('heal');
     await wait(this.scene, 400 * speed);
   }
 
   async playPlayerStatus(event, speed) {
-    floatText(this.scene, techPosition.x, this.spriteTop(this.techSprite) - 4, statusInfo[event.status]?.label ?? '', palette.amber);
+    floatText(this.scene, this.layout.techPosition.x, this.spriteTop(this.techSprite) - 4, statusInfo[event.status]?.label ?? '', palette.amber);
     this.addLog(event.text, palette.amber);
     this.refreshPlayerStats(false);
     await wait(this.scene, 450 * speed);
@@ -425,14 +445,17 @@ export class CombatView {
 
   async playTime(event) {
     this.clockText.setText(event.clock);
-    floatText(this.scene, gameWidth - 34, 20, `+${Math.round(event.minutes)}'`, palette.muted, { rise: 8, duration: 600 });
+    floatText(this.scene, this.layout.width - 34, 20, `+${Math.round(event.minutes)}'`, palette.muted, { rise: 8, duration: 600 });
   }
 
   async playRadio(event, speed) {
+    const { width, stageTop } = this.layout;
     sfx.play('radio');
-    const label = this.scene.add.text(gameWidth / 2, stageTop + 12, event.text, textStyle('body', { color: css(palette.red) })).setOrigin(0.5, 0);
-    const width = Math.ceil(label.width) + 16;
-    const panel = drawPanel(this.scene.add.graphics(), gameWidth / 2 - width / 2, stageTop + 8, width, 22, { fill: palette.bgDeep, border: palette.red });
+    const label = this.scene.add
+      .text(width / 2, stageTop + 12, truncate(event.text, Math.floor((width - 40) / bodyCharWidth)), textStyle('body', { color: css(palette.red) }))
+      .setOrigin(0.5, 0);
+    const panelWidth = Math.ceil(label.width) + 16;
+    const panel = drawPanel(this.scene.add.graphics(), width / 2 - panelWidth / 2, stageTop + 8, panelWidth, 22, { fill: palette.bgDeep, border: palette.red });
     panel.setDepth(40);
     label.setDepth(41);
     this.scene.time.delayedCall(1700, () => {
@@ -447,7 +470,7 @@ export class CombatView {
     this.updateRepair(event.progress, event.required, true);
     this.tintMachine(0xc58cff);
     this.scene.cameras.main.shake(220, 0.006);
-    floatText(this.scene, machinePosition.x, groundY - 80, '¡ROTA!', palette.purple, { kind: 'title', duration: 1200 });
+    floatText(this.scene, this.layout.machinePosition.x, this.layout.groundY - 80, '¡ROTA!', palette.purple, { kind: 'title', duration: 1200 });
     this.addLog(event.text, palette.purple);
     sfx.play('alarm');
     await wait(this.scene, 900 * speed);
@@ -458,6 +481,7 @@ export class CombatView {
   }
 
   async playEnd(event, speed) {
+    const { width, stageTop, groundY } = this.layout;
     const style = outcomeStyles[event.outcome] ?? outcomeStyles.shiftOver;
     sfx.play(style.sound);
     if (event.outcome === 'repaired' && this.machineImages) {
@@ -466,11 +490,12 @@ export class CombatView {
       this.machineImages.forEach((image) => image.setAlpha(1));
     }
     if (event.outcome === 'collapsed') this.techSprite.setAngle(90).setY(groundY - 10);
-    createPanel(this.scene, gameWidth / 2 - 170, 92, 340, 74, { fill: palette.bgDeep, border: style.color, depth: 60 });
-    const title = this.scene.add.text(gameWidth / 2, 114, style.title, textStyle('huge', { color: css(style.color) })).setOrigin(0.5).setDepth(61);
-    this.scene.add.text(gameWidth / 2, 146, truncate(event.text, 44), textStyle('body')).setOrigin(0.5).setDepth(61);
+    const panelWidth = Math.min(340, width - 16);
+    createPanel(this.scene, width / 2 - panelWidth / 2, stageTop + 42, panelWidth, 74, { fill: palette.bgDeep, border: style.color, depth: 60 });
+    const title = this.scene.add.text(width / 2, stageTop + 64, style.title, textStyle('huge', { color: css(style.color) })).setOrigin(0.5).setDepth(61);
+    this.scene.add.text(width / 2, stageTop + 96, truncate(event.text, Math.floor((panelWidth - 16) / bodyCharWidth)), textStyle('body')).setOrigin(0.5).setDepth(61);
     title.setScale(0.6);
-    this.scene.tweens.add({ targets: title, scale: 1, duration: 220, ease: 'Back.easeOut' });
+    this.scene.tweens.add({ targets: title, scale: Math.min(1, (panelWidth - 16) / title.width), duration: 220, ease: 'Back.easeOut' });
     this.addLog(event.text, style.color);
     await wait(this.scene, 1400 * Math.max(speed, 0.6));
   }

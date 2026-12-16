@@ -37,8 +37,16 @@ export class PlantView {
     this.drawLines();
   }
 
+  // El piso sigue más allá del mundo: si la planta no llena el mapa (queda
+  // centrada), alrededor se ve piso más oscuro en vez de un vacío negro.
   drawFloor() {
     const { world } = this.layout;
+    const margin = 640;
+    this.scene.add
+      .tileSprite(world.x - margin, world.y - margin, world.width + margin * 2, world.height + margin * 2, 'floorTile')
+      .setOrigin(0)
+      .setDepth(depth.floor - 1)
+      .setTint(0x8f96a8);
     this.scene.add.tileSprite(world.x, world.y, world.width, world.height, 'floorTile').setOrigin(0).setDepth(depth.floor);
   }
 

@@ -75,6 +75,12 @@ const presets = {
   win: () => [523, 659, 784, 1046].forEach((frequency, index) => tone({ frequency, duration: 0.09, volume: 0.06, delay: index * 0.09 })),
   lose: () => [392, 311, 233].forEach((frequency, index) => tone({ frequency, duration: 0.16, type: 'triangle', volume: 0.07, delay: index * 0.16 })),
   siren: () => tone({ frequency: 440, endFrequency: 880, duration: 0.9, type: 'sawtooth', volume: 0.04 }),
+  tick: () => tone({ frequency: 990, duration: 0.025, type: 'square', volume: 0.025 }),
+  whoosh: () => {
+    noise({ duration: 0.18, volume: 0.035 });
+    tone({ frequency: 180, endFrequency: 620, duration: 0.18, type: 'triangle', volume: 0.04 });
+  },
+  ready: () => [660, 990].forEach((frequency, index) => tone({ frequency, duration: 0.07, type: 'square', volume: 0.035, delay: index * 0.08 })),
 };
 
 export const sfx = {

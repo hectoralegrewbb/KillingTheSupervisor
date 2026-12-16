@@ -1,12 +1,13 @@
 // Menú de acciones del combate: principal, habilidades, items, selección de
 // objetivo y "perdés el turno". Solo arma botones; la lógica vive en CombatSystem.
+// El área sale de combatLayout (en vertical los botones son más altos).
 import { playerActions, actionMenus } from '../data/playerActions.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { PixelButton, createPanel } from '../ui/uiKit.js';
 
-const area = { x: 306, y: 232, width: 326, height: 124 };
 const buttonsTop = 15;
 const gap = 4;
+const maxButtonHeight = 64;
 
 const captions = {
   main: 'TU TURNO',
@@ -15,8 +16,9 @@ const captions = {
 };
 
 export class CombatMenu {
-  constructor(scene, combat, { onAction, onInfo, view }) {
+  constructor(scene, combat, { onAction, onInfo, view, area }) {
     this.scene = scene;
+    this.area = area;
     this.combat = combat;
     this.session = combat.session;
     this.onAction = onAction;
@@ -51,9 +53,10 @@ export class CombatMenu {
     if (menuId !== 'main') ids.push('volver');
     const caption = menuId === 'skills' ? `${captions.skills} · FOCO ${Math.round(this.combat.player.focus)}` : captions[menuId];
     this.caption.setText(caption);
+    const area = this.area;
     const rows = Math.ceil(ids.length / 2);
     const width = Math.floor((area.width - 16 - gap) / 2);
-    const height = Math.floor((area.height - buttonsTop - 5 - gap * (rows - 1)) / rows);
+    const height = Math.min(maxButtonHeight, Math.floor((area.height - buttonsTop - 5 - gap * (rows - 1)) / rows));
     ids.forEach((id, index) => {
       const column = index % 2;
       const row = Math.floor(index / 2);
@@ -101,6 +104,7 @@ export class CombatMenu {
 
   startTargeting(actionId, present) {
     this.clear();
+    const area = this.area;
     this.caption.setText(`${playerActions[actionId].label}: TOCÁ A QUIÉN`);
     this.buttons.push(new PixelButton(this.scene, {
       x: area.x + 8,
@@ -119,12 +123,13 @@ export class CombatMenu {
 
   renderSkip() {
     this.clear();
+    const area = this.area;
     this.caption.setText('NO PODÉS ACTUAR');
     this.buttons.push(new PixelButton(this.scene, {
       x: area.x + 8,
       y: area.y + buttonsTop,
       width: area.width - 16,
-      height: area.height - buttonsTop - 6,
+      height: Math.min(maxButtonHeight + 16, area.height - buttonsTop - 6),
       label: 'CONTINUAR',
       sublabel: 'Perdés el turno (2 minutos)',
       accent: palette.amber,

@@ -1,19 +1,26 @@
 // Parte de turno: estado por línea, resumen, desglose de puntaje y rango. Cierra el
-// día de la partida: con F te despiden (fin de la partida); si no, sigue el día siguiente
-// en otra planta sorpresa.
+// día de la partida: con F te despiden (fin de la partida); si no, sigue el día
+// siguiente en otra planta sorpresa.
+// Pantalla ancha: paneles lado a lado. Angosta o vertical: todo apilado con scroll
+// y los botones fijos abajo. Al rotar se rearma sin volver a registrar el día.
 import { ShiftSession } from '../systems/shiftSession.js';
 import { formatThousands } from '../systems/scoreSystem.js';
 import { completeDay, startNewRun } from '../systems/runManager.js';
 import { randomSeedCode } from '../core/rng.js';
 import { saveBestScore } from '../core/storage.js';
-import { palette, textStyle, css, gameWidth, gameHeight, stateColors, stateLabels } from '../ui/theme.js';
+import { palette, textStyle, css, stateColors, stateLabels } from '../ui/theme.js';
 import { PixelButton, createPanel } from '../ui/uiKit.js';
+import { onScreenResize } from '../ui/screen.js';
+import { transitionTo } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
 
 const rankColors = { S: palette.yellow, A: palette.green, B: palette.blue, C: palette.text, D: palette.amber, F: palette.red };
 const singleColumnMaxLines = 8;
+const stackedBelowWidth = 600;
+const rowHeight = 16;
+const bodyCharWidth = 7.5;
 
-const truncate = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+const truncate = (text, max) => (text.length > max ? `${text.slice(0, Math.max(1, max - 1))}…` : text);
 const percent = (value) => `${(value * 100).toFixed(1).replace('.', ',')}%`;
 
 export class ReportScene extends Phaser.Scene {
@@ -24,76 +31,126 @@ export class ReportScene extends Phaser.Scene {
   init(data) {
     this.report = data.report;
     this.run = data.run ?? null;
+    this.applied = data.applied ?? null;
   }
 
   create() {
     const report = this.report;
-    this.isRecord = saveBestScore(report.modeId, {
-      score: report.score,
-      rank: report.rank.id,
-      seed: report.seed,
-      date: new Date().toISOString().slice(0, 10),
-    });
-    this.dayResult = this.run ? completeDay(this.run, report) : null;
-    this.add.tileSprite(0, 0, gameWidth, gameHeight, 'floorTile').setOrigin(0);
-    this.add.rectangle(0, 0, gameWidth, gameHeight, palette.bgDeep, 0.7).setOrigin(0);
-    this.drawHeader();
-    this.drawLines();
-    this.drawSummary();
-    this.drawScore();
-    this.drawButtons();
-    if (this.dayResult?.fired) this.drawFiredStamp();
-    sfx.play(['S', 'A', 'B'].includes(report.rank.id) ? 'win' : 'lose');
+    const firstTime = !this.applied;
+    if (firstTime) {
+      const isRecord = saveBestScore(report.modeId, {
+        score: report.score,
+        rank: report.rank.id,
+        seed: report.seed,
+        date: new Date().toISOString().slice(0, 10),
+      });
+      this.applied = { isRecord, dayResult: this.run ? completeDay(this.run, report) : null };
+    }
+    this.isRecord = this.applied.isRecord;
+    this.dayResult = this.applied.dayResult;
+    this.leaving = false;
+    const { width, height } = this.scale;
+    this.add.tileSprite(0, 0, width, height, 'floorTile').setOrigin(0).setScrollFactor(0);
+    this.add.rectangle(0, 0, width, height, palette.bgDeep, 0.7).setOrigin(0).setScrollFactor(0);
+    if (width < stackedBelowWidth) this.renderStacked();
+    else this.renderWide();
+    if (firstTime) sfx.play(['S', 'A', 'B'].includes(report.rank.id) ? 'win' : 'lose');
+    onScreenResize(this, () => this.scene.restart({ report: this.report, run: this.run, applied: this.applied }));
   }
 
-  drawHeader() {
+  renderWide() {
+    const { width } = this.scale;
+    const leftWidth = Math.round((width - 24) * 0.6);
+    const scoreRect = { x: 16 + leftWidth, y: 52, width: width - 24 - leftWidth };
+    this.drawHeader({ x: 8, y: 4, width: width - 16 }, false);
+    this.drawLines({ x: 8, y: 52, width: leftWidth }, 152);
+    this.drawSummary({ x: 8, y: 208, width: leftWidth }, 96);
+    this.drawScore(scoreRect, 252);
+    this.drawButtonsRow(314);
+    if (this.dayResult?.fired) this.drawFiredStamp(scoreRect.x + scoreRect.width / 2, 170);
+  }
+
+  renderStacked() {
+    const { width, height } = this.scale;
+    const column = { x: 8, width: width - 16 };
+    let y = 4;
+    y += this.drawHeader({ ...column, y }, true) + 4;
+    const scoreTop = y;
+    y += this.drawScore({ ...column, y }) + 4;
+    y += this.drawLines({ ...column, y }) + 4;
+    y += this.drawSummary({ ...column, y }) + 4;
+    const buttonsHeight = this.drawButtonsStacked();
+    if (this.dayResult?.fired) this.drawFiredStamp(width / 2, scoreTop + 64);
+    this.enableScroll(y + buttonsHeight, height);
+  }
+
+  // ---------- Secciones (devuelven el alto usado) ----------
+
+  drawHeader(rect, stacked) {
     const report = this.report;
-    createPanel(this, 8, 4, gameWidth - 16, 44, { fill: palette.bgDeep });
-    this.add.text(16, 10, `PARTE DE TURNO · DÍA ${report.day}`, textStyle('title'));
-    this.add.text(16, 28, truncate(`${report.company.name} · planta ${report.sizeLabel.toLowerCase()}`, 50), textStyle('body', { color: css(palette.muted) }));
-    this.add.text(gameWidth - 16, 10, report.shiftLabel.toUpperCase(), textStyle('label')).setOrigin(1, 0);
-    this.add.text(gameWidth - 16, 22, report.modeLabel, textStyle('label', { color: css(palette.muted) })).setOrigin(1, 0);
-    this.add.text(gameWidth - 16, 34, `PLANTA #${report.seed}`, textStyle('label', { color: css(palette.dim) })).setOrigin(1, 0);
+    const height = stacked ? 58 : 44;
+    createPanel(this, rect.x, rect.y, rect.width, height, { fill: palette.bgDeep });
+    this.add.text(rect.x + 8, rect.y + 6, `PARTE DE TURNO · DÍA ${report.day}`, textStyle(stacked ? 'label' : 'title'));
+    const companyChars = Math.floor((stacked ? rect.width - 16 : rect.width - 170) / bodyCharWidth);
+    this.add.text(rect.x + 8, rect.y + (stacked ? 18 : 24), truncate(`${report.company.name} · planta ${report.sizeLabel.toLowerCase()}`, companyChars), textStyle('body', { color: css(palette.muted) }));
+    if (stacked) {
+      const details = `${report.shiftLabel} · ${report.modeLabel.toLowerCase()} · planta #${report.seed}`;
+      this.add.text(rect.x + 8, rect.y + 36, truncate(details, companyChars), textStyle('body', { color: css(palette.dim) }));
+      return height;
+    }
+    const right = rect.x + rect.width - 8;
+    this.add.text(right, rect.y + 6, report.shiftLabel.toUpperCase(), textStyle('label')).setOrigin(1, 0);
+    this.add.text(right, rect.y + 18, report.modeLabel, textStyle('label', { color: css(palette.muted) })).setOrigin(1, 0);
+    this.add.text(right, rect.y + 30, `PLANTA #${report.seed}`, textStyle('label', { color: css(palette.dim) })).setOrigin(1, 0);
+    return height;
   }
 
-  drawLines() {
+  drawLines(rect, fixedHeight) {
     const lines = this.report.lines;
-    createPanel(this, 8, 52, 372, 152, { fill: palette.bgDeep });
-    if (lines.length <= singleColumnMaxLines) this.drawLinesTable(lines);
-    else this.drawCompactLines(lines);
+    const compact = lines.length > singleColumnMaxLines;
+    const rows = compact ? Math.ceil(lines.length / 2) : lines.length;
+    const height = fixedHeight ?? 20 + rows * rowHeight + 6;
+    createPanel(this, rect.x, rect.y, rect.width, height, { fill: palette.bgDeep });
+    if (compact) this.drawCompactLines(rect, lines);
+    else this.drawLinesTable(rect, lines);
+    return height;
   }
 
-  drawLinesTable(lines) {
+  drawLinesTable(rect, lines) {
     const headerStyle = textStyle('label', { color: css(palette.muted) });
-    const columns = { id: 16, product: 44, state: 188, production: 268, downtime: 332 };
-    this.add.text(columns.id, 58, 'LÍN', headerStyle);
-    this.add.text(columns.product, 58, 'PRODUCTO', headerStyle);
-    this.add.text(columns.state, 58, 'ESTADO', headerStyle);
-    this.add.text(columns.production, 58, 'PLAN', headerStyle);
-    this.add.text(columns.downtime, 58, 'PARÓ', headerStyle);
+    const columns = { id: rect.x + 8, product: rect.x + 36, state: rect.x + rect.width - 184, production: rect.x + rect.width - 104, downtime: rect.x + rect.width - 40 };
+    const productChars = Math.max(6, Math.floor((columns.state - columns.product - 8) / bodyCharWidth));
+    const top = rect.y + 6;
+    this.add.text(columns.id, top, 'LÍN', headerStyle);
+    this.add.text(columns.product, top, 'PRODUCTO', headerStyle);
+    this.add.text(columns.state, top, 'ESTADO', headerStyle);
+    this.add.text(columns.production, top, 'PLAN', headerStyle);
+    this.add.text(columns.downtime, top, 'PARÓ', headerStyle);
     lines.forEach((line, index) => {
-      const y = 70 + index * 16;
+      const y = top + 12 + index * rowHeight;
       this.add.text(columns.id, y, line.id, textStyle('body', { color: css(palette.yellow) }));
-      this.add.text(columns.product, y, truncate(line.productName, 18), textStyle('body'));
-      this.drawLineFigures(line, y, { state: columns.state, production: columns.production, downtime: columns.downtime });
+      this.add.text(columns.product, y, truncate(line.productName, productChars), textStyle('body'));
+      this.drawLineFigures(line, y, columns);
     });
   }
 
   // Plantas de más de 8 líneas: dos columnas sin el nombre del producto.
-  drawCompactLines(lines) {
+  drawCompactLines(rect, lines) {
     const headerStyle = textStyle('label', { color: css(palette.muted) });
     const rowsPerColumn = Math.ceil(lines.length / 2);
-    [16, 200].forEach((left) => {
-      this.add.text(left, 58, 'LÍN', headerStyle);
-      this.add.text(left + 34, 58, 'ESTADO', headerStyle);
-      this.add.text(left + 98, 58, 'PLAN', headerStyle);
-      this.add.text(left + 140, 58, 'PARÓ', headerStyle);
+    const lefts = [rect.x + 8, rect.x + Math.round(rect.width / 2) + 2];
+    const top = rect.y + 6;
+    lefts.forEach((left) => {
+      this.add.text(left, top, 'LÍN', headerStyle);
+      this.add.text(left + 30, top, 'ESTADO', headerStyle);
+      this.add.text(left + 90, top, 'PLAN', headerStyle);
+      this.add.text(left + 128, top, 'PARÓ', headerStyle);
     });
     lines.forEach((line, index) => {
-      const left = index < rowsPerColumn ? 16 : 200;
-      const y = 70 + (index % rowsPerColumn) * 16;
+      const left = lefts[index < rowsPerColumn ? 0 : 1];
+      const y = top + 12 + (index % rowsPerColumn) * rowHeight;
       this.add.text(left, y, line.id, textStyle('body', { color: css(palette.yellow) }));
-      this.drawLineFigures(line, y, { state: left + 34, production: left + 98, downtime: left + 140 });
+      this.drawLineFigures(line, y, { state: left + 30, production: left + 90, downtime: left + 128 });
     });
   }
 
@@ -104,44 +161,59 @@ export class ReportScene extends Phaser.Scene {
     this.add.text(columns.downtime, y, `${line.downtime}'`, textStyle('body', { color: css(palette.muted) }));
   }
 
-  drawSummary() {
+  drawSummary(rect, fixedHeight) {
     const { totals, incidents, stats } = this.report;
-    createPanel(this, 8, 208, 372, 96, { fill: palette.bgDeep });
     const minutes = stats.minutesBy;
-    const lines = [
-      [`Producción ${formatThousands(totals.produced)} / ${formatThousands(totals.plan)} paq.`, palette.text],
-      [`Cumplimiento del plan: ${percent(totals.compliance)}`, totals.compliance >= 0.92 ? palette.green : totals.compliance >= 0.7 ? palette.amber : palette.red],
-      [`Fallas ${incidents.total} · reparadas ${incidents.repaired} · pendientes ${incidents.pending} · parches ${incidents.patches}`, palette.text],
-      [`Interceptaciones ${stats.interceptions} (zafaste ${stats.interceptionsWon}) · colapsos ${stats.collapses} · mates ${stats.matesUsed}`, palette.muted],
-      [`Tiempo: reparando ${Math.round(minutes.combate)}' · caminando ${Math.round(minutes.caminando)}' · vestuario ${Math.round(minutes.vestuario)}'`, palette.muted],
+    const entries = [
+      [`Producción ${formatThousands(totals.produced)} / ${formatThousands(totals.plan)} paq. (${percent(totals.compliance)})`, totals.compliance >= 0.92 ? palette.green : totals.compliance >= 0.7 ? palette.amber : palette.red],
+      [`Fallas ${incidents.total}: reparadas ${incidents.repaired}, pendientes ${incidents.pending}, parches ${incidents.patches}`, palette.text],
+      [`Interceptaciones ${stats.interceptions} (zafaste ${stats.interceptionsWon}) · colapsos ${stats.collapses}`, palette.muted],
+      [`Reparando ${Math.round(minutes.combate)}' · caminando ${Math.round(minutes.caminando)}' · vestuario ${Math.round(minutes.vestuario)}'`, palette.muted],
+      [`Mates usados: ${stats.matesUsed}`, palette.muted],
     ];
-    lines.forEach(([text, color], index) => {
-      this.add.text(16, 214 + index * 17, text, textStyle('body', { color: css(color), wordWrap: { width: 356 } }));
+    let y = rect.y + 6;
+    entries.forEach(([text, color]) => {
+      const label = this.add.text(rect.x + 8, y, text, textStyle('body', { color: css(color), wordWrap: { width: rect.width - 16 } })).setDepth(1);
+      y += label.height + 1;
     });
+    const height = fixedHeight ?? y - rect.y + 5;
+    createPanel(this, rect.x, rect.y, rect.width, height, { fill: palette.bgDeep });
+    return height;
   }
 
-  drawScore() {
+  drawScore(rect, fixedHeight) {
     const report = this.report;
-    createPanel(this, 388, 52, 244, 252, { fill: palette.bgDeep });
     const rankColor = rankColors[report.rank.id] ?? palette.text;
-    const letter = this.add.text(420, 88, report.rank.id, textStyle('huge', { color: css(rankColor) })).setOrigin(0.5);
+    const letter = this.add.text(rect.x + 32, rect.y + 36, report.rank.id, textStyle('huge', { color: css(rankColor) })).setOrigin(0.5).setDepth(1);
     letter.setScale(0.3);
     this.tweens.add({ targets: letter, scale: 1.4, duration: 500, ease: 'Back.easeOut' });
-    this.add.text(448, 62, report.rank.title, textStyle('label', { color: css(rankColor) }));
-    this.add.text(448, 74, report.rank.text, textStyle('body', { wordWrap: { width: 176 }, lineSpacing: -3 }));
+    this.add.text(rect.x + 60, rect.y + 10, report.rank.title, textStyle('label', { color: css(rankColor) })).setDepth(1);
+    const rankText = this.add.text(rect.x + 60, rect.y + 22, report.rank.text, textStyle('body', { wordWrap: { width: rect.width - 68 }, lineSpacing: -3 })).setDepth(1);
 
-    report.breakdown.forEach((item, index) => {
-      const y = 122 + index * 13;
-      this.add.text(398, y, truncate(item.label, 26), textStyle('body', { color: css(palette.muted) }));
-      this.add.text(622, y, `${item.points > 0 ? '+' : ''}${formatThousands(item.points)}`.replace('+-', '-'), textStyle('body', { color: css(item.points >= 0 ? palette.text : palette.red) })).setOrigin(1, 0);
+    let y = Math.max(rect.y + 70, rankText.y + rankText.height + 6);
+    const labelChars = Math.max(10, Math.floor((rect.width - 90) / bodyCharWidth));
+    report.breakdown.forEach((item) => {
+      this.add.text(rect.x + 10, y, truncate(item.label, labelChars), textStyle('body', { color: css(palette.muted) })).setDepth(1);
+      const points = `${item.points > 0 ? '+' : ''}${formatThousands(item.points)}`.replace('+-', '-');
+      this.add.text(rect.x + rect.width - 10, y, points, textStyle('body', { color: css(item.points >= 0 ? palette.text : palette.red) })).setOrigin(1, 0).setDepth(1);
+      y += 13;
     });
-    this.add.text(398, 245, 'PUNTAJE', textStyle('label', { color: css(palette.muted) }));
-    this.add.text(622, 240, formatThousands(report.score), textStyle('title')).setOrigin(1, 0);
+    y += 8;
+    this.add.text(rect.x + 10, y + 5, 'PUNTAJE', textStyle('label', { color: css(palette.muted) })).setDepth(1);
+    this.add.text(rect.x + rect.width - 10, y, formatThousands(report.score), textStyle('title')).setOrigin(1, 0).setDepth(1);
+    y += 20;
     if (this.isRecord) {
-      const record = this.add.text(398, 257, '¡RÉCORD DE UN DÍA!', textStyle('label', { color: css(palette.green) }));
+      const record = this.add.text(rect.x + 10, y, '¡RÉCORD DE UN DÍA!', textStyle('label', { color: css(palette.green) })).setDepth(1);
       this.tweens.add({ targets: record, alpha: 0.35, duration: 420, yoyo: true, repeat: -1 });
+      y += 13;
     }
-    this.add.text(398, 270, this.describeRun(), textStyle('body', { color: css(this.dayResult?.fired ? palette.red : palette.blue), wordWrap: { width: 228 }, lineSpacing: -3 }));
+    const runText = this.add
+      .text(rect.x + 10, y, this.describeRun(), textStyle('body', { color: css(this.dayResult?.fired ? palette.red : palette.blue), wordWrap: { width: rect.width - 20 }, lineSpacing: -3 }))
+      .setDepth(1);
+    y += runText.height;
+    const height = fixedHeight ?? y - rect.y + 8;
+    createPanel(this, rect.x, rect.y, rect.width, height, { fill: palette.bgDeep });
+    return height;
   }
 
   describeRun() {
@@ -152,8 +224,8 @@ export class ReportScene extends Phaser.Scene {
     return `Partida: ${total} pts · mañana, día ${run.day}`;
   }
 
-  drawFiredStamp() {
-    const stamp = this.add.container(510, 170).setDepth(50).setAngle(-12);
+  drawFiredStamp(x, y) {
+    const stamp = this.add.container(Math.round(x), Math.round(y)).setDepth(50).setAngle(-12);
     const graphics = this.add.graphics();
     graphics.lineStyle(3, palette.red, 0.9);
     graphics.strokeRect(-104, -22, 208, 44);
@@ -162,23 +234,73 @@ export class ReportScene extends Phaser.Scene {
     this.tweens.add({ targets: stamp, scale: 1, alpha: 0.92, duration: 380, delay: 450, ease: 'Back.easeOut' });
   }
 
-  drawButtons() {
+  // ---------- Botones ----------
+
+  buttonSpecs() {
     const report = this.report;
-    const goToMenu = () => this.scene.start('menu', { fromGame: true });
-    const startDay = (run) => {
+    const goToMenu = () => this.leave(() => this.scene.start('menu', { fromGame: true }), 'fade');
+    const startDay = (run) => this.leave(() => {
       sfx.unlock();
       this.scene.start('plant', { session: new ShiftSession({ seed: randomSeedCode(), modeId: run.modeId, day: run.day }), run });
-    };
-    if (!this.dayResult) {
-      new PixelButton(this, { x: 224, y: 314, width: 192, height: 34, label: 'MENÚ', onClick: goToMenu });
-      return;
-    }
+    }, 'loader');
+    if (!this.dayResult) return [{ label: 'MENÚ', onClick: goToMenu }];
     if (this.dayResult.fired) {
-      new PixelButton(this, { x: 60, y: 314, width: 250, height: 34, label: 'PARTIDA NUEVA', sublabel: 'otra empresa te contrata', accent: palette.green, onClick: () => startDay(startNewRun(report.modeId)) });
-      new PixelButton(this, { x: 330, y: 314, width: 250, height: 34, label: 'MENÚ', sublabel: 'irse a llorar', onClick: goToMenu });
-      return;
+      return [
+        { label: 'PARTIDA NUEVA', sublabel: 'otra empresa te contrata', accent: palette.green, onClick: () => startDay(startNewRun(report.modeId)) },
+        { label: 'MENÚ', sublabel: 'irse a llorar', onClick: goToMenu },
+      ];
     }
-    new PixelButton(this, { x: 60, y: 314, width: 250, height: 34, label: 'SIGUIENTE DÍA', sublabel: `día ${this.dayResult.run.day} · planta sorpresa`, accent: palette.green, onClick: () => startDay(this.dayResult.run) });
-    new PixelButton(this, { x: 330, y: 314, width: 250, height: 34, label: 'MENÚ', sublabel: 'la partida queda guardada', onClick: goToMenu });
+    return [
+      { label: 'SIGUIENTE DÍA', sublabel: `día ${this.dayResult.run.day} · planta sorpresa`, accent: palette.green, onClick: () => startDay(this.dayResult.run) },
+      { label: 'MENÚ', sublabel: 'la partida queda guardada', onClick: goToMenu },
+    ];
+  }
+
+  leave(action, kind) {
+    if (this.leaving) return;
+    this.leaving = true;
+    transitionTo(this, action, { kind, title: 'FICHANDO' });
+  }
+
+  drawButtonsRow(y) {
+    const { width } = this.scale;
+    const specs = this.buttonSpecs();
+    const buttonWidth = Math.min(250, Math.floor((width - 60) / specs.length));
+    const gap = 20;
+    const total = specs.length * buttonWidth + (specs.length - 1) * gap;
+    specs.forEach((spec, index) => {
+      new PixelButton(this, { ...spec, x: Math.round(width / 2 - total / 2 + index * (buttonWidth + gap)), y, width: buttonWidth, height: 34 });
+    });
+  }
+
+  drawButtonsStacked() {
+    const { width, height } = this.scale;
+    const specs = this.buttonSpecs();
+    const areaHeight = specs.length * 40 + 12;
+    this.add.rectangle(0, height - areaHeight, width, areaHeight, palette.bgDeep, 0.94).setOrigin(0).setScrollFactor(0).setDepth(60);
+    specs.forEach((spec, index) => {
+      new PixelButton(this, { ...spec, x: 16, y: height - areaHeight + 8 + index * 40, width: width - 32, height: 34, depth: 61, fixed: true });
+    });
+    return areaHeight;
+  }
+
+  // Scroll vertical (arrastrar o rueda) cuando el parte no entra en la pantalla.
+  enableScroll(contentHeight, viewHeight) {
+    if (contentHeight <= viewHeight) return;
+    const camera = this.cameras.main;
+    camera.setBounds(0, 0, this.scale.width, contentHeight);
+    let drag = null;
+    this.input.on('pointerdown', (pointer) => {
+      drag = { y: pointer.y, scroll: camera.scrollY };
+    });
+    this.input.on('pointermove', (pointer) => {
+      if (drag && pointer.isDown) camera.scrollY = drag.scroll - (pointer.y - drag.y);
+    });
+    this.input.on('pointerup', () => {
+      drag = null;
+    });
+    this.input.on('wheel', (pointer, objects, deltaX, deltaY) => {
+      camera.scrollY += deltaY * 0.5;
+    });
   }
 }

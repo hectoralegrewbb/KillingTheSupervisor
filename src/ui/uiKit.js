@@ -1,5 +1,6 @@
-// Componentes de UI pixel: panel, botón, barra, texto flotante, globo de diálogo y toasts.
-import { palette, textStyle, css, gameWidth } from './theme.js';
+// Componentes de UI pixel: panel, botón, barra, texto flotante, globo de diálogo,
+// toasts y tarjeta centrada (intro, pausa, avisos).
+import { palette, textStyle, css } from './theme.js';
 import { sfx } from './sfx.js';
 
 export function drawPanel(graphics, x, y, width, height, { fill = palette.panel, border = palette.border, alpha = 1 } = {}) {
@@ -224,7 +225,7 @@ export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 150
   graphics.fillRect(-1, -1, width + 2, height + 2);
   graphics.fillStyle(palette.text, 1);
   graphics.fillRect(0, 0, width, height);
-  const left = Math.max(4, Math.min(gameWidth - width - 4, x - width / 2));
+  const left = Math.max(4, Math.min(scene.scale.width - width - 4, x - width / 2));
   const tailX = Math.max(4, Math.min(width - 6, x - left));
   graphics.fillStyle(0x000000, 1);
   graphics.fillRect(tailX - 3, height, 6, 3);
@@ -252,15 +253,18 @@ export class ToastQueue {
     this.maxQueue = maxQueue;
     this.queue = [];
     this.active = null;
+    this.destroyed = false;
   }
 
   push(text, color = palette.yellow, duration = 2200) {
+    if (this.destroyed) return;
     this.queue.push({ text, color, duration });
     while (this.queue.length > this.maxQueue) this.queue.shift();
     if (!this.active) this.showNext();
   }
 
   showNext() {
+    if (this.destroyed) return;
     const item = this.queue.shift();
     if (!item) {
       this.active = null;
@@ -274,17 +278,65 @@ export class ToastQueue {
     this.active = container;
     this.scene.tweens.add({ targets: container, alpha: 1, y: this.y, duration: 160 });
     this.scene.time.delayedCall(item.duration, () => {
+      if (this.destroyed || this.active !== container) return;
       this.scene.tweens.add({
         targets: container,
         alpha: 0,
         duration: 200,
         onComplete: () => {
           container.destroy();
-          this.showNext();
+          if (this.active === container) this.showNext();
         },
       });
     });
   }
+
+  destroy() {
+    this.destroyed = true;
+    this.queue = [];
+    this.active?.destroy();
+    this.active = null;
+  }
+}
+
+// Tarjeta centrada en un área (oscurece la pantalla y bloquea el input de abajo).
+// Los bloques de texto se ajustan al ancho; el alto del panel sale del contenido.
+// Devuelve la lista de objetos para destruirlos juntos.
+export function createCardOverlay(scene, { area, width = 380, blocks, buttons = [], shade = 0.6, depth = 200, fixed = true }) {
+  const items = [];
+  const keep = (item) => {
+    if (fixed && !item.container) fixToCamera(item);
+    items.push(item);
+    return item;
+  };
+  keep(scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, palette.bgDeep, shade).setOrigin(0).setDepth(depth).setInteractive());
+  const cardWidth = Math.min(width, area.width - 16);
+  const texts = blocks.map((block) => scene.add
+    .text(0, 0, block.text, textStyle(block.kind ?? 'body', { color: css(block.color ?? palette.text), align: 'center', wordWrap: { width: cardWidth - 28 } }))
+    .setOrigin(0.5, 0)
+    .setDepth(depth + 2));
+  const buttonHeight = 32;
+  const buttonGap = 8;
+  const textHeight = texts.reduce((sum, text, index) => sum + text.height + (index ? blocks[index].gap ?? 6 : 0), 0);
+  const buttonsHeight = buttons.length ? 14 + buttons.length * buttonHeight + (buttons.length - 1) * buttonGap : 0;
+  const cardHeight = textHeight + buttonsHeight + 32;
+  const centerX = Math.round(area.x + area.width / 2);
+  const top = Math.round(Math.max(area.y + 8, area.y + (area.height - cardHeight) / 2));
+  keep(createPanel(scene, centerX - Math.round(cardWidth / 2), top, cardWidth, cardHeight, { depth: depth + 1 }));
+  let y = top + 16;
+  texts.forEach((text, index) => {
+    if (index) y += blocks[index].gap ?? 6;
+    text.setPosition(centerX, y);
+    y += text.height;
+    keep(text);
+  });
+  if (buttons.length) y += 14;
+  buttons.forEach((button) => {
+    const buttonWidth = Math.min(button.width ?? 220, cardWidth - 28);
+    keep(new PixelButton(scene, { ...button, x: centerX - Math.round(buttonWidth / 2), y, width: buttonWidth, height: buttonHeight, depth: depth + 3, fixed }));
+    y += buttonHeight + buttonGap;
+  });
+  return items;
 }
 
 export function tweenPromise(scene, config) {

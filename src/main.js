@@ -1,19 +1,23 @@
-// Punto de entrada: configuración de Phaser y registro de escenas.
+// Punto de entrada: configuración de Phaser, tamaño adaptable y registro de escenas.
 import { BootScene } from './scenes/bootScene.js';
 import { MenuScene } from './scenes/menuScene.js';
 import { PlantScene } from './scenes/plantScene.js';
 import { CombatScene } from './scenes/combatScene.js';
 import { ReportScene } from './scenes/reportScene.js';
-import { gameWidth, gameHeight, palette, css } from './ui/theme.js';
+import { TransitionScene } from './scenes/transitionScene.js';
+import { palette, css } from './ui/theme.js';
 import { installPixelTextPatch } from './ui/textPatch.js';
+import { computeGameSize, installResponsiveScale } from './ui/screen.js';
 
 installPixelTextPatch();
+
+const initialSize = computeGameSize(window.innerWidth, window.innerHeight);
 
 const config = {
   type: Phaser.AUTO,
   parent: 'gameRoot',
-  width: gameWidth,
-  height: gameHeight,
+  width: initialSize.width,
+  height: initialSize.height,
   backgroundColor: css(palette.bgDeep),
   pixelArt: true,
   roundPixels: true,
@@ -22,7 +26,9 @@ const config = {
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   input: { activePointers: 2 },
-  scene: [BootScene, MenuScene, PlantScene, CombatScene, ReportScene],
+  // La capa de transiciones va última para dibujarse siempre arriba de todo.
+  scene: [BootScene, MenuScene, PlantScene, CombatScene, ReportScene, TransitionScene],
 };
 
 window.ktsGame = new Phaser.Game(config);
+installResponsiveScale(window.ktsGame);

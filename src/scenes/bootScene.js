@@ -1,6 +1,9 @@
-// Espera las fuentes pixel, genera las texturas procedurales y pasa al menú.
+// Espera las fuentes pixel, genera las texturas procedurales, levanta la capa de
+// transiciones y entra al menú con la pantalla de carga.
 import { generateTextures } from '../ui/pixelArt.js';
-import { palette, css, gameWidth, gameHeight } from '../ui/theme.js';
+import { generateLoaderTextures } from '../ui/loaderArt.js';
+import { transitionTo } from '../ui/transitions.js';
+import { palette, css } from '../ui/theme.js';
 
 const fontTimeoutMs = 3000;
 
@@ -11,7 +14,7 @@ export class BootScene extends Phaser.Scene {
 
   create() {
     const label = this.add
-      .text(gameWidth / 2, gameHeight / 2, 'CARGANDO...', { fontFamily: 'monospace', fontSize: '16px', color: css(palette.yellow) })
+      .text(this.scale.width / 2, this.scale.height / 2, 'CARGANDO...', { fontFamily: 'monospace', fontSize: '16px', color: css(palette.yellow) })
       .setOrigin(0.5);
     const fontLoads = document.fonts
       ? [document.fonts.load('16px VT323'), document.fonts.load('20px VT323'), document.fonts.load('8px PressStart'), document.fonts.load('16px PressStart')]
@@ -21,8 +24,13 @@ export class BootScene extends Phaser.Scene {
       .catch(() => null)
       .then(() => {
         generateTextures(this);
+        generateLoaderTextures(this);
         label.destroy();
-        this.scene.start('menu');
+        const layer = this.scene.get('transition');
+        layer.events.once('create', () => {
+          transitionTo(this, () => this.scene.start('menu'), { kind: 'loader', title: 'ENCENDIENDO TABLEROS', instant: true, durationMs: 2800 });
+        });
+        this.scene.launch('transition');
       });
   }
 }

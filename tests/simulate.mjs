@@ -7,6 +7,9 @@ import { computeLayout, incidentServicePoint, moduleServicePoint } from '../src/
 import { planRoute, routeLength } from '../src/systems/routePlanner.js';
 import { techBalance, shiftDurationMinutes } from '../src/config/balance.js';
 import { wandererPool } from '../src/data/enemies.js';
+import { computeGameSize } from '../src/ui/screen.js';
+import { computePlantScreen } from '../src/scenes/plantScreenLayout.js';
+import { computeCombatLayout } from '../src/scenes/combatLayout.js';
 
 const realSecondsPerRound = 4.5;
 const realSecondsPerFightOverhead = 4;
@@ -215,6 +218,47 @@ function summarizeRuns(modeId, botName, runCount, maxDays = 14) {
   console.log(`llegaron al tope        ${runs.filter((run) => !run.fired).length}`);
   console.log(`ejemplo de rangos       ${runs.slice(0, 3).map((run) => run.ranks.join('')).join(' | ')}`);
 }
+
+// Pantallas reales (CSS px): PC, notebooks, celulares y tablets en ambas orientaciones.
+const sampleWindows = [
+  [1920, 1080], [1366, 768], [1440, 900], [2560, 1080], [1024, 768], [800, 800],
+  [844, 390], [390, 844], [915, 412], [412, 915], [667, 375], [375, 667], [1180, 820], [820, 1180], [360, 640], [640, 360],
+];
+
+function checkScreenLayouts() {
+  const insideScreen = (rect, size) => rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= size.width && rect.y + rect.height <= size.height;
+  const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  for (const [windowWidth, windowHeight] of sampleWindows) {
+    const size = computeGameSize(windowWidth, windowHeight);
+    const label = `${windowWidth}x${windowHeight} -> ${size.width}x${size.height}`;
+    assert(Math.min(size.width, size.height) === 360, `lado corto distinto de 360 (${label})`);
+    assert(size.width % 2 === 0 && size.height % 2 === 0, `tamaño impar (${label})`);
+    assert((size.height > size.width) === (windowHeight > windowWidth), `orientación cambiada (${label})`);
+
+    const plant = computePlantScreen(size.width, size.height);
+    for (const key of ['topBar', 'map', 'panel', 'minimap']) assert(insideScreen(plant[key], size), `planta: ${key} fuera de pantalla (${label})`);
+    assert(!overlaps(plant.map, plant.panel), `planta: mapa y panel se pisan (${label})`);
+    assert(!overlaps(plant.topBar, plant.map) && !overlaps(plant.topBar, plant.panel), `planta: barra pisa el mapa (${label})`);
+    assert(plant.map.width >= 240 && plant.map.height >= 200, `planta: mapa demasiado chico (${label})`);
+
+    const combat = computeCombatLayout(size.width, size.height);
+    for (const key of ['header', 'logBox', 'menuArea']) assert(insideScreen(combat[key], size), `combate: ${key} fuera de pantalla (${label})`);
+    assert(!overlaps(combat.logBox, combat.menuArea), `combate: log y menú se pisan (${label})`);
+    assert(combat.menuArea.height >= 100 && combat.menuArea.width >= 200, `combate: menú chico (${label})`);
+    const half = 28;
+    const spans = [
+      [combat.techPosition.x - half, combat.techPosition.x + half],
+      [combat.machinePosition.x - combat.maxModules * 16, combat.machinePosition.x + combat.maxModules * 16],
+      ...combat.slots.filter((slot) => slot.y === combat.groundY).map((slot) => [slot.x - half, slot.x + half]),
+    ];
+    spans.sort((a, b) => a[0] - b[0]);
+    for (let index = 1; index < spans.length; index++) assert(spans[index][0] >= spans[index - 1][1], `combate: personajes encimados (${label})`);
+    assert(spans[0][0] >= 8 && spans[spans.length - 1][1] <= size.width - 8, `combate: personaje fuera del escenario (${label})`);
+  }
+  console.log(`Pantallas: ${sampleWindows.length} tamaños OK (planta y combate).`);
+}
+
+checkScreenLayouts();
 
 const [firstArg, secondArg] = process.argv.slice(2);
 if (firstArg === 'runs') {

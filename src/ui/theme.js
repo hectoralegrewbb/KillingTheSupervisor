@@ -1,8 +1,6 @@
 // Paleta y estilos de texto. Todo pixel: Press Start 2P para títulos/etiquetas
-// (múltiplos de 8px) y VT323 para texto corrido (16/20px).
-
-export const gameWidth = 640;
-export const gameHeight = 360;
+// (múltiplos de 8px) y VT323 para texto corrido (16/20px). El tamaño de pantalla
+// es variable: se lee de scene.scale (ver ui/screen.js).
 
 export const palette = {
   bg: 0x14161f,
