@@ -111,21 +111,74 @@ function createCanvasTexture(scene, key, width, height) {
   return scene.textures.createCanvas(key, width, height);
 }
 
-function generateCharacters(scene) {
+// Textura de personaje de 2 frames (caminata) a partir de una definición.
+export function generateCharacterTexture(scene, key, definition) {
   const { width, height } = characterSize;
-  for (const [key, definition] of Object.entries(characterDefs)) {
-    const texture = createCanvasTexture(scene, `char_${key}`, width * 2, height);
-    const context = texture.getContext();
-    const imageData = context.createImageData(width * 2, height);
-    for (let frame = 0; frame < 2; frame++) {
-      paintGrid(imageData, buildCharacterGrid(definition, frame), definition.colors, frame * width + 1, 1);
-      addOutline(imageData, frame * width, 0, width, height);
-    }
-    context.putImageData(imageData, 0, 0);
-    texture.add(0, 0, 0, 0, width, height);
-    texture.add(1, 0, width, 0, width, height);
-    texture.refresh();
+  const texture = createCanvasTexture(scene, key, width * 2, height);
+  const context = texture.getContext();
+  const imageData = context.createImageData(width * 2, height);
+  for (let frame = 0; frame < 2; frame++) {
+    paintGrid(imageData, buildCharacterGrid(definition, frame), definition.colors, frame * width + 1, 1);
+    addOutline(imageData, frame * width, 0, width, height);
   }
+  context.putImageData(imageData, 0, 0);
+  texture.add(0, 0, 0, 0, width, height);
+  texture.add(1, 0, width, 0, width, height);
+  texture.refresh();
+}
+
+function generateCharacters(scene) {
+  for (const [key, definition] of Object.entries(characterDefs)) generateCharacterTexture(scene, `char_${key}`, definition);
+}
+
+// ---------- Técnico del jugador (apariencia elegida en la creación) ----------
+
+export const playerTextureKey = 'char_player';
+
+const accessoryColors = {
+  wrench: { A: 0xc3ccd8 },
+  phone: { A: 0x333344 },
+  clipboard: { A: 0x8b5a2b, W: 0xf4f4f4 },
+  magnifier: { A: 0x3f4654, W: 0xa0e0ff },
+  none: {},
+};
+
+const darken = (hex, factor) => {
+  const [r, g, b] = hexToRgb(hex);
+  return (Math.round(r * factor) << 16) | (Math.round(g * factor) << 8) | Math.round(b * factor);
+};
+
+export function playerCharacterDef(appearance, options) {
+  const find = (key, id) => options[key].find((option) => option.id === id) ?? options[key][0];
+  const skin = find('skin', appearance.skin).color;
+  const uniform = find('uniform', appearance.uniform);
+  const headwear = find('headwear', appearance.headwear).id;
+  const hat = headwear === 'cofia' ? 0xf4f4f4 : find('hatColor', appearance.hatColor).color;
+  const face = find('face', appearance.face).id;
+  const accessory = find('accessory', appearance.accessory).id;
+  return {
+    head: headwear,
+    face,
+    body: 'suspenders',
+    accessory,
+    colors: {
+      H: hat,
+      S: skin,
+      E: 0x1b1b26,
+      M: face === 'mustache' ? 0x3b2a20 : darken(skin, 0.62),
+      C: uniform.color,
+      V: find('accent', appearance.accent).color,
+      P: uniform.pants,
+      B: 0x3b2f2f,
+      ...accessoryColors[accessory],
+    },
+  };
+}
+
+// Regenera la textura del jugador (se llama al crear, al cambiar la apariencia y al fichar).
+export function generatePlayerTexture(scene, appearance, options, key = playerTextureKey) {
+  generateCharacterTexture(scene, key, playerCharacterDef(appearance, options));
+  return key;
 }
 
 // ---------- Helpers de pintado ----------
@@ -356,6 +409,13 @@ function generateMisc(scene) {
     rect(0, 1, 6, 4, 0xb8bfcc);
   }, { outline: false });
   paintWithRects(scene, 'spark', 2, 2, (rect) => rect(0, 0, 2, 2, 0xffe08a), { outline: false });
+  paintWithRects(scene, 'oficioStain', 12, 8, (rect) => {
+    rect(3, 1, 6, 1, 0xf2c230);
+    rect(2, 2, 8, 2, 0xf2c230);
+    rect(1, 4, 10, 2, 0xf2c230);
+    rect(3, 2, 2, 1, 0xffe08a);
+    rect(0, 6, 12, 1, 0x9c7a14);
+  });
   paintWithRects(scene, 'pixel', 2, 2, (rect) => rect(0, 0, 2, 2, 0xffffff), { outline: false });
   paintWithRects(scene, 'hazard', 8, 4, (rect) => {
     rect(0, 0, 8, 4, 0x1b1b26);

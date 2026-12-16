@@ -37,6 +37,7 @@ export class IncidentSystem {
       lineIds: [...machine.lineIds],
       failureId: spec.failure.id,
       name: spec.failure.name,
+      domain: spec.failure.domain ?? 'mecanica',
       difficulty: spec.failure.difficulty,
       causeId: spec.causeId,
       causeText: spec.causeText,

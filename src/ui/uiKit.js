@@ -216,7 +216,9 @@ export function floatText(scene, x, y, text, color = palette.text, { kind = 'lab
   return label;
 }
 
-export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 1500, depth = 90 } = {}) {
+// clampToScreen: en el combate el globo no se sale de la pantalla; en el mundo de
+// la planta (coordenadas que scrollean) se deja libre.
+export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 1500, depth = 90, clampToScreen = true } = {}) {
   const label = scene.add.text(4, 1, text, textStyle('body', { color: css(palette.bg), wordWrap: { width: maxWidth - 8 } }));
   const width = Math.ceil(label.width) + 8;
   const height = Math.ceil(label.height) + 3;
@@ -225,7 +227,7 @@ export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 150
   graphics.fillRect(-1, -1, width + 2, height + 2);
   graphics.fillStyle(palette.text, 1);
   graphics.fillRect(0, 0, width, height);
-  const left = Math.max(4, Math.min(scene.scale.width - width - 4, x - width / 2));
+  const left = clampToScreen ? Math.max(4, Math.min(scene.scale.width - width - 4, x - width / 2)) : Math.round(x - width / 2);
   const tailX = Math.max(4, Math.min(width - 6, x - left));
   graphics.fillStyle(0x000000, 1);
   graphics.fillRect(tailX - 3, height, 6, 3);

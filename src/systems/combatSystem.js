@@ -1,7 +1,7 @@
 // Combate "Reparar bajo presión". Lógica pura: recibe la acción del jugador y
 // devuelve una lista de eventos que la escena reproduce como animaciones.
 // Ronda = acción del jugador → acción de cada enemigo presente → fin de ronda.
-import { combatBalance, crowdBalance, techBalance, interceptBalance, clockRunsDuringCombat } from '../config/balance.js';
+import { combatBalance, crowdBalance, interceptBalance, clockRunsDuringCombat, progressionBalance } from '../config/balance.js';
 import { enemyArchetypes } from '../data/enemies.js';
 import { playerActions, statusInfo } from '../data/playerActions.js';
 import { radioLines, collapseLines, autoFinishLine } from '../data/flavor.js';
@@ -17,7 +17,8 @@ export class CombatSystem {
     this.incident = incident;
     this.isIntercept = !incident;
     this.timeMode = clockRunsDuringCombat ? 'realtime' : 'perAction';
-    this.player = { focus: techBalance.startFocus, statuses: {} };
+    this.stats = session.techStats;
+    this.player = { focus: this.stats.startFocus, statuses: {} };
     this.slots = new Array(crowdBalance.maxEnemies).fill(null);
     this.round = 0;
     this.outcome = null;
@@ -79,9 +80,24 @@ export class CombatSystem {
     return (this.player.statuses[status]?.rounds ?? 0) > 0;
   }
 
+  // Las técnicas del árbol solo existen si el técnico las compró.
+  isActionUnlocked(actionId) {
+    const action = playerActions[actionId];
+    return Boolean(action) && (!action.perkAction || this.stats.actions.includes(actionId));
+  }
+
+  repairMultiplier() {
+    return this.stats.repairMult[this.incident?.domain] ?? 1;
+  }
+
+  persuasionMultiplier() {
+    return this.stats.persuasionMult;
+  }
+
   getActionAvailability(actionId) {
     const action = playerActions[actionId];
     if (!action) return { enabled: false, reason: 'Acción desconocida.' };
+    if (!this.isActionUnlocked(actionId)) return { enabled: false, reason: 'Esa técnica se compra en el vestuario.' };
     if (action.needsRepair && !this.incident) return { enabled: false, reason: 'No hay nada que reparar... todavía.' };
     const blocking = (action.blockedBy ?? []).find((status) => this.hasPlayerStatus(status));
     if (blocking) return { enabled: false, reason: statusInfo[blocking].text };
@@ -115,7 +131,7 @@ export class CombatSystem {
     events.push(...this.enemyPhase());
     if (this.checkOutcome(events)) return events;
 
-    this.player.focus = Math.min(techBalance.maxFocus, this.player.focus + techBalance.focusPerRound);
+    this.player.focus = Math.min(this.stats.maxFocus, this.player.focus + this.stats.focusPerRound);
     events.push({ type: 'focus', value: this.player.focus });
     if (this.round >= combatBalance.maxRounds) {
       for (const enemy of this.activeEnemies()) {
@@ -183,6 +199,10 @@ export class CombatSystem {
         const handler = enemyEffectHandlers[effect.type];
         if (handler) events.push(...handler(this, effect, enemy, move));
       }
+      if (this.pendingSecondWind) {
+        this.pendingSecondWind = false;
+        events.push({ type: 'playerStatus', status: 'segundoAire', text: '¡Segundo aire! Respirás hondo y seguís en pie con 1 de paciencia.' });
+      }
       if (this.session.tech.patience <= 0 || this.session.isOver) break;
     }
     return events;
@@ -206,16 +226,21 @@ export class CombatSystem {
     if (finalOutcome === 'cleared') finalOutcome = this.autoFinishRepair(events);
 
     switch (finalOutcome) {
-      case 'repaired':
+      case 'repaired': {
+        const earnedBefore = this.session.oficio.earned;
         this.session.resolveIncident(this.incident, { patched: this.patchedThisFight });
+        this.oficioGained = this.session.oficio.earned - earnedBefore;
         for (const enemy of this.activeEnemies()) {
           enemy.gone = true;
           events.push({ type: 'enemyLeft', slot: enemy.slot, quote: this.rng.pick(enemy.archetype.winLines), text: `${enemy.archetype.name} se va como si nada.`, permanent: false });
         }
-        events.push({ type: 'end', outcome: finalOutcome, text: this.patchedThisFight ? '¡EMPARCHADO! La línea arranca... por ahora.' : '¡REPARADO! La línea arranca.' });
+        const base = this.patchedThisFight ? '¡EMPARCHADO! La línea arranca... por ahora.' : '¡REPARADO! La línea arranca.';
+        events.push({ type: 'end', outcome: finalOutcome, text: `${base} +${this.oficioGained} de oficio.` });
         break;
+      }
       case 'won':
         this.session.stats.interceptionsWon++;
+        this.session.earnOficio(progressionBalance.oficio.interceptWon, 'interceptación');
         events.push({ type: 'end', outcome: finalOutcome, text: '¡Te lo sacaste de encima!' });
         break;
       case 'escaped':
@@ -285,8 +310,15 @@ export class CombatSystem {
 
   hurtPlayer(stat, amount) {
     if (stat === 'patience') {
-      this.session.tech.patience = Math.max(0, this.session.tech.patience - amount);
-      return { type: 'playerHurt', stat, amount, value: this.session.tech.patience };
+      const tech = this.session.tech;
+      tech.patience = Math.max(0, tech.patience - amount);
+      // Segundo aire (árbol, Aguante 10): una vez por turno no colapsás.
+      if (tech.patience <= 0 && this.stats.secondWind && !tech.secondWindUsed) {
+        tech.secondWindUsed = true;
+        tech.patience = 1;
+        this.pendingSecondWind = true;
+      }
+      return { type: 'playerHurt', stat, amount, value: tech.patience };
     }
     this.player.focus = Math.max(0, this.player.focus - amount);
     return { type: 'playerHurt', stat: 'focus', amount, value: this.player.focus };
@@ -300,7 +332,7 @@ export class CombatSystem {
       return { type: 'playerHealed', stat, amount: tech.patience - before, value: tech.patience };
     }
     const before = this.player.focus;
-    this.player.focus = Math.min(techBalance.maxFocus, this.player.focus + amount);
+    this.player.focus = Math.min(this.stats.maxFocus, this.player.focus + amount);
     return { type: 'playerHealed', stat: 'focus', amount: this.player.focus - before, value: this.player.focus };
   }
 

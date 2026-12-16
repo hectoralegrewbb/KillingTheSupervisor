@@ -13,6 +13,7 @@ const captions = {
   main: 'TU TURNO',
   skills: 'HABILIDADES',
   items: 'ITEMS',
+  tecnicas: 'TÉCNICAS DEL OFICIO',
 };
 
 export class CombatMenu {
@@ -28,7 +29,10 @@ export class CombatMenu {
     createPanel(scene, area.x, area.y, area.width, area.height, { fill: palette.bgDeep });
     this.caption = scene.add.text(area.x + 8, area.y + 5, '', textStyle('label', { color: css(palette.muted) }));
     // En una interceptación no hay nada que reparar: EXPLICAR ocupa ese lugar.
-    this.mainMenu = combat.isIntercept ? ['explicar', 'skills', 'items', 'huir'] : actionMenus.main;
+    // TÉCNICAS aparece solo si el técnico compró alguna en el vestuario.
+    const base = combat.isIntercept ? ['explicar', 'skills', 'items', 'huir'] : [...actionMenus.main];
+    if (actionMenus.tecnicas.some((id) => combat.isActionUnlocked(id))) base.splice(2, 0, 'tecnicas');
+    this.mainMenu = base;
   }
 
   clear() {
@@ -49,9 +53,10 @@ export class CombatMenu {
 
   render(menuId) {
     this.clear();
-    const ids = menuId === 'main' ? [...this.mainMenu] : [...actionMenus[menuId]];
+    const ids = menuId === 'main' ? [...this.mainMenu] : actionMenus[menuId].filter((id) => this.combat.isActionUnlocked(id));
     if (menuId !== 'main') ids.push('volver');
-    const caption = menuId === 'skills' ? `${captions.skills} · FOCO ${Math.round(this.combat.player.focus)}` : captions[menuId];
+    const showFocus = menuId === 'skills' || menuId === 'tecnicas';
+    const caption = showFocus ? `${captions[menuId]} · FOCO ${Math.round(this.combat.player.focus)}` : captions[menuId];
     this.caption.setText(caption);
     const area = this.area;
     const rows = Math.ceil(ids.length / 2);
@@ -74,6 +79,7 @@ export class CombatMenu {
   buttonConfig(id) {
     const items = this.session.tech.items;
     if (id === 'skills') return { label: 'HABILIDADES', sublabel: `foco ${Math.round(this.combat.player.focus)}`, onClick: () => this.render('skills') };
+    if (id === 'tecnicas') return { label: 'TÉCNICAS', sublabel: 'del árbol', accent: palette.orange, onClick: () => this.render('tecnicas') };
     if (id === 'items') return { label: 'ITEMS', sublabel: `mate x${items.mate} · cinta x${items.cinta}`, onClick: () => this.render('items') };
     if (id === 'volver') return { label: 'VOLVER', sublabel: '', accent: palette.muted, onClick: () => this.render('main') };
     const action = playerActions[id];

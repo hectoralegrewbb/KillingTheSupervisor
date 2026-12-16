@@ -5,11 +5,14 @@
 import { computeLayout, listWanderPoints, incidentServicePoint } from '../systems/plantLayout.js';
 import { planRoute } from '../systems/routePlanner.js';
 import { createRng } from '../core/rng.js';
-import { techBalance, interceptBalance } from '../config/balance.js';
+import { techBalance, interceptBalance, progressionBalance } from '../config/balance.js';
+import { appearanceOptions } from '../data/techClasses.js';
 import { wandererPool } from '../data/enemies.js';
 import { shiftStartLines, shiftEndLines } from '../data/flavor.js';
+import { plantChatter, techIdleLines } from '../data/dialogues.js';
 import { palette } from '../ui/theme.js';
-import { createCardOverlay } from '../ui/uiKit.js';
+import { createCardOverlay, floatText, speechBubble } from '../ui/uiKit.js';
+import { generatePlayerTexture, playerTextureKey } from '../ui/pixelArt.js';
 import { onScreenResize } from '../ui/screen.js';
 import { transitionTo, whenRevealed } from '../ui/transitions.js';
 import { sfx, haptic } from '../ui/sfx.js';
@@ -21,6 +24,7 @@ import { MinimapView } from './minimapView.js';
 import { computePlantScreen } from './plantScreenLayout.js';
 
 const wandererSpeedFactor = 0.55;
+const chatterEverySeconds = [5, 9];
 const revealPanMs = 2600;
 const endShiftHoldMs = 2000;
 
@@ -36,6 +40,7 @@ export class PlantScene extends Phaser.Scene {
 
   create() {
     const session = this.session;
+    generatePlayerTexture(this, session.techProfile.appearance, appearanceOptions);
     this.layout = computeLayout(session.plant);
     this.screenLayout = computePlantScreen(this.scale.width, this.scale.height);
     this.plantView = new PlantView(this, session, this.layout);
@@ -47,13 +52,14 @@ export class PlantScene extends Phaser.Scene {
       onPause: () => this.setPaused(true),
     });
     const techSpeed = techBalance.speedPxPerGameMinute * session.minutesPerRealSecond;
-    this.tech = new Walker(this, { textureKey: 'char_tecnico', position: this.layout.taller.servicePoint, speedPxPerSecond: techSpeed });
+    this.tech = new Walker(this, { textureKey: playerTextureKey, position: this.layout.taller.servicePoint, speedPxPerSecond: techSpeed * session.techStats.walkMult });
     this.wanderRng = createRng(`${session.seed}:pasillos`);
     this.wanderPoints = listWanderPoints(this.layout);
     this.wanderers = this.createWanderers(techSpeed * wandererSpeedFactor);
     this.minimap = new MinimapView(this, session, this.layout, this.cameraController, this.screenLayout.minimap);
 
     this.targetIncidentId = null;
+    this.chatterTimer = 3;
     this.started = false;
     this.inCombat = false;
     this.ended = false;
@@ -64,6 +70,7 @@ export class PlantScene extends Phaser.Scene {
     const unsubscribers = [
       session.events.on('incidentSpawned', (incident) => this.onIncidentSpawned(incident)),
       session.events.on('incidentEscalated', (incident) => this.onIncidentEscalated(incident)),
+      session.events.on('oficioEarned', ({ amount }) => this.onOficioEarned(amount)),
     ];
     const onHidden = () => {
       if (this.started && !this.inCombat && !this.ended) this.setPaused(true);
@@ -215,10 +222,38 @@ export class PlantScene extends Phaser.Scene {
     }
     const arrived = this.tech.update(seconds);
     this.updateWanderers(seconds);
+    this.updateChatter(seconds);
     this.plantView.update(seconds);
     this.hud.update(seconds, this.describeTechStatus());
+    this.checkOficioStain();
     if (arrived) this.onTechArrived();
     else this.checkInterception();
+  }
+
+  // ---------- Oficio ----------
+
+  // Lo ganado en una pelea se muestra junto, en un solo número, al volver a la planta.
+  onOficioEarned(amount) {
+    this.pendingOficio = (this.pendingOficio ?? 0) + amount;
+    if (!this.inCombat) this.flushOficioFloat();
+  }
+
+  flushOficioFloat() {
+    if (!this.pendingOficio) return;
+    const { x, y } = this.tech.position;
+    floatText(this, x, y - 22, `+${this.pendingOficio} OFICIO`, palette.yellow, { rise: 14, duration: 1200, depth: 70 });
+    this.pendingOficio = 0;
+  }
+
+  checkOficioStain() {
+    const stain = this.session.oficio.stain;
+    if (!stain) return;
+    const distance = Math.abs(this.tech.position.x - stain.x) + Math.abs(this.tech.position.y - stain.y);
+    if (distance > progressionBalance.stainRadiusPx) return;
+    const amount = this.session.recoverOficioStain();
+    this.plantView.hideOficioStain();
+    this.hud.toast(`Recuperaste ${amount} de oficio. Nadie se dio cuenta.`, palette.green, 2400);
+    sfx.play('heal');
   }
 
   updateWanderers(seconds) {
@@ -235,6 +270,25 @@ export class PlantScene extends Phaser.Scene {
       }
       wanderer.walker.sprite.setAlpha(this.session.now < wanderer.cooldownUntil ? 0.5 : 1);
     }
+  }
+
+  // Cada tanto alguien suelta un latiguillo (o el técnico piensa en voz alta).
+  updateChatter(seconds) {
+    this.chatterTimer -= seconds;
+    if (this.chatterTimer > 0) return;
+    this.chatterTimer = this.wanderRng.range(...chatterEverySeconds);
+    const idle = !this.tech.isMoving && !this.session.incidents.active.length;
+    if (idle && this.wanderRng.chance(0.3)) {
+      this.sayInWorld(this.tech.sprite, this.wanderRng.pick(techIdleLines));
+      return;
+    }
+    const speaker = this.wanderRng.pick(this.wanderers);
+    const lines = speaker ? plantChatter[speaker.archetypeId] : null;
+    if (lines) this.sayInWorld(speaker.walker.sprite, this.wanderRng.pick(lines));
+  }
+
+  sayInWorld(sprite, text) {
+    speechBubble(this, sprite.x, sprite.y - sprite.displayHeight - 2, text, { maxWidth: 130, duration: 2000, depth: 65, clampToScreen: false });
   }
 
   checkInterception() {
@@ -306,12 +360,20 @@ export class PlantScene extends Phaser.Scene {
     this.inCombat = false;
     this.cameraController.locked = false;
     if (result.outcome === 'collapsed') {
+      // El oficio sin gastar queda tirado donde caíste: hay que volver a buscarlo.
+      const stain = this.session.placeOficioStain(this.tech.position);
+      if (stain) {
+        this.plantView.showOficioStain(stain);
+        this.time.delayedCall(2600, () => this.hud.toast(`Se te cayeron ${stain.amount} de oficio en el piso. Volvé a buscarlos antes de la sirena.`, palette.yellow, 3200));
+      }
       this.tech.teleport(this.layout.taller.servicePoint);
       this.targetIncidentId = null;
       this.cameraController.centerOn(this.layout.taller.servicePoint);
-      this.hud.toast('Vestuario: perdiste 30 minutos de turno.', palette.red);
+      const lostMinutes = Math.round(techBalance.collapsePenaltyMinutes * this.session.techStats.collapseMult);
+      this.hud.toast(`Vestuario: perdiste ${lostMinutes} minutos de turno.`, palette.red);
     }
     if (result.outcome === 'repaired') haptic([20, 40, 20]);
+    this.time.delayedCall(350, () => this.flushOficioFloat());
     if (this.session.isOver) this.endShift();
   }
 
@@ -338,6 +400,8 @@ export class PlantScene extends Phaser.Scene {
       const machine = this.session.plant.machineById.get(incident.machineId);
       return `Yendo a ${machine.stage === 'silos' ? machine.label : machine.lineId}...`;
     }
+    const stain = this.session.oficio.stain;
+    if (stain) return `Buscá tu oficio (+${stain.amount})`;
     return this.session.incidents.active.length ? '¡Tocá una alarma!' : 'Mateando tranquilo.';
   }
 

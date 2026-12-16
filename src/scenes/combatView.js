@@ -6,8 +6,7 @@ import { PixelBar, createPanel, floatText, speechBubble, wait, drawPanel } from 
 import { sfx, haptic } from '../ui/sfx.js';
 import { statusInfo } from '../data/playerActions.js';
 import { enemyArchetypes } from '../data/enemies.js';
-import { techBalance } from '../config/balance.js';
-import { machinePartsFor, moduleSize } from '../ui/pixelArt.js';
+import { machinePartsFor, moduleSize, playerTextureKey } from '../ui/pixelArt.js';
 
 const maxLogEntries = 30;
 const labelCharWidth = 8;
@@ -123,7 +122,7 @@ export class CombatView {
   drawPlayer() {
     const scene = this.scene;
     const { techPosition, spriteScale, stageTop } = this.layout;
-    this.techSprite = scene.add.sprite(techPosition.x, techPosition.y, 'char_tecnico', 0).setOrigin(0.5, 1).setScale(spriteScale).setDepth(10);
+    this.techSprite = scene.add.sprite(techPosition.x, techPosition.y, playerTextureKey, 0).setOrigin(0.5, 1).setScale(spriteScale).setDepth(10);
     createPanel(scene, 14, stageTop + 4, 138, 52, { fill: palette.bgDeep, alpha: 0.92 });
     this.patienceLabel = scene.add.text(20, stageTop + 9, '', textStyle('label'));
     this.patienceBar = new PixelBar(scene, { x: 20, y: stageTop + 20, width: 126, height: 6, color: palette.green });
@@ -226,7 +225,7 @@ export class CombatView {
     this.patienceLabel.setText(`PACIENCIA ${patience}`);
     this.patienceBar.setValue(patience, this.session.tech.maxPatience, { animate, color: patienceColor });
     this.focusLabel.setText(`FOCO ${focus}`);
-    this.focusBar.setValue(focus, techBalance.maxFocus, { animate });
+    this.focusBar.setValue(focus, this.combat.stats.maxFocus, { animate });
     const statuses = Object.keys(this.combat.player.statuses)
       .filter((status) => this.combat.hasPlayerStatus(status))
       .map((status) => statusInfo[status]?.label ?? status);

@@ -6,6 +6,7 @@ import { palette, textStyle, css } from '../ui/theme.js';
 import { createPanel, PixelBar, PixelButton, ToastQueue, fixToCamera } from '../ui/uiKit.js';
 import { formatThousands } from '../systems/scoreSystem.js';
 import { stages } from '../data/plantData.js';
+import { playerTextureKey } from '../ui/pixelArt.js';
 
 const entryHeight = 34;
 const listTop = 20;
@@ -146,8 +147,9 @@ export class HudView {
   drawTechBlock() {
     const scene = this.scene;
     const { x, y: top, width } = this.techRect;
-    this.fixed(scene.add.image(x + 14, top + 22, 'char_tecnico', 0).setScale(2).setDepth(85));
-    this.fixed(scene.add.text(x + 28, top + 2, 'TÉCNICO', textStyle('label', { color: css(palette.orange) })).setDepth(85));
+    this.fixed(scene.add.image(x + 14, top + 22, playerTextureKey, 0).setScale(2).setDepth(85));
+    const nameChars = Math.max(6, Math.floor((width - 34) / labelCharWidth));
+    this.fixed(scene.add.text(x + 28, top + 2, truncate(this.session.techProfile.name.toUpperCase(), nameChars), textStyle('label', { color: css(palette.orange) })).setDepth(85));
     this.patienceText = this.fixed(scene.add.text(x + 28, top + 11, '', textStyle('body')).setDepth(85));
     this.patienceBar = this.keep(new PixelBar(scene, { x: x + 28, y: top + 28, width: width - 40, height: 5, color: palette.green, depth: 85, fixed: true }));
     this.itemsText = this.fixed(scene.add.text(x + 8, top + 38, '', textStyle('body', { color: css(palette.text), lineSpacing: -3 })).setDepth(85));
@@ -165,7 +167,7 @@ export class HudView {
     const patienceColor = patience > 60 ? palette.green : patience > 30 ? palette.amber : palette.red;
     this.patienceBar.setValue(patience, session.tech.maxPatience, { animate: false, color: patienceColor });
     const items = session.tech.items;
-    this.itemsText.setText(`MATE x${items.mate}  CINTA x${items.cinta}\nFACTURAS x${items.facturas}`);
+    this.itemsText.setText(`MATE ${items.mate}   CINTA ${items.cinta}\nFACT ${items.facturas}   OFICIO ${session.oficio.pool}`);
     this.statusText.setText(truncate(techStatus ?? '', this.statusChars));
 
     this.refreshTimer += seconds;

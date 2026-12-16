@@ -1,8 +1,10 @@
 // Acciones del técnico. Efectos (ver combatEffects.js):
-//   repair { min, max, patch? }   damage { min, max, vs? }   damageAll { min, max }
-//   stun { chance }   sendAway { rounds, chanceBy }   bribe   heal { stat, amount }
+//   repair { min, max, patch?, ignoreRetention? }   repairGamble { chance, success, fail }
+//   damage { min, max, vs? }   damageAll { min, max }   stun { chance }   stunAll { chance }
+//   sendAway { rounds, chanceBy }   bribe   heal { stat, amount }
 //   selfStatus { status, rounds }   escape
 // target: 'none' | 'enemy' | 'allEnemies'
+// perkAction: true → solo aparece si el técnico compró la ventaja (menú TÉCNICAS).
 
 export const playerActions = {
   reparar: {
@@ -23,6 +25,11 @@ export const playerActions = {
       'Ajustás todo lo que tenga rosca.',
       'Sacás la tapa y encontrás tres tornillos de más.',
       'Mirás el esquema eléctrico al revés. Funciona igual.',
+      'Medís continuidad. Ahí está el problema.',
+      'Ajustás, apretás, probás. Respirás.',
+      'Cambiás el fusible que nadie anotó.',
+      'Buscás el plano. No existe. Seguís igual.',
+      'Sacás la linterna del bolsillo de atrás. Es hora.',
     ],
   },
   explicar: {
@@ -42,6 +49,11 @@ export const playerActions = {
       '"Hay que reaprender el encoder absoluto."',
       '"El neutro está flotando, claramente."',
       '"Es un problema de PROFINET, se cayó el watchdog."',
+      '"Es el contactor que está pegado."',
+      '"Hay que purgar el circuito, no es magia."',
+      '"El rodamiento está pidiendo la jubilación."',
+      '"El sensor está sucio, no es brujería."',
+      '"Si le das reset sin ver la causa, vuelve."',
     ],
   },
   pedirOt: {
@@ -107,7 +119,7 @@ export const playerActions = {
     target: 'none',
     hint: '+35 pac.',
     effects: [{ type: 'heal', stat: 'patience', amount: 35 }, { type: 'heal', stat: 'focus', amount: 15 }],
-    lines: ['Te tomás un mate. El mundo es un lugar mejor.', 'Mate amargo, como el turno.'],
+    lines: ['Te tomás un mate. El mundo es un lugar mejor.', 'Mate amargo, como el turno.', 'Cebás uno con espuma. Sos otra persona.', 'El termo todavía está caliente. Hay esperanza.'],
   },
   cinta: {
     id: 'cinta',
@@ -122,7 +134,7 @@ export const playerActions = {
     blockedBy: ['sinPermiso'],
     hint: '+35 parche',
     effects: [{ type: 'repair', min: 35, max: 35, patch: true }],
-    lines: ['Tres vueltas de cinta. Ingeniería argentina.'],
+    lines: ['Tres vueltas de cinta. Ingeniería argentina.', 'Cinta negra, cinta de embalar, lo que haya.'],
   },
   facturas: {
     id: 'facturas',
@@ -135,7 +147,7 @@ export const playerActions = {
     target: 'enemy',
     hint: 'uno se va',
     effects: [{ type: 'bribe' }],
-    lines: ['Sacás una docena de facturas. Medialunas de manteca.'],
+    lines: ['Sacás una docena de facturas. Medialunas de manteca.', '"¿Quién quiere una medialuna?" Funciona siempre.'],
   },
   huir: {
     id: 'huir',
@@ -147,14 +159,90 @@ export const playerActions = {
     target: 'none',
     hint: 'escapar',
     effects: [{ type: 'escape' }],
-    lines: ['"¡Uy, me llaman por radio de otra línea!"'],
+    lines: ['"¡Uy, me llaman por radio de otra línea!"', '"¡Me llaman del tablero general!"', '"Voy a buscar un repuesto, ya vuelvo."', '"Tengo que firmar algo en pañol."'],
   },
 };
+
+// Técnicas del árbol de habilidades (se compran en el vestuario).
+Object.assign(playerActions, {
+  puentear: {
+    id: 'puentear',
+    menu: 'tecnicas',
+    perkAction: true,
+    label: 'PUENTEAR',
+    fullName: 'Puenteo',
+    minutes: 2,
+    focusCost: 25,
+    target: 'none',
+    needsRepair: true,
+    blockedBy: ['sinPermiso'],
+    hint: '+40-50 parche',
+    effects: [{ type: 'repair', min: 40, max: 50, patch: true }],
+    lines: ['Un cablecito de acá para allá y anda. No se lo cuentes a nadie.', 'Puenteás el térmico. Funciona. Por ahora.'],
+  },
+  golpecito: {
+    id: 'golpecito',
+    menu: 'tecnicas',
+    perkAction: true,
+    label: 'GOLPECITO',
+    fullName: 'Golpecito técnico',
+    minutes: 1,
+    focusCost: 15,
+    target: 'none',
+    needsRepair: true,
+    blockedBy: ['sinPermiso'],
+    hint: '55%: +45',
+    effects: [{ type: 'repairGamble', chance: 0.55, success: [40, 50], fail: [3, 6] }],
+    lines: ['Le das un golpecito en el lugar exacto. Años de experiencia.', 'Martillazo de cirujano.'],
+  },
+  purgar: {
+    id: 'purgar',
+    menu: 'tecnicas',
+    perkAction: true,
+    label: 'PURGAR',
+    fullName: 'Purgar la línea',
+    minutes: 4,
+    focusCost: 20,
+    target: 'none',
+    needsRepair: true,
+    blockedBy: ['sinPermiso'],
+    hint: '+24-30 limpio',
+    effects: [{ type: 'repair', min: 24, max: 30, ignoreRetention: true }],
+    lines: ['Purgás el aire de la línea: sale un ruido que asusta a todos.', 'Abrís el drenaje y sale agua de 1998.'],
+  },
+  forzarMarca: {
+    id: 'forzarMarca',
+    menu: 'tecnicas',
+    perkAction: true,
+    label: 'FORZAR MARCA',
+    fullName: 'Forzar marca en el PLC',
+    minutes: 2,
+    focusCost: 25,
+    target: 'allEnemies',
+    hint: 'aturde a todos',
+    effects: [{ type: 'stunAll', chance: 0.8 }],
+    lines: ['Forzás el bit y la línea arranca en manual. Todos se quedan mirando.', 'Abrís la notebook. Nadie entiende nada. Silencio.'],
+  },
+  mandarMail: {
+    id: 'mandarMail',
+    menu: 'tecnicas',
+    perkAction: true,
+    label: 'MANDÁ UN MAIL',
+    fullName: 'Mandá un mail',
+    minutes: 2,
+    focusCost: 20,
+    target: 'enemy',
+    hint: 'afuera 2 r.',
+    effects: [{ type: 'sendAway', rounds: 2, chanceBy: { jefe: 1, supervisor: 0.95, calidad: 0.85, seguridad: 0.8, operario: 0.5, pasante: 0.4 } }],
+    lines: ['"Te lo mando por mail con copia a todos."', '"Mandame un mail y lo vemos." Y se va a buscar la compu.'],
+  },
+});
 
 export const actionMenus = {
   main: ['reparar', 'skills', 'items', 'huir'],
   skills: ['explicar', 'pedirOt', 'llaveZurda', 'mirada', 'candadoLoto'],
   items: ['mate', 'cinta', 'facturas'],
+  tecnicas: ['puentear', 'golpecito', 'purgar', 'forzarMarca', 'mandarMail'],
 };
 
 export const statusInfo = {
@@ -164,4 +252,5 @@ export const statusInfo = {
   loto: { label: 'LOTO', text: 'Nadie puede tocar la máquina.' },
   aturdido: { label: 'ATURDIDO', text: 'Pierde su próxima acción.' },
   ausente: { label: 'AUSENTE', text: 'Fue a buscar la llave zurda.' },
+  segundoAire: { label: 'SEGUNDO AIRE', text: 'Una vez por turno no colapsás.' },
 };

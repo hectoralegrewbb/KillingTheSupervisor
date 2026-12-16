@@ -3,10 +3,8 @@
 // siguiente en otra planta sorpresa.
 // Pantalla ancha: paneles lado a lado. Angosta o vertical: todo apilado con scroll
 // y los botones fijos abajo. Al rotar se rearma sin volver a registrar el día.
-import { ShiftSession } from '../systems/shiftSession.js';
 import { formatThousands } from '../systems/scoreSystem.js';
-import { completeDay, startNewRun } from '../systems/runManager.js';
-import { randomSeedCode } from '../core/rng.js';
+import { completeDay } from '../systems/runManager.js';
 import { saveBestScore } from '../core/storage.js';
 import { palette, textStyle, css, stateColors, stateLabels } from '../ui/theme.js';
 import { PixelButton, createPanel } from '../ui/uiKit.js';
@@ -17,7 +15,7 @@ import { sfx } from '../ui/sfx.js';
 const rankColors = { S: palette.yellow, A: palette.green, B: palette.blue, C: palette.text, D: palette.amber, F: palette.red };
 const singleColumnMaxLines = 8;
 const stackedBelowWidth = 600;
-const rowHeight = 16;
+const rowHeight = 15;
 const bodyCharWidth = 7.5;
 
 const truncate = (text, max) => (text.length > max ? `${text.slice(0, Math.max(1, max - 1))}…` : text);
@@ -63,8 +61,8 @@ export class ReportScene extends Phaser.Scene {
     const leftWidth = Math.round((width - 24) * 0.6);
     const scoreRect = { x: 16 + leftWidth, y: 52, width: width - 24 - leftWidth };
     this.drawHeader({ x: 8, y: 4, width: width - 16 }, false);
-    this.drawLines({ x: 8, y: 52, width: leftWidth }, 152);
-    this.drawSummary({ x: 8, y: 208, width: leftWidth }, 96);
+    this.drawLines({ x: 8, y: 52, width: leftWidth }, 138);
+    this.drawSummary({ x: 8, y: 194, width: leftWidth }, 112);
     this.drawScore(scoreRect, 252);
     this.drawButtonsRow(314);
     if (this.dayResult?.fired) this.drawFiredStamp(scoreRect.x + scoreRect.width / 2, 170);
@@ -170,6 +168,7 @@ export class ReportScene extends Phaser.Scene {
       [`Interceptaciones ${stats.interceptions} (zafaste ${stats.interceptionsWon}) · colapsos ${stats.collapses}`, palette.muted],
       [`Reparando ${Math.round(minutes.combate)}' · caminando ${Math.round(minutes.caminando)}' · vestuario ${Math.round(minutes.vestuario)}'`, palette.muted],
       [`Mates usados: ${stats.matesUsed}`, palette.muted],
+      [this.describeOficio(), palette.green],
     ];
     let y = rect.y + 6;
     entries.forEach(([text, color]) => {
@@ -216,6 +215,15 @@ export class ReportScene extends Phaser.Scene {
     return height;
   }
 
+  describeOficio() {
+    const oficio = this.report.oficio;
+    if (!oficio) return '';
+    const bonus = this.dayResult?.rankBonus ? ` · bono de rango +${this.dayResult.rankBonus}` : '';
+    const lost = oficio.lost ? ` · perdido ${oficio.lost}` : '';
+    if (this.dayResult?.fired) return `Oficio ganado ${oficio.earned}${lost}. Despedido: se pierde todo.`;
+    return `Oficio ganado ${oficio.earned}${lost}${bonus} · para gastar ${this.dayResult ? this.dayResult.run.tech.oficio : oficio.pool}`;
+  }
+
   describeRun() {
     if (!this.dayResult) return '';
     const { run, fired, isRecord } = this.dayResult;
@@ -238,20 +246,17 @@ export class ReportScene extends Phaser.Scene {
 
   buttonSpecs() {
     const report = this.report;
-    const goToMenu = () => this.leave(() => this.scene.start('menu', { fromGame: true }), 'fade');
-    const startDay = (run) => this.leave(() => {
-      sfx.unlock();
-      this.scene.start('plant', { session: new ShiftSession({ seed: randomSeedCode(), modeId: run.modeId, day: run.day }), run });
-    }, 'loader');
+    const go = (sceneKey, data) => this.leave(() => this.scene.start(sceneKey, data), 'fade');
+    const goToMenu = () => go('menu', { fromGame: true });
     if (!this.dayResult) return [{ label: 'MENÚ', onClick: goToMenu }];
     if (this.dayResult.fired) {
       return [
-        { label: 'PARTIDA NUEVA', sublabel: 'otra empresa te contrata', accent: palette.green, onClick: () => startDay(startNewRun(report.modeId)) },
+        { label: 'PARTIDA NUEVA', sublabel: 'otra empresa te contrata', accent: palette.green, onClick: () => go('creator', { modeId: report.modeId }) },
         { label: 'MENÚ', sublabel: 'irse a llorar', onClick: goToMenu },
       ];
     }
     return [
-      { label: 'SIGUIENTE DÍA', sublabel: `día ${this.dayResult.run.day} · planta sorpresa`, accent: palette.green, onClick: () => startDay(this.dayResult.run) },
+      { label: 'AL VESTUARIO', sublabel: `gastar oficio · día ${this.dayResult.run.day}`, accent: palette.green, onClick: () => go('vestuario', { run: this.dayResult.run }) },
       { label: 'MENÚ', sublabel: 'la partida queda guardada', onClick: goToMenu },
     ];
   }
@@ -259,7 +264,8 @@ export class ReportScene extends Phaser.Scene {
   leave(action, kind) {
     if (this.leaving) return;
     this.leaving = true;
-    transitionTo(this, action, { kind, title: 'FICHANDO' });
+    sfx.unlock();
+    transitionTo(this, action, { kind });
   }
 
   drawButtonsRow(y) {

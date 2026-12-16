@@ -5,7 +5,9 @@ import { ShiftSession } from '../src/systems/shiftSession.js';
 import { CombatSystem } from '../src/systems/combatSystem.js';
 import { computeLayout, incidentServicePoint, moduleServicePoint } from '../src/systems/plantLayout.js';
 import { planRoute, routeLength } from '../src/systems/routePlanner.js';
-import { techBalance, shiftDurationMinutes } from '../src/config/balance.js';
+import { techBalance, shiftDurationMinutes, progressionBalance } from '../src/config/balance.js';
+import { createTech, spendGreedy, totalLevel } from '../src/systems/techProfile.js';
+import { classOrder } from '../src/data/techClasses.js';
 import { wandererPool } from '../src/data/enemies.js';
 import { computeGameSize } from '../src/ui/screen.js';
 import { computePlantScreen } from '../src/scenes/plantScreenLayout.js';
@@ -108,9 +110,9 @@ function checkLayoutInvariants(plant, layout) {
   }
 }
 
-function simulateShift(seed, modeId, botName, day = 1) {
+function simulateShift(seed, modeId, botName, day = 1, tech = null) {
   const bot = bots[botName];
-  const session = new ShiftSession({ seed, modeId, day });
+  const session = new ShiftSession({ seed, modeId, day, tech });
   const layout = computeLayout(session.plant);
   checkLayoutInvariants(session.plant, layout);
   const rate = session.minutesPerRealSecond;
@@ -199,14 +201,28 @@ function summarize(modeId, botName, shiftsPerConfig) {
   console.log(`duración real estimada  ${average(results.map((r) => r.realMinutes)).toFixed(1)} min`);
 }
 
-function simulateRun(modeId, botName, runIndex, maxDays) {
+const classPriorities = {
+  electricista: ['electrica', 'paciencia', 'automatizacion', 'labia'],
+  mecanico: ['mecanica', 'paciencia', 'fluidos', 'labia'],
+  automatista: ['automatizacion', 'paciencia', 'electrica', 'labia'],
+  todero: ['paciencia', 'labia', 'mecanica', 'fluidos', 'electrica', 'automatizacion'],
+  pasante: ['paciencia', 'labia', 'mecanica', 'electrica'],
+};
+
+// Partida completa: el técnico gana oficio, lo gasta entre días (bot codicioso) y sigue.
+function simulateRun(modeId, botName, runIndex, maxDays, classId = classOrder[runIndex % classOrder.length]) {
   const ranks = [];
+  let tech = createTech({ name: `Bot ${runIndex}`, classId });
+  let oficioEarned = 0;
   for (let day = 1; day <= maxDays; day++) {
-    const { report } = simulateShift(`RUN${runIndex}D${day}`, modeId, botName, day);
+    const { report } = simulateShift(`RUN${runIndex}D${day}`, modeId, botName, day, tech);
     ranks.push(report.rank.id);
-    if (report.rank.id === 'F') return { days: day, fired: true, ranks };
+    assert(report.oficio.pool >= 0 && report.oficio.lost >= 0, 'oficio negativo');
+    oficioEarned += report.oficio.earned;
+    if (report.rank.id === 'F') return { days: day, fired: true, ranks, classId, level: totalLevel(tech), perks: tech.perks.length, oficioEarned };
+    tech = spendGreedy({ ...tech, oficio: report.oficio.pool + progressionBalance.oficio.rankBonus[report.rank.id] }, classPriorities[classId]);
   }
-  return { days: maxDays, fired: false, ranks };
+  return { days: maxDays, fired: false, ranks, classId, level: totalLevel(tech), perks: tech.perks.length, oficioEarned };
 }
 
 function summarizeRuns(modeId, botName, runCount, maxDays = 14) {
@@ -217,6 +233,11 @@ function summarizeRuns(modeId, botName, runCount, maxDays = 14) {
   console.log(`días aguantados prom.   ${average(days).toFixed(1)} (mín ${Math.min(...days)}, máx ${Math.max(...days)})`);
   console.log(`llegaron al tope        ${runs.filter((run) => !run.fired).length}`);
   console.log(`ejemplo de rangos       ${runs.slice(0, 3).map((run) => run.ranks.join('')).join(' | ')}`);
+  for (const classId of classOrder) {
+    const ofClass = runs.filter((run) => run.classId === classId);
+    if (!ofClass.length) continue;
+    console.log(`  ${classId.padEnd(13)} días ${average(ofClass.map((run) => run.days)).toFixed(1)} · nivel final ${average(ofClass.map((run) => run.level)).toFixed(0)} · ventajas ${average(ofClass.map((run) => run.perks)).toFixed(1)} · oficio/día ${Math.round(average(ofClass.map((run) => run.oficioEarned / run.days)))}`);
+  }
 }
 
 // Pantallas reales (CSS px): PC, notebooks, celulares y tablets en ambas orientaciones.

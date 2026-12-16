@@ -1,5 +1,6 @@
 // Fachada del turno: es el único lugar por donde avanza el tiempo de juego.
-// Junta reloj, director de fallas, incidentes, producción, técnico y estadísticas.
+// Junta reloj, director de fallas, incidentes, producción, técnico (con sus stats
+// derivados del perfil de la partida), oficio ganado y estadísticas.
 import { createRng } from '../core/rng.js';
 import { EventEmitter } from '../core/eventEmitter.js';
 import { ShiftClock } from '../core/shiftClock.js';
@@ -11,17 +12,19 @@ import {
   interceptBalance,
   gameMinutesPerRealSecond,
   dayDifficulty,
+  progressionBalance,
 } from '../config/balance.js';
 import { generatePlant, describeMachine } from './plantGenerator.js';
 import { FailureDirector } from './failureDirector.js';
 import { IncidentSystem } from './incidentSystem.js';
 import { ProductionSystem } from './productionSystem.js';
 import { buildShiftReport } from './scoreSystem.js';
+import { createTech, deriveStats } from './techProfile.js';
 
 const regenActivities = new Set(['planta', 'caminando']);
 
 export class ShiftSession {
-  constructor({ seed, modeId, day = 1 }) {
+  constructor({ seed, modeId, day = 1, tech = null }) {
     this.seed = seed;
     this.day = day;
     this.difficulty = dayDifficulty(day);
@@ -40,11 +43,16 @@ export class ShiftSession {
     });
     this.incidents = new IncidentSystem({ rng: createRng(`${seed}:incidentes`), crowdFactor: this.difficulty.crowdFactor });
     this.production = new ProductionSystem(this.plant.lines);
+    this.techProfile = tech ?? createTech();
+    this.techStats = deriveStats(this.techProfile);
     this.tech = {
-      patience: techBalance.maxPatience,
-      maxPatience: techBalance.maxPatience,
-      items: { ...techBalance.startItems },
+      patience: this.techStats.maxPatience,
+      maxPatience: this.techStats.maxPatience,
+      items: { ...this.techStats.items },
+      secondWindUsed: false,
     };
+    // Oficio sin gastar: si colapsás queda tirado donde caíste (stain) hasta que lo levantes.
+    this.oficio = { pool: this.techProfile.oficio ?? 0, earned: 0, stain: null, pendingDrop: 0, lost: 0 };
     this.stats = {
       failuresSpawned: 0,
       repairs: 0,
@@ -100,7 +108,7 @@ export class ShiftSession {
       if (regenActivities.has(activity)) {
         this.tech.patience = Math.min(
           this.tech.maxPatience,
-          this.tech.patience + techBalance.patienceRegenPerMinute * step,
+          this.tech.patience + techBalance.patienceRegenPerMinute * this.techStats.regenMult * step,
         );
       }
       this.clock.advance(step);
@@ -154,6 +162,8 @@ export class ShiftSession {
   resolveIncident(incident, { patched = false } = {}) {
     this.incidents.resolve(incident, this.now, { patched });
     this.stats.repairs++;
+    const reward = progressionBalance.oficio;
+    this.earnOficio(reward.repairBase + reward.repairPerDifficulty * (incident.difficulty ?? 1) + (patched ? 0 : reward.cleanBonus), 'reparación');
     if (patched) {
       this.stats.patches++;
       if (this.miscRng.chance(failureBalance.patchRecurrenceChance)) {
@@ -168,13 +178,58 @@ export class ShiftSession {
 
   registerConvinced(incident, archetypeId) {
     this.stats.enemiesConvinced++;
+    this.earnOficio(progressionBalance.oficio.convinced, 'convencido');
     if (incident) this.incidents.markConvinced(incident, archetypeId);
   }
 
   applyCollapse() {
     this.stats.collapses++;
-    this.advanceMinutes(techBalance.collapsePenaltyMinutes, 'vestuario');
-    this.tech.patience = techBalance.patienceAfterCollapse;
+    this.dropOficio();
+    this.advanceMinutes(Math.round(techBalance.collapsePenaltyMinutes * this.techStats.collapseMult), 'vestuario');
+    this.tech.patience = Math.min(this.tech.maxPatience, techBalance.patienceAfterCollapse);
+  }
+
+  // ---------- Oficio ----------
+
+  earnOficio(amount, reason) {
+    if (amount <= 0) return;
+    this.oficio.pool += amount;
+    this.oficio.earned += amount;
+    this.events.emit('oficioEarned', { amount, reason });
+  }
+
+  // Al colapsar se cae todo el oficio sin gastar; si había otro tirado, se pierde.
+  dropOficio() {
+    if (this.oficio.stain) {
+      this.oficio.lost += this.oficio.stain.amount;
+      this.oficio.stain = null;
+    }
+    this.oficio.pendingDrop += this.oficio.pool;
+    this.oficio.pool = 0;
+  }
+
+  // La escena ubica el oficio caído donde estaba el técnico.
+  placeOficioStain(point) {
+    if (this.oficio.pendingDrop <= 0) return null;
+    this.oficio.stain = { amount: this.oficio.pendingDrop, x: point.x, y: point.y };
+    this.oficio.pendingDrop = 0;
+    this.events.emit('oficioDropped', this.oficio.stain);
+    return this.oficio.stain;
+  }
+
+  recoverOficioStain() {
+    const stain = this.oficio.stain;
+    if (!stain) return 0;
+    this.oficio.stain = null;
+    this.oficio.pool += stain.amount;
+    this.events.emit('oficioRecovered', stain);
+    return stain.amount;
+  }
+
+  // Lo que no se levantó antes de la sirena se pierde.
+  get oficioSummary() {
+    const unrecovered = (this.oficio.stain?.amount ?? 0) + this.oficio.pendingDrop;
+    return { pool: this.oficio.pool, earned: this.oficio.earned, lost: this.oficio.lost + unrecovered };
   }
 
   canIntercept() {

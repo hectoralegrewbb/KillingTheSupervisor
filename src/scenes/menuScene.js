@@ -1,11 +1,10 @@
-// Menú principal estilo retro, sin recuadros: CONTINUAR la partida en curso o
-// PARTIDA NUEVA eligiendo la duración del turno (la planta es sorpresa: se genera
-// al fichar). Si cambia el tamaño de pantalla, la escena se rearma en la misma vista.
+// Menú principal estilo retro, sin recuadros: CONTINUAR la partida en curso (pasa
+// por el vestuario) o PARTIDA NUEVA eligiendo la duración del turno y armando el
+// técnico (la planta es sorpresa: se genera al fichar). Si cambia el tamaño de
+// pantalla, la escena se rearma en la misma vista.
 // Parámetros de URL para pruebas: ?seed=ABC123&mode=expres&autostart=1&fast=1
-import { ShiftSession } from '../systems/shiftSession.js';
-import { readRun, startNewRun, readBestRun } from '../systems/runManager.js';
+import { readRun, startNewRun, readBestRun, createDaySession } from '../systems/runManager.js';
 import { readBestScore } from '../core/storage.js';
-import { randomSeedCode } from '../core/rng.js';
 import { shiftModes } from '../config/balance.js';
 import { formatThousands } from '../systems/scoreSystem.js';
 import { palette, textStyle, css } from '../ui/theme.js';
@@ -133,9 +132,9 @@ export class MenuScene extends Phaser.Scene {
     if (run) {
       menuItems.push({
         label: 'CONTINUAR',
-        sublabel: `Día ${run.day} · ${shiftModes[run.modeId].label.toLowerCase()} · ${formatThousands(run.totalScore)} pts`,
+        sublabel: `${run.tech.name} · día ${run.day} · ${formatThousands(run.totalScore)} pts`,
         accent: palette.green,
-        onSelect: () => this.startDay(run),
+        onSelect: () => this.goTo('vestuario', { run }),
       });
     }
     menuItems.push({ label: 'PARTIDA NUEVA', sublabel: 'planta sorpresa', onSelect: () => this.showView('mode') });
@@ -170,7 +169,7 @@ export class MenuScene extends Phaser.Scene {
       label: mode.label,
       sublabel: modeBlurbs[mode.id],
       accent: palette.green,
-      onSelect: () => this.startNewGame(mode.id),
+      onSelect: () => this.goTo('creator', { modeId: mode.id, forcedSeed: this.forcedSeed }),
     }));
     menuItems.push({ label: 'VOLVER', labelKind: 'label', accent: palette.muted, onSelect: () => this.showView('main') });
     const menu = new TextMenu(this, { x: centerX, y: top + 24, items: menuItems, width: Math.min(320, width - 40) });
@@ -187,15 +186,20 @@ export class MenuScene extends Phaser.Scene {
     else this.scale.startFullscreen();
   }
 
-  startNewGame(modeId) {
-    this.startDay(startNewRun(modeId), this.forcedSeed);
-  }
-
-  startDay(run, seed = null) {
+  goTo(sceneKey, data) {
     if (this.starting) return;
     this.starting = true;
     sfx.unlock();
-    const session = new ShiftSession({ seed: seed ?? randomSeedCode(), modeId: run.modeId, day: run.day });
+    transitionTo(this, () => this.scene.start(sceneKey, data), { kind: 'fade' });
+  }
+
+  // Atajo de pruebas (?autostart=1): partida nueva con un todero, directo a la planta.
+  startNewGame(modeId) {
+    if (this.starting) return;
+    this.starting = true;
+    sfx.unlock();
+    const run = startNewRun(modeId);
+    const session = createDaySession(run, this.forcedSeed);
     transitionTo(this, () => this.scene.start('plant', { session, run }), { kind: 'loader', title: 'FICHANDO' });
   }
 }

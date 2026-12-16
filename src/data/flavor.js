@@ -13,20 +13,31 @@ export const shiftStartLines = [
   'Fichaste. Ya hay olor a quemado.',
   'Buen día. El café de la máquina está roto. Empezamos bien.',
   'El turno anterior dejó "todo andando". Sospechoso.',
+  'Llegaste. El de la noche dejó una nota: "suerte".',
+  'Fichaste. Alguien ya preguntó por vos.',
+  'El cuaderno de novedades dice "todo ok". Mentira.',
+  'Hoy hay auditoría. Nadie te avisó.',
+  'Te cruzás al supervisor en la puerta. Ya está serio.',
 ];
 
-export const shiftEndLines = ['¡Sonó la sirena! Fin del turno.', 'Llegó el relevo. A casa.'];
+export const shiftEndLines = ['¡Sonó la sirena! Fin del turno.', 'Llegó el relevo. A casa.', 'El relevo llegó tarde. Como siempre.', 'Sirena. Lo que quedó roto es problema del próximo.'];
 
 export const collapseLines = [
   'Ataque de nervios. Te vas un rato al vestuario.',
   'Colapsaste. Te mandan a la enfermería con un té de tilo.',
   'Te sentaste en un balde a mirar la nada.',
+  'Te fuiste a llorar al pañol, entre las mangueras.',
+  'Contaste hasta diez. Después hasta cien. Después hasta mil.',
 ];
 
 export const radioLines = [
   'RADIO: ¡Falla en {where}!',
   'RADIO: "Che, se paró {where}".',
   'RADIO: Te buscan de {where}.',
+  'RADIO: "Mantenimiento a {where}, urgente."',
+  'RADIO: "¿Hay alguien de MTTO? {where} parada."',
+  'RADIO: "{where} hace un ruido raro, vengan."',
+  'RADIO: "Calidad pide a mantenimiento en {where}."',
 ];
 
 export const escapeFailLines = ['"Nadie te llamó, no mientas."', 'Intentás irte pero te agarran del brazo.'];

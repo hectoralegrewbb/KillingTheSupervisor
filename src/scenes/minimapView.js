@@ -82,6 +82,12 @@ export class MinimapView {
       graphics.fillStyle(palette.dim, 1);
       graphics.fillRect(point.x - 1, point.y - 1, 2, 2);
     }
+    const stain = this.session.oficio.stain;
+    if (stain && this.blink) {
+      const point = this.toMini(stain.x, stain.y);
+      graphics.fillStyle(palette.yellow, 0.8);
+      graphics.fillRect(point.x - 2, point.y - 2, 4, 4);
+    }
     const techPoint = this.toMini(tech.position.x, tech.position.y);
     graphics.fillStyle(palette.yellow, 1);
     graphics.fillRect(techPoint.x - 1.5, techPoint.y - 1.5, 3, 3);

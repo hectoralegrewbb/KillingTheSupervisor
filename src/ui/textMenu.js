@@ -137,3 +137,40 @@ export function createTextLink(scene, { x, y, text, originX = 0, originY = 0, ki
   });
   return label;
 }
+
+// Selector ◀ valor ▶ sin recuadro (apariencia, clase). Tocar el valor también avanza.
+export function createArrowSelector(scene, { x, y, width, label = '', labelWidth = 0, value, kind = 'label', color = palette.text, depth = 10, onChange }) {
+  const container = scene.add.container(Math.round(x), Math.round(y)).setDepth(depth);
+  const parts = [];
+  if (label) parts.push(scene.add.text(0, 0, label, textStyle('label', { color: css(palette.muted) })).setOrigin(0, 0.5));
+  const left = labelWidth;
+  const valueText = scene.add.text(Math.round((left + width) / 2), 0, value, textStyle(kind, { color: css(color) })).setOrigin(0.5);
+  const arrows = scene.add.graphics();
+  arrows.fillStyle(palette.yellow, 1);
+  arrows.fillTriangle(left + 2, 0, left + 9, -6, left + 9, 6);
+  arrows.fillTriangle(width - 2, 0, width - 9, -6, width - 9, 6);
+  parts.push(valueText, arrows);
+  const bind = (zone, step) => {
+    zone.setInteractive({ useHandCursor: true });
+    zone.on('pointerup', () => {
+      sfx.play('tick');
+      onChange?.(step);
+    });
+    parts.push(zone);
+  };
+  bind(scene.add.zone(left - 6, -13, 30, 26).setOrigin(0), -1);
+  bind(scene.add.zone(width - 24, -13, 30, 26).setOrigin(0), 1);
+  bind(scene.add.zone(left + 26, -13, Math.max(10, width - left - 52), 26).setOrigin(0), 1);
+  container.add(parts);
+  return {
+    container,
+    width,
+    left,
+    setValue(text, newColor = color) {
+      valueText.setText(text).setColor(css(newColor));
+    },
+    destroy() {
+      container.destroy();
+    },
+  };
+}

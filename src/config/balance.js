@@ -142,3 +142,29 @@ export function dayDifficulty(day = 1) {
 export function gameMinutesPerRealSecond(mode) {
   return shiftDurationMinutes / (mode.realMinutes * 60);
 }
+
+// Progresión del técnico (por partida, estilo Souls). Los atributos valen 5 de base:
+// cada nivel por encima (o por debajo) mueve los números según estas tasas.
+export const progressionBalance = {
+  baseAttribute: 5,
+  maxAttribute: 20,
+  repairPerLevel: 0.06,
+  persuasionPerLevel: 0.06,
+  escapePerLevel: 0.015,
+  patiencePerLevel: 6,
+  focusPerRoundPerLevel: 1,
+  startFocusPerLevel: 3,
+  walkPerLevel: 0.03,
+  levelCostBase: 100,
+  levelCostStep: 20,
+  oficio: {
+    repairBase: 20,
+    repairPerDifficulty: 10,
+    cleanBonus: 10,
+    convinced: 5,
+    interceptWon: 10,
+    minigamePerfect: 15,
+    rankBonus: { S: 100, A: 75, B: 50, C: 30, D: 15, F: 0 },
+  },
+  stainRadiusPx: 16,
+};

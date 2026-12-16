@@ -6,25 +6,37 @@ import { statusInfo } from '../data/playerActions.js';
 import { escapeFailLines } from '../data/flavor.js';
 
 export const playerEffectHandlers = {
+  // El dominio de la falla y los atributos del técnico escalan la reparación.
   repair(combat, effect) {
     if (!combat.incident) return [];
-    let amount = combat.rng.int(effect.min, effect.max);
-    if (combat.hasPlayerStatus('retencion') && !effect.patch) amount = Math.round(amount * 0.6);
+    let amount = combat.rng.int(effect.min, effect.max) * combat.repairMultiplier();
+    if (combat.hasPlayerStatus('retencion') && !effect.patch && !effect.ignoreRetention) amount *= 0.6;
     if (effect.patch) combat.patchedThisFight = true;
-    return [combat.changeRepair(amount, 'player', Boolean(effect.patch))];
+    return [combat.changeRepair(Math.round(amount), 'player', Boolean(effect.patch))];
+  },
+
+  repairGamble(combat, effect) {
+    if (!combat.incident) return [];
+    const lucky = combat.rng.chance(effect.chance);
+    const [min, max] = lucky ? effect.success : effect.fail;
+    let amount = combat.rng.int(min, max) * combat.repairMultiplier();
+    if (combat.hasPlayerStatus('retencion')) amount *= 0.6;
+    const events = [{ type: 'log', text: lucky ? '¡Le pegaste justo donde había que pegarle!' : 'Sonó feo. Algo se acomodó, poco.' }];
+    events.push(combat.changeRepair(Math.round(amount), 'player', false));
+    return events;
   },
 
   damage(combat, effect, target) {
     if (!target) return [];
     const multiplier = effect.vs?.[target.archetypeId] ?? 1;
-    const amount = Math.round(combat.rng.int(effect.min, effect.max) * multiplier);
+    const amount = Math.round(combat.rng.int(effect.min, effect.max) * multiplier * combat.persuasionMultiplier());
     return combat.damageEnemy(target, amount, multiplier > 1);
   },
 
   damageAll(combat, effect) {
     const events = [];
     for (const enemy of combat.presentEnemies()) {
-      events.push(...combat.damageEnemy(enemy, combat.rng.int(effect.min, effect.max), false));
+      events.push(...combat.damageEnemy(enemy, Math.round(combat.rng.int(effect.min, effect.max) * combat.persuasionMultiplier()), false));
     }
     return events;
   },
@@ -34,6 +46,17 @@ export const playerEffectHandlers = {
     if (!combat.rng.chance(effect.chance)) return [];
     target.stunned = 1;
     return [{ type: 'enemyStatus', slot: target.slot, status: 'aturdido', text: `${target.archetype.name} quedó aturdido.` }];
+  },
+
+  stunAll(combat, effect) {
+    const events = [];
+    for (const enemy of combat.presentEnemies()) {
+      if (!combat.rng.chance(effect.chance)) continue;
+      enemy.stunned = 1;
+      events.push({ type: 'enemyStatus', slot: enemy.slot, status: 'aturdido', text: `${enemy.archetype.name} se quedó mirando la línea.` });
+    }
+    if (!events.length) events.push({ type: 'log', text: 'Nadie se impresionó. Mal día.' });
+    return events;
   },
 
   sendAway(combat, effect, target) {
@@ -67,6 +90,7 @@ export const playerEffectHandlers = {
     if (present === 0) chance = 1;
     else if (!combat.incident) chance = interceptBalance.escapeChance;
     else chance = Math.max(combatBalance.escapeMin, combatBalance.escapeBase - combatBalance.escapePerExtraEnemy * (present - 1));
+    chance = Math.min(1, chance + combat.session.techStats.escapeBonus);
     if (combat.rng.chance(chance)) {
       combat.pendingOutcome = 'escaped';
       return [{ type: 'log', text: 'Te escabullís por el pasillo.' }];

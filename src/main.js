@@ -4,6 +4,8 @@ import { MenuScene } from './scenes/menuScene.js';
 import { PlantScene } from './scenes/plantScene.js';
 import { CombatScene } from './scenes/combatScene.js';
 import { ReportScene } from './scenes/reportScene.js';
+import { CreatorScene } from './scenes/creatorScene.js';
+import { LockerScene } from './scenes/lockerScene.js';
 import { TransitionScene } from './scenes/transitionScene.js';
 import { palette, css } from './ui/theme.js';
 import { installPixelTextPatch } from './ui/textPatch.js';
@@ -27,7 +29,7 @@ const config = {
   },
   input: { activePointers: 2 },
   // La capa de transiciones va última para dibujarse siempre arriba de todo.
-  scene: [BootScene, MenuScene, PlantScene, CombatScene, ReportScene, TransitionScene],
+  scene: [BootScene, MenuScene, CreatorScene, LockerScene, PlantScene, CombatScene, ReportScene, TransitionScene],
 };
 
 window.ktsGame = new Phaser.Game(config);

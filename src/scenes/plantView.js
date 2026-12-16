@@ -273,6 +273,26 @@ export class PlantView {
     this.targetMarker = marker;
   }
 
+  // Oficio tirado al colapsar (como las almas de Souls): un casco en el piso que
+  // titila hasta que el técnico pase a buscarlo.
+  showOficioStain(stain) {
+    this.hideOficioStain();
+    const glow = this.scene.add.ellipse(stain.x, stain.y, 22, 10, palette.yellow, 0.35).setDepth(depth.alarm - 2);
+    const helmet = this.scene.add.image(stain.x, stain.y - 2, 'oficioStain').setDepth(depth.alarm - 1);
+    const label = this.scene.add.text(stain.x, stain.y - 16, `${stain.amount}`, textStyle('label', { color: css(palette.yellow) })).setOrigin(0.5).setDepth(depth.alarm);
+    this.scene.tweens.add({ targets: glow, scaleX: 1.6, scaleY: 1.6, alpha: 0.1, duration: 600, yoyo: true, repeat: -1 });
+    this.scene.tweens.add({ targets: label, y: label.y - 3, duration: 500, yoyo: true, repeat: -1 });
+    this.stainViews = [glow, helmet, label];
+  }
+
+  hideOficioStain() {
+    (this.stainViews ?? []).forEach((view) => {
+      this.scene.tweens.killTweensOf(view);
+      view.destroy();
+    });
+    this.stainViews = null;
+  }
+
   showMachineInfo(machineId) {
     this.tooltip?.destroy();
     const machine = this.plant.machineById.get(machineId);

@@ -71,6 +71,8 @@ export function buildShiftReport(session) {
     breakdown,
     score,
     rank: { id: rankId, ...rankTexts[rankId] },
+    oficio: session.oficioSummary,
+    techName: session.techProfile.name,
   };
 }
 
