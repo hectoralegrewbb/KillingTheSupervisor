@@ -1,0 +1,392 @@
+// Combate "Reparar bajo presión". Lógica pura: recibe la acción del jugador y
+// devuelve una lista de eventos que la escena reproduce como animaciones.
+// Ronda = acción del jugador → acción de cada enemigo presente → fin de ronda.
+import { combatBalance, crowdBalance, techBalance, interceptBalance, clockRunsDuringCombat } from '../config/balance.js';
+import { enemyArchetypes } from '../data/enemies.js';
+import { playerActions, statusInfo } from '../data/playerActions.js';
+import { radioLines, collapseLines, autoFinishLine } from '../data/flavor.js';
+import { chooseEnemyMove } from './enemyAi.js';
+import { playerEffectHandlers, enemyEffectHandlers } from './combatEffects.js';
+
+const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+
+export class CombatSystem {
+  constructor({ session, incident = null, interceptArchetypeId = null }) {
+    this.session = session;
+    this.rng = session.combatRng;
+    this.incident = incident;
+    this.isIntercept = !incident;
+    this.timeMode = clockRunsDuringCombat ? 'realtime' : 'perAction';
+    this.player = { focus: techBalance.startFocus, statuses: {} };
+    this.slots = new Array(crowdBalance.maxEnemies).fill(null);
+    this.round = 0;
+    this.outcome = null;
+    this.pendingOutcome = null;
+    this.patchedThisFight = false;
+    this.autoFinished = false;
+    this.minutesSpent = 0;
+    this.nextUid = 1;
+    this.introEvents = [];
+
+    session.stats.fights++;
+    if (incident) {
+      for (const archetypeId of session.incidents.fightRoster(incident)) {
+        const joined = this.addEnemy(archetypeId);
+        if (joined) this.introEvents.push(joined);
+      }
+    } else {
+      session.registerIntercept();
+      const joined = this.addEnemy(interceptArchetypeId, { intercept: true });
+      if (joined) this.introEvents.push(joined);
+    }
+  }
+
+  // Eventos de entrada. Si no hay nadie molestando, la reparación se resuelve sola.
+  begin() {
+    const events = [...this.introEvents];
+    if (!this.activeEnemies().length) this.checkOutcome(events);
+    return events;
+  }
+
+  // ---------- Consultas ----------
+
+  get hasRepair() {
+    return Boolean(this.incident);
+  }
+
+  get repairPct() {
+    return this.incident ? this.incident.progress / this.incident.required : 0;
+  }
+
+  get mustSkipTurn() {
+    return this.hasPlayerStatus('pierdeTurno');
+  }
+
+  presentEnemies() {
+    return this.slots.filter((enemy) => enemy && !enemy.gone && enemy.awayRounds === 0);
+  }
+
+  activeEnemies() {
+    return this.slots.filter((enemy) => enemy && !enemy.gone);
+  }
+
+  isInvolved(archetypeId) {
+    if (this.activeEnemies().some((enemy) => enemy.archetypeId === archetypeId)) return true;
+    return this.incident ? this.session.incidents.isInvolved(this.incident, archetypeId) : false;
+  }
+
+  hasPlayerStatus(status) {
+    return (this.player.statuses[status]?.rounds ?? 0) > 0;
+  }
+
+  getActionAvailability(actionId) {
+    const action = playerActions[actionId];
+    if (!action) return { enabled: false, reason: 'Acción desconocida.' };
+    if (action.needsRepair && !this.incident) return { enabled: false, reason: 'No hay nada que reparar... todavía.' };
+    const blocking = (action.blockedBy ?? []).find((status) => this.hasPlayerStatus(status));
+    if (blocking) return { enabled: false, reason: statusInfo[blocking].text };
+    if (action.focusCost > this.player.focus) return { enabled: false, reason: `Necesitás ${action.focusCost} de foco.` };
+    if (action.item && (this.session.tech.items[action.item] ?? 0) <= 0) return { enabled: false, reason: 'No te quedan.' };
+    if (action.target === 'enemy' && !this.presentEnemies().length) return { enabled: false, reason: 'No hay nadie a quien apuntar.' };
+    if (action.id === 'candadoLoto' && this.hasPlayerStatus('loto')) return { enabled: false, reason: 'El candado ya está puesto.' };
+    return { enabled: true, reason: '' };
+  }
+
+  // ---------- Turno ----------
+
+  takeTurn(actionId, targetSlot = null) {
+    if (this.outcome) return [];
+    const skipping = this.mustSkipTurn;
+    if (!skipping) {
+      const availability = this.getActionAvailability(actionId);
+      if (!availability.enabled) return [{ type: 'invalid', text: availability.reason }];
+    }
+    this.round += 1;
+    const events = [];
+    if (skipping) {
+      events.push({ type: 'log', text: 'Perdés el turno acomodándote el EPP y la cofia.' });
+      events.push(...this.spendMinutes(combatBalance.skipTurnMinutes));
+    } else {
+      events.push(...this.executePlayerAction(actionId, targetSlot));
+    }
+    this.tickPlayerStatuses();
+    if (this.checkOutcome(events)) return events;
+
+    events.push(...this.enemyPhase());
+    if (this.checkOutcome(events)) return events;
+
+    this.player.focus = Math.min(techBalance.maxFocus, this.player.focus + techBalance.focusPerRound);
+    events.push({ type: 'focus', value: this.player.focus });
+    if (this.round >= combatBalance.maxRounds) {
+      for (const enemy of this.activeEnemies()) {
+        enemy.gone = true;
+        events.push({ type: 'enemyLeft', slot: enemy.slot, text: `${enemy.archetype.name} se aburrió y se fue.`, permanent: false });
+      }
+      this.checkOutcome(events);
+    }
+    return events;
+  }
+
+  // Solo para el modo con reloj en tiempo real durante el combate.
+  tickRealTime(seconds) {
+    if (this.timeMode !== 'realtime' || this.outcome) return [];
+    const events = this.advanceTime(seconds * this.session.minutesPerRealSecond, { announce: false });
+    if (this.session.isOver) this.checkOutcome(events);
+    return events;
+  }
+
+  executePlayerAction(actionId, targetSlot) {
+    const action = playerActions[actionId];
+    this.player.focus -= action.focusCost;
+    if (action.item) {
+      this.session.tech.items[action.item] -= 1;
+      if (action.item === 'mate') this.session.stats.matesUsed++;
+    }
+    const target = action.target === 'enemy' ? this.resolveTarget(targetSlot) : null;
+    const events = [{
+      type: 'playerAction',
+      actionId,
+      label: action.fullName,
+      text: this.rng.pick(action.lines),
+      targetSlot: target ? target.slot : null,
+    }];
+    for (const effect of action.effects) {
+      const handler = playerEffectHandlers[effect.type];
+      if (handler) events.push(...handler(this, effect, target, action));
+    }
+    events.push(...this.spendMinutes(action.minutes));
+    return events;
+  }
+
+  enemyPhase() {
+    const events = [];
+    for (const enemy of [...this.slots]) {
+      if (!enemy || enemy.gone) continue;
+      if (enemy.awayRounds > 0) {
+        enemy.awayRounds -= 1;
+        if (enemy.awayRounds === 0) {
+          events.push({ type: 'enemyReturned', slot: enemy.slot, text: `${enemy.archetype.name}: ${this.rng.pick(enemy.archetype.returnLines)}` });
+        }
+        continue;
+      }
+      if (enemy.stunned > 0) {
+        enemy.stunned = 0;
+        events.push({ type: 'log', text: `${enemy.archetype.name} sigue procesando lo que le dijiste.` });
+        continue;
+      }
+      const move = chooseEnemyMove(enemy, this, this.rng);
+      if (!move) continue;
+      enemy.useCount[move.id] = (enemy.useCount[move.id] ?? 0) + 1;
+      if (move.once) enemy.usedOnce.add(move.id);
+      events.push({ type: 'enemyMove', slot: enemy.slot, name: move.name, quote: this.rng.pick(move.quotes) });
+      for (const effect of move.effects) {
+        const handler = enemyEffectHandlers[effect.type];
+        if (handler) events.push(...handler(this, effect, enemy, move));
+      }
+      if (this.session.tech.patience <= 0 || this.session.isOver) break;
+    }
+    return events;
+  }
+
+  checkOutcome(events) {
+    let outcome = null;
+    if (this.incident && this.incident.progress >= this.incident.required) outcome = 'repaired';
+    else if (this.session.tech.patience <= 0) outcome = 'collapsed';
+    else if (this.pendingOutcome) outcome = this.pendingOutcome;
+    else if (!this.activeEnemies().length) outcome = this.incident ? 'cleared' : 'won';
+    else if (this.session.isOver) outcome = 'shiftOver';
+    if (!outcome) return false;
+    events.push(...this.finish(outcome));
+    return true;
+  }
+
+  finish(outcome) {
+    const events = [];
+    let finalOutcome = outcome;
+    if (finalOutcome === 'cleared') finalOutcome = this.autoFinishRepair(events);
+
+    switch (finalOutcome) {
+      case 'repaired':
+        this.session.resolveIncident(this.incident, { patched: this.patchedThisFight });
+        for (const enemy of this.activeEnemies()) {
+          enemy.gone = true;
+          events.push({ type: 'enemyLeft', slot: enemy.slot, quote: this.rng.pick(enemy.archetype.winLines), text: `${enemy.archetype.name} se va como si nada.`, permanent: false });
+        }
+        events.push({ type: 'end', outcome: finalOutcome, text: this.patchedThisFight ? '¡EMPARCHADO! La línea arranca... por ahora.' : '¡REPARADO! La línea arranca.' });
+        break;
+      case 'won':
+        this.session.stats.interceptionsWon++;
+        events.push({ type: 'end', outcome: finalOutcome, text: '¡Te lo sacaste de encima!' });
+        break;
+      case 'escaped':
+        this.session.stats.escapes++;
+        events.push({ type: 'end', outcome: finalOutcome, text: this.incident ? 'Te fuiste. La falla sigue ahí.' : 'Zafaste.' });
+        break;
+      case 'collapsed':
+        this.session.applyCollapse();
+        events.push({ type: 'end', outcome: finalOutcome, text: this.rng.pick(collapseLines) });
+        break;
+      default:
+        finalOutcome = 'shiftOver';
+        events.push({ type: 'end', outcome: finalOutcome, text: '¡Sonó la sirena! Fin del turno.' });
+    }
+    this.outcome = finalOutcome;
+    return events;
+  }
+
+  autoFinishRepair(events) {
+    if (this.session.isOver) return 'shiftOver';
+    const remaining = this.incident.required - this.incident.progress;
+    const rounds = Math.max(1, Math.ceil(remaining / combatBalance.autoFinishRepairPerRound));
+    const minutes = rounds * combatBalance.autoFinishMinutesPerRound;
+    events.push(...this.advanceTime(minutes, { syncCrowd: false }));
+    if (this.session.isOver) return 'shiftOver';
+    events.push({ type: 'log', text: autoFinishLine.replace('{minutes}', String(minutes)) });
+    events.push(this.changeRepair(this.incident.required, 'auto', false));
+    this.autoFinished = true;
+    return 'repaired';
+  }
+
+  // ---------- Mutadores usados por los handlers de efectos ----------
+
+  resolveTarget(slot) {
+    const present = this.presentEnemies();
+    return present.find((enemy) => enemy.slot === slot) ?? present[0] ?? null;
+  }
+
+  changeRepair(amount, source, patch) {
+    const before = this.incident.progress;
+    this.incident.progress = Math.max(0, Math.min(this.incident.required, before + amount));
+    return {
+      type: 'repair',
+      amount: this.incident.progress - before,
+      progress: this.incident.progress,
+      required: this.incident.required,
+      source,
+      patch,
+    };
+  }
+
+  damageEnemy(enemy, amount, effective) {
+    enemy.hp = Math.max(0, enemy.hp - amount);
+    const events = [{ type: 'enemyDamaged', slot: enemy.slot, amount, hp: enemy.hp, maxHp: enemy.maxHp, effective }];
+    if (enemy.hp <= 0) {
+      events.push(...this.removeEnemy(enemy, `${enemy.archetype.name} ${lowerFirst(this.rng.pick(enemy.archetype.leaveLines))}`));
+    }
+    return events;
+  }
+
+  removeEnemy(enemy, text) {
+    enemy.gone = true;
+    enemy.hp = 0;
+    this.session.registerConvinced(this.incident, enemy.archetypeId);
+    return [{ type: 'enemyLeft', slot: enemy.slot, text, permanent: true }];
+  }
+
+  hurtPlayer(stat, amount) {
+    if (stat === 'patience') {
+      this.session.tech.patience = Math.max(0, this.session.tech.patience - amount);
+      return { type: 'playerHurt', stat, amount, value: this.session.tech.patience };
+    }
+    this.player.focus = Math.max(0, this.player.focus - amount);
+    return { type: 'playerHurt', stat: 'focus', amount, value: this.player.focus };
+  }
+
+  healPlayer(stat, amount) {
+    if (stat === 'patience') {
+      const tech = this.session.tech;
+      const before = tech.patience;
+      tech.patience = Math.min(tech.maxPatience, tech.patience + amount);
+      return { type: 'playerHealed', stat, amount: tech.patience - before, value: tech.patience };
+    }
+    const before = this.player.focus;
+    this.player.focus = Math.min(techBalance.maxFocus, this.player.focus + amount);
+    return { type: 'playerHealed', stat: 'focus', amount: this.player.focus - before, value: this.player.focus };
+  }
+
+  setPlayerStatus(status, rounds, fresh) {
+    const current = this.player.statuses[status];
+    this.player.statuses[status] = {
+      rounds: Math.max(current?.rounds ?? 0, rounds),
+      fresh: fresh || Boolean(current?.fresh),
+    };
+  }
+
+  // Los estados propios recién puestos no se descuentan en el mismo turno.
+  tickPlayerStatuses() {
+    for (const [status, state] of Object.entries(this.player.statuses)) {
+      if (state.fresh) {
+        state.fresh = false;
+        continue;
+      }
+      state.rounds -= 1;
+      if (state.rounds <= 0) delete this.player.statuses[status];
+    }
+  }
+
+  summon(archetypeId) {
+    if (!this.incident) return [];
+    this.session.incidents.addToCrowd(this.incident, archetypeId);
+    const events = this.syncCrowd();
+    if (!events.length) events.push({ type: 'log', text: `${enemyArchetypes[archetypeId].title} viene en camino...` });
+    return events;
+  }
+
+  addEnemy(archetypeId, { intercept = false } = {}) {
+    const slot = this.slots.findIndex((enemy) => !enemy || enemy.gone);
+    const archetype = enemyArchetypes[archetypeId];
+    if (slot < 0 || !archetype) return null;
+    const hpMult = this.session.mode.enemyHpMult * (intercept ? interceptBalance.hpMult : 1);
+    const maxHp = Math.max(8, Math.round(archetype.hp * hpMult));
+    this.slots[slot] = {
+      uid: this.nextUid++,
+      slot,
+      archetypeId,
+      archetype,
+      hp: maxHp,
+      maxHp,
+      stunned: 0,
+      awayRounds: 0,
+      gone: false,
+      useCount: {},
+      usedOnce: new Set(),
+    };
+    const quotes = intercept ? archetype.interceptLines : archetype.introLines;
+    return { type: 'enemyJoined', slot, archetypeId, quote: this.rng.pick(quotes), text: `Llegó: ${archetype.title}.` };
+  }
+
+  syncCrowd() {
+    if (!this.incident) return [];
+    const inFight = new Set(this.activeEnemies().map((enemy) => enemy.archetypeId));
+    const waiting = this.session.incidents.fightRoster(this.incident, 99).filter((id) => !inFight.has(id));
+    const events = [];
+    for (const archetypeId of waiting) {
+      const joined = this.addEnemy(archetypeId);
+      if (!joined) break;
+      events.push(joined);
+    }
+    return events;
+  }
+
+  spendMinutes(minutes) {
+    if (this.timeMode === 'realtime') return [];
+    return this.advanceTime(minutes);
+  }
+
+  advanceTime(minutes, { syncCrowd = true, announce = true } = {}) {
+    if (minutes <= 0) return [];
+    const wasBroken = this.incident?.broken ?? false;
+    const result = this.session.advanceMinutes(minutes, 'combate');
+    this.minutesSpent += minutes;
+    const events = [];
+    if (announce) events.push({ type: 'time', minutes, clock: this.session.timeText });
+    for (const spawned of result.spawned) {
+      events.push({ type: 'radio', text: this.rng.pick(radioLines).replace('{where}', this.session.describeIncident(spawned)) });
+    }
+    if (this.incident && !wasBroken && this.incident.broken) {
+      events.push({ type: 'escalated', required: this.incident.required, progress: this.incident.progress, text: '¡Se rompió más! Ahora está ROTA.' });
+    }
+    if (syncCrowd) events.push(...this.syncCrowd());
+    return events;
+  }
+}

@@ -1,0 +1,93 @@
+// Escena de combate (overlay sobre la planta pausada). Conecta CombatSystem
+// (lógica) con CombatView (animaciones) y CombatMenu (input).
+import { CombatSystem } from '../systems/combatSystem.js';
+import { palette } from '../ui/theme.js';
+import { CombatView } from './combatView.js';
+import { CombatMenu } from './combatMenu.js';
+
+const fastForwardFactor = 0.25;
+
+export class CombatScene extends Phaser.Scene {
+  constructor() {
+    super('combat');
+  }
+
+  init(data) {
+    this.session = data.session;
+    this.incidentId = data.incidentId ?? null;
+    this.interceptArchetypeId = data.interceptArchetypeId ?? null;
+    this.onComplete = data.onComplete;
+  }
+
+  create() {
+    const incident = this.incidentId ? this.session.incidents.byId(this.incidentId) : null;
+    this.combat = new CombatSystem({ session: this.session, incident, interceptArchetypeId: this.interceptArchetypeId });
+    this.view = new CombatView(this, this.combat);
+    this.menu = new CombatMenu(this, this.combat, {
+      view: this.view,
+      onAction: (actionId, targetSlot) => this.playTurn(actionId, targetSlot),
+      onInfo: (text) => this.view.addLog(text, palette.red),
+    });
+    this.playing = false;
+    this.fastForward = false;
+    this.finished = false;
+    this.alive = true;
+    this.events.once('shutdown', () => {
+      this.alive = false;
+    });
+    this.input.on('pointerdown', () => {
+      if (this.playing) this.fastForward = true;
+    });
+    this.runEvents(this.combat.begin());
+  }
+
+  speedFactor() {
+    const base = 1 / (this.session.mode.combatSpeed ?? 1);
+    return this.fastForward ? base * fastForwardFactor : base;
+  }
+
+  async runEvents(events) {
+    this.playing = true;
+    this.menu.hide();
+    for (const event of events) {
+      // Ojo: durante create() la escena todavía no está "activa", por eso se usa un flag propio.
+      if (!this.alive) return;
+      await this.view.playEvent(event, this.speedFactor());
+    }
+    if (!this.alive) return;
+    this.playing = false;
+    this.fastForward = false;
+    if (this.combat.outcome) this.finish();
+    else this.menu.show();
+  }
+
+  playTurn(actionId, targetSlot) {
+    if (this.playing || this.finished) return;
+    const events = this.combat.takeTurn(actionId, targetSlot);
+    if (events.length === 1 && events[0].type === 'invalid') {
+      this.view.addLog(events[0].text, palette.red);
+      this.menu.show();
+      return;
+    }
+    this.runEvents(events);
+  }
+
+  // Solo si clockRunsDuringCombat está activo en balance.js.
+  update(time, delta) {
+    if (this.combat.timeMode !== 'realtime' || this.playing || this.finished || this.combat.outcome) return;
+    const events = this.combat.tickRealTime(Math.min(delta, 100) / 1000);
+    this.view.setClock(this.session.timeText);
+    if (events.length) this.runEvents(events);
+  }
+
+  finish() {
+    if (this.finished) return;
+    this.finished = true;
+    const result = { outcome: this.combat.outcome, incidentId: this.incidentId, intercept: this.combat.isIntercept };
+    this.time.delayedCall(200, () => {
+      this.onComplete?.(result);
+      this.scene.resume('plant');
+      this.scene.stop();
+    });
+  }
+}
