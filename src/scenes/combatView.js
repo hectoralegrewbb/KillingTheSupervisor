@@ -6,6 +6,7 @@ import { sfx, haptic } from '../ui/sfx.js';
 import { statusInfo } from '../data/playerActions.js';
 import { enemyArchetypes } from '../data/enemies.js';
 import { techBalance } from '../config/balance.js';
+import { machinePartsFor, moduleSize } from '../ui/pixelArt.js';
 
 const stageTop = 50;
 const stageBottom = 228;
@@ -123,8 +124,29 @@ export class CombatView {
 
   drawMachine() {
     if (!this.incident) return;
-    this.machineSprite = this.scene.add.image(machinePosition.x, machinePosition.y, `machine_${this.incident.stage}`).setOrigin(0.5, 1).setScale(3).setDepth(5);
-    if (this.incident.broken) this.machineSprite.setTint(0xc58cff);
+    // La máquina se arma con sus módulos (hasta 5 a la vista); el que falla titila.
+    const machine = this.session.plant.machineById.get(this.incident.machineId);
+    this.machineGroup = this.scene.add.container(machinePosition.x, machinePosition.y).setDepth(5);
+    if (machine.stage === 'silos') {
+      this.machineImages = [this.scene.add.image(0, 0, 'machine_silos').setOrigin(0.5, 1).setScale(3)];
+      this.machineTopY = machinePosition.y - 38 * 3;
+    } else {
+      const scale = 2;
+      const parts = machinePartsFor(machine.modules, 5);
+      const totalWidth = parts.length * moduleSize.width * scale;
+      this.machineImages = parts.map((part, index) => this.scene.add
+        .image(-totalWidth / 2 + index * moduleSize.width * scale, 0, `mod_${machine.stage}_${part}`)
+        .setOrigin(0, 1)
+        .setScale(scale));
+      this.machineTopY = machinePosition.y - moduleSize.height * scale;
+      // Si se muestran menos módulos que los reales, el que titila se ubica proporcional.
+      const shown = this.machineImages.length;
+      const failingIndex = machine.modules <= 1 ? 0 : Math.round(((this.incident.moduleIndex ?? 0) / (machine.modules - 1)) * (shown - 1));
+      const failing = this.machineImages[failingIndex];
+      this.scene.tweens.add({ targets: failing, alpha: 0.55, duration: 260, yoyo: true, repeat: -1 });
+    }
+    this.machineGroup.add(this.machineImages);
+    if (this.incident.broken) this.tintMachine(0xc58cff);
   }
 
   drawLogBox() {
@@ -243,6 +265,13 @@ export class CombatView {
     return sprite.y - sprite.displayHeight;
   }
 
+  tintMachine(color) {
+    for (const image of this.machineImages ?? []) {
+      if (color === null) image.clearTint();
+      else image.setTint(color);
+    }
+  }
+
   // Un solo globo de diálogo a la vez para que no se pisen.
   say(x, text, duration) {
     if (this.activeBubble?.active) this.activeBubble.destroy();
@@ -274,7 +303,7 @@ export class CombatView {
   async playRepair(event, speed) {
     this.updateRepair(event.progress, event.required, true);
     const x = machinePosition.x;
-    const y = this.machineSprite ? this.spriteTop(this.machineSprite) : groundY - 60;
+    const y = this.machineGroup ? this.machineTopY : groundY - 60;
     if (event.amount > 0) {
       floatText(this.scene, x, y, `+${Math.round(event.amount)}`, palette.green, { kind: 'title' });
       for (let index = 0; index < 6; index++) {
@@ -284,7 +313,7 @@ export class CombatView {
       sfx.play('repair');
     } else if (event.amount < 0) {
       floatText(this.scene, x, y, `${Math.round(event.amount)}`, palette.red, { kind: 'title' });
-      if (this.machineSprite) this.scene.tweens.add({ targets: this.machineSprite, x: x + 4, duration: 50, yoyo: true, repeat: 3 });
+      if (this.machineGroup) this.scene.tweens.add({ targets: this.machineGroup, x: x + 4, duration: 50, yoyo: true, repeat: 3 });
       sfx.play('hurt');
     }
     await wait(this.scene, 450 * speed);
@@ -416,7 +445,7 @@ export class CombatView {
 
   async playEscalated(event, speed) {
     this.updateRepair(event.progress, event.required, true);
-    this.machineSprite?.setTint(0xc58cff);
+    this.tintMachine(0xc58cff);
     this.scene.cameras.main.shake(220, 0.006);
     floatText(this.scene, machinePosition.x, groundY - 80, '¡ROTA!', palette.purple, { kind: 'title', duration: 1200 });
     this.addLog(event.text, palette.purple);
@@ -431,7 +460,11 @@ export class CombatView {
   async playEnd(event, speed) {
     const style = outcomeStyles[event.outcome] ?? outcomeStyles.shiftOver;
     sfx.play(style.sound);
-    if (event.outcome === 'repaired' && this.machineSprite) this.machineSprite.clearTint();
+    if (event.outcome === 'repaired' && this.machineImages) {
+      this.tintMachine(null);
+      this.scene.tweens.killTweensOf(this.machineImages);
+      this.machineImages.forEach((image) => image.setAlpha(1));
+    }
     if (event.outcome === 'collapsed') this.techSprite.setAngle(90).setY(groundY - 10);
     createPanel(this.scene, gameWidth / 2 - 170, 92, 340, 74, { fill: palette.bgDeep, border: style.color, depth: 60 });
     const title = this.scene.add.text(gameWidth / 2, 114, style.title, textStyle('huge', { color: css(style.color) })).setOrigin(0.5).setDepth(61);

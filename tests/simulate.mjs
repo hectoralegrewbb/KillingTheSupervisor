@@ -1,13 +1,13 @@
-// Simulación headless de turnos completos con bots. Valida invariantes de la
-// lógica y muestra números de balance. Uso: node tests/simulate.mjs [turnos]
+// Simulación headless con bots. Valida invariantes de la lógica y muestra números de balance.
+// Uso: node tests/simulate.mjs [turnos]      → turnos sueltos (día 1)
+//      node tests/simulate.mjs runs [partidas] → partidas completas hasta que te despiden
 import { ShiftSession } from '../src/systems/shiftSession.js';
 import { CombatSystem } from '../src/systems/combatSystem.js';
-import { computeLayout } from '../src/systems/plantLayout.js';
+import { computeLayout, incidentServicePoint, moduleServicePoint } from '../src/systems/plantLayout.js';
 import { planRoute, routeLength } from '../src/systems/routePlanner.js';
 import { techBalance, shiftDurationMinutes } from '../src/config/balance.js';
 import { wandererPool } from '../src/data/enemies.js';
 
-const shiftsPerConfig = Number(process.argv[2] ?? 40);
 const realSecondsPerRound = 4.5;
 const realSecondsPerFightOverhead = 4;
 
@@ -82,10 +82,34 @@ function runCombat(combat, bot) {
   return { rounds, outcome: combat.outcome, minutes: combat.minutesSpent, intercept: combat.isIntercept };
 }
 
-function simulateShift(seed, modeId, botName) {
+function checkLayoutInvariants(plant, layout) {
+  const { world } = layout;
+  const inside = (point) => point.x >= world.x && point.x <= world.x + world.width && point.y >= world.y && point.y <= world.y + world.height;
+  const start = layout.taller.servicePoint;
+  for (const machine of plant.machines) {
+    for (let moduleIndex = 0; moduleIndex < machine.modules; moduleIndex++) {
+      const target = moduleServicePoint(layout, machine.id, moduleIndex);
+      assert(inside(target), `punto de servicio fuera del mundo: ${machine.id}[${moduleIndex}]`);
+      const route = planRoute(start, target, layout);
+      const end = route.length ? route[route.length - 1] : start;
+      assert(end.x === target.x && end.y === target.y, `ruta que no llega: ${machine.id}[${moduleIndex}]`);
+      let previous = start;
+      for (const point of route) {
+        assert(point.x === previous.x || point.y === previous.y, `tramo diagonal hacia ${machine.id}`);
+        previous = point;
+      }
+    }
+  }
+  for (const line of plant.lines) {
+    assert(line.lengthTiles === line.segments.reduce((sum, segment) => sum + segment.tiles, 0), `largo de línea inconsistente ${line.id}`);
+  }
+}
+
+function simulateShift(seed, modeId, botName, day = 1) {
   const bot = bots[botName];
-  const session = new ShiftSession({ seed, modeId });
+  const session = new ShiftSession({ seed, modeId, day });
   const layout = computeLayout(session.plant);
+  checkLayoutInvariants(session.plant, layout);
   const rate = session.minutesPerRealSecond;
   let position = { ...layout.taller.servicePoint };
   let overworldSeconds = 0;
@@ -100,7 +124,7 @@ function simulateShift(seed, modeId, botName) {
       overworldSeconds += 1;
       continue;
     }
-    const servicePoint = layout.machines.get(target.machineId).servicePoint;
+    const servicePoint = incidentServicePoint(layout, target);
     const route = planRoute(position, servicePoint, layout);
     const walkMinutes = routeLength(position, route) / techBalance.speedPxPerGameMinute;
     session.advanceMinutes(walkMinutes, 'caminando');
@@ -134,14 +158,21 @@ function simulateShift(seed, modeId, botName) {
     assert(line.downtime >= 0 && line.downtime <= shiftDurationMinutes + 1, `downtime inválido ${line.id}`);
   }
   const combatSeconds = fights.reduce((sum, fight) => sum + fight.rounds * realSecondsPerRound + realSecondsPerFightOverhead, 0);
-  return { report, fights, realMinutes: (overworldSeconds + combatSeconds) / 60, lineCount: session.plant.lines.length };
+  return {
+    report,
+    fights,
+    realMinutes: (overworldSeconds + combatSeconds) / 60,
+    lineCount: session.plant.lines.length,
+    worldSize: [layout.world.width, layout.world.height],
+    walkMinutes: report.stats.minutesBy.caminando,
+  };
 }
 
 function average(values) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 }
 
-function summarize(modeId, botName) {
+function summarize(modeId, botName, shiftsPerConfig) {
   const results = [];
   for (let index = 0; index < shiftsPerConfig; index++) results.push(simulateShift(`TEST${index}`, modeId, botName));
   const fights = results.flatMap((result) => result.fights);
@@ -151,7 +182,9 @@ function summarize(modeId, botName) {
   const outcomes = {};
   for (const fight of fights) outcomes[fight.outcome] = (outcomes[fight.outcome] ?? 0) + 1;
   console.log(`\n=== ${modeId.toUpperCase()} · bot ${botName} · ${results.length} turnos ===`);
-  console.log(`líneas prom.            ${average(results.map((r) => r.lineCount)).toFixed(1)}`);
+  console.log(`líneas prom. (rango)    ${average(results.map((r) => r.lineCount)).toFixed(1)} (${Math.min(...results.map((r) => r.lineCount))}-${Math.max(...results.map((r) => r.lineCount))})`);
+  console.log(`mundo prom. px          ${Math.round(average(results.map((r) => r.worldSize[0])))} x ${Math.round(average(results.map((r) => r.worldSize[1])))} (máx ${Math.max(...results.map((r) => r.worldSize[0]))} x ${Math.max(...results.map((r) => r.worldSize[1]))})`);
+  console.log(`min. caminando/turno    ${average(results.map((r) => r.walkMinutes)).toFixed(0)}`);
   console.log(`fallas por turno        ${average(results.map((r) => r.report.incidents.total)).toFixed(1)}`);
   console.log(`reparadas / pendientes  ${average(results.map((r) => r.report.incidents.repaired)).toFixed(1)} / ${average(results.map((r) => r.report.incidents.pending)).toFixed(1)}`);
   console.log(`colapsos por turno      ${average(results.map((r) => r.report.stats.collapses)).toFixed(2)}`);
@@ -163,7 +196,36 @@ function summarize(modeId, botName) {
   console.log(`duración real estimada  ${average(results.map((r) => r.realMinutes)).toFixed(1)} min`);
 }
 
-for (const modeId of ['completo', 'expres']) {
-  for (const botName of Object.keys(bots)) summarize(modeId, botName);
+function simulateRun(modeId, botName, runIndex, maxDays) {
+  const ranks = [];
+  for (let day = 1; day <= maxDays; day++) {
+    const { report } = simulateShift(`RUN${runIndex}D${day}`, modeId, botName, day);
+    ranks.push(report.rank.id);
+    if (report.rank.id === 'F') return { days: day, fired: true, ranks };
+  }
+  return { days: maxDays, fired: false, ranks };
+}
+
+function summarizeRuns(modeId, botName, runCount, maxDays = 14) {
+  const runs = [];
+  for (let index = 0; index < runCount; index++) runs.push(simulateRun(modeId, botName, index, maxDays));
+  const days = runs.map((run) => run.days);
+  console.log(`\n=== PARTIDAS ${modeId.toUpperCase()} · bot ${botName} · ${runCount} partidas (tope ${maxDays} días) ===`);
+  console.log(`días aguantados prom.   ${average(days).toFixed(1)} (mín ${Math.min(...days)}, máx ${Math.max(...days)})`);
+  console.log(`llegaron al tope        ${runs.filter((run) => !run.fired).length}`);
+  console.log(`ejemplo de rangos       ${runs.slice(0, 3).map((run) => run.ranks.join('')).join(' | ')}`);
+}
+
+const [firstArg, secondArg] = process.argv.slice(2);
+if (firstArg === 'runs') {
+  const runCount = Number(secondArg ?? 10);
+  for (const modeId of ['completo', 'expres']) {
+    for (const botName of Object.keys(bots)) summarizeRuns(modeId, botName, runCount);
+  }
+} else {
+  const shiftsPerConfig = Number(firstArg ?? 40);
+  for (const modeId of ['completo', 'expres']) {
+    for (const botName of Object.keys(bots)) summarize(modeId, botName, shiftsPerConfig);
+  }
 }
 console.log('\nOK: todas las invariantes se cumplieron.');

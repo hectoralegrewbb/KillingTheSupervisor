@@ -10,6 +10,7 @@ import {
   failureBalance,
   interceptBalance,
   gameMinutesPerRealSecond,
+  dayDifficulty,
 } from '../config/balance.js';
 import { generatePlant, describeMachine } from './plantGenerator.js';
 import { FailureDirector } from './failureDirector.js';
@@ -20,8 +21,10 @@ import { buildShiftReport } from './scoreSystem.js';
 const regenActivities = new Set(['planta', 'caminando']);
 
 export class ShiftSession {
-  constructor({ seed, modeId }) {
+  constructor({ seed, modeId, day = 1 }) {
     this.seed = seed;
+    this.day = day;
+    this.difficulty = dayDifficulty(day);
     this.mode = shiftModes[modeId] ?? shiftModes.completo;
     this.plant = generatePlant(seed, this.mode.id);
     this.clock = new ShiftClock({ startHour: this.plant.shiftType.startHour, durationMinutes: shiftDurationMinutes });
@@ -33,8 +36,9 @@ export class ShiftSession {
       mode: this.mode,
       rng: createRng(`${seed}:fallas`),
       durationMinutes: shiftDurationMinutes,
+      failureMult: this.difficulty.failureMult,
     });
-    this.incidents = new IncidentSystem({ rng: createRng(`${seed}:incidentes`) });
+    this.incidents = new IncidentSystem({ rng: createRng(`${seed}:incidentes`), crowdFactor: this.difficulty.crowdFactor });
     this.production = new ProductionSystem(this.plant.lines);
     this.tech = {
       patience: techBalance.maxPatience,
@@ -81,7 +85,7 @@ export class ShiftSession {
   }
 
   describeIncident(incident) {
-    return describeMachine(this.plant, incident.machineId);
+    return describeMachine(this.plant, incident.machineId, incident.moduleIndex);
   }
 
   // Avanza el turno. Se parte en pasos de 1 minuto para que producción, fallas
@@ -123,7 +127,7 @@ export class ShiftSession {
         );
       }
       if (!machine) continue;
-      const spec = this.director.buildSpec(machine, due.failureId ?? null);
+      const spec = this.director.buildSpec(machine, due.failureId ?? null, due.moduleIndex ?? null);
       if (due.recurrence) {
         spec.recurrence = true;
         spec.causeText = 'Volvió a fallar: la cinta aisladora no aguantó.';
@@ -154,7 +158,7 @@ export class ShiftSession {
       this.stats.patches++;
       if (this.miscRng.chance(failureBalance.patchRecurrenceChance)) {
         const [minDelay, maxDelay] = failureBalance.patchRecurrenceRange;
-        this.director.scheduleRecurrence(incident.machineId, incident.failureId, this.now + this.miscRng.range(minDelay, maxDelay));
+        this.director.scheduleRecurrence(incident.machineId, incident.failureId, this.now + this.miscRng.range(minDelay, maxDelay), incident.moduleIndex);
       }
     } else {
       this.stats.cleanRepairs++;

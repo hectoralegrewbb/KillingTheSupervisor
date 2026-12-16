@@ -14,14 +14,24 @@ export function drawPanel(graphics, x, y, width, height, { fill = palette.panel,
   return graphics;
 }
 
+// Los objetos "fijos" no se mueven con la cámara (UI sobre un mapa con scroll).
+// En un Container se fija también cada hijo: el dibujo usa el scrollFactor del
+// container, pero el hit-test de input usa el de cada hijo.
+export function fixToCamera(gameObject) {
+  gameObject.setScrollFactor(0);
+  if (gameObject.type === 'Container') gameObject.list.forEach((child) => fixToCamera(child));
+  return gameObject;
+}
+
 export function createPanel(scene, x, y, width, height, options = {}) {
   const graphics = scene.add.graphics();
   if (options.depth !== undefined) graphics.setDepth(options.depth);
+  if (options.fixed) fixToCamera(graphics);
   return drawPanel(graphics, x, y, width, height, options);
 }
 
 export class PixelButton {
-  constructor(scene, { x, y, width, height, label, sublabel = '', onClick, onDisabledClick, enabled = true, accent = palette.yellow, labelKind = 'label', depth = 0 }) {
+  constructor(scene, { x, y, width, height, label, sublabel = '', onClick, onDisabledClick, enabled = true, accent = palette.yellow, labelKind = 'label', depth = 0, fixed = false }) {
     this.scene = scene;
     this.width = width;
     this.height = height;
@@ -39,6 +49,7 @@ export class PixelButton {
     this.subText = scene.add.text(0, 0, sublabel, textStyle('body', { color: css(palette.muted) })).setOrigin(0.5);
     this.hitZone = scene.add.zone(0, 0, width, height).setOrigin(0).setInteractive({ useHandCursor: true });
     this.container.add([this.background, this.labelText, this.subText, this.hitZone]);
+    if (fixed) fixToCamera(this.container);
 
     this.hitZone.on('pointerover', () => this.setHover(true));
     this.hitZone.on('pointerout', () => {
@@ -124,7 +135,7 @@ export class PixelButton {
 }
 
 export class PixelBar {
-  constructor(scene, { x, y, width, height = 6, color = palette.green, background = palette.bgDeep, depth = 0 }) {
+  constructor(scene, { x, y, width, height = 6, color = palette.green, background = palette.bgDeep, depth = 0, fixed = false }) {
     this.scene = scene;
     this.x = x;
     this.y = y;
@@ -134,6 +145,7 @@ export class PixelBar {
     this.backgroundColor = background;
     this.ratio = 1;
     this.graphics = scene.add.graphics().setDepth(depth);
+    if (fixed) fixToCamera(this.graphics);
     this.redraw();
   }
 
@@ -230,8 +242,9 @@ export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 150
 
 // Cola de avisos en la parte superior del mapa.
 export class ToastQueue {
-  constructor(scene, { x, y, width, depth = 100, maxQueue = 3 }) {
+  constructor(scene, { x, y, width, depth = 100, maxQueue = 3, fixed = false }) {
     this.scene = scene;
+    this.fixed = fixed;
     this.x = x;
     this.y = y;
     this.width = width;
@@ -257,6 +270,7 @@ export class ToastQueue {
     const height = Math.ceil(label.height) + 12;
     const graphics = drawPanel(this.scene.add.graphics(), 0, 0, this.width, height, { fill: palette.bgDeep, border: item.color, alpha: 0.95 });
     const container = this.scene.add.container(this.x, this.y - 8, [graphics, label]).setDepth(this.depth).setAlpha(0);
+    if (this.fixed) fixToCamera(container);
     this.active = container;
     this.scene.tweens.add({ targets: container, alpha: 1, y: this.y, duration: 160 });
     this.scene.time.delayedCall(item.duration, () => {

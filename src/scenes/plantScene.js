@@ -1,19 +1,23 @@
-// Escena principal del turno: el reloj corre, las máquinas fallan, el técnico
-// camina por los pasillos y cada llegada a una falla abre el combate.
-import { computeLayout, listWanderPoints } from '../systems/plantLayout.js';
+// Escena principal del día: presentación de la planta sorpresa, reloj del turno,
+// fallas, el técnico caminando por los pasillos (con cámara y minimapa si la
+// planta no entra en pantalla) y cada llegada a una falla abre el combate.
+import { computeLayout, listWanderPoints, incidentServicePoint } from '../systems/plantLayout.js';
 import { planRoute } from '../systems/routePlanner.js';
 import { createRng } from '../core/rng.js';
 import { techBalance, interceptBalance } from '../config/balance.js';
 import { wandererPool } from '../data/enemies.js';
 import { shiftStartLines, shiftEndLines } from '../data/flavor.js';
 import { palette, textStyle, css, gameWidth, gameHeight } from '../ui/theme.js';
-import { PixelButton, createPanel } from '../ui/uiKit.js';
+import { PixelButton, createPanel, fixToCamera } from '../ui/uiKit.js';
 import { sfx, haptic } from '../ui/sfx.js';
 import { PlantView } from './plantView.js';
 import { HudView } from './hudView.js';
 import { Walker } from './walker.js';
+import { CameraController } from './cameraController.js';
+import { MinimapView } from './minimapView.js';
 
 const wandererSpeedFactor = 0.55;
+const revealPanMs = 2600;
 
 export class PlantScene extends Phaser.Scene {
   constructor() {
@@ -22,6 +26,7 @@ export class PlantScene extends Phaser.Scene {
 
   init(data) {
     this.session = data.session;
+    this.run = data.run ?? null;
   }
 
   create() {
@@ -38,19 +43,22 @@ export class PlantScene extends Phaser.Scene {
     this.wanderRng = createRng(`${session.seed}:pasillos`);
     this.wanderPoints = listWanderPoints(this.layout);
     this.wanderers = this.createWanderers(techSpeed * wandererSpeedFactor);
+    this.cameraController = new CameraController(this, this.layout);
+    this.minimap = new MinimapView(this, session, this.layout, this.cameraController);
 
     this.targetIncidentId = null;
+    this.started = false;
     this.inCombat = false;
     this.ended = false;
     this.paused = false;
-    this.pauseItems = [];
+    this.overlayItems = [];
 
     const unsubscribers = [
       session.events.on('incidentSpawned', (incident) => this.onIncidentSpawned(incident)),
       session.events.on('incidentEscalated', (incident) => this.onIncidentEscalated(incident)),
     ];
     const onHidden = () => {
-      if (!this.inCombat && !this.ended) this.setPaused(true);
+      if (this.started && !this.inCombat && !this.ended) this.setPaused(true);
     };
     this.game.events.on('hidden', onHidden);
     this.events.once('shutdown', () => {
@@ -58,11 +66,14 @@ export class PlantScene extends Phaser.Scene {
       this.game.events.off('hidden', onHidden);
     });
 
-    this.hud.toast(this.wanderRng.pick(shiftStartLines), palette.yellow, 2600);
+    this.cameraController.centerOn(this.layout.taller.servicePoint);
+    this.hud.update(0, 'Esperando que fiches...');
+    this.showIntro();
   }
 
   createWanderers(speed) {
-    const count = this.session.plant.lines.length >= 6 ? 3 : 2;
+    const lineCount = this.session.plant.lines.length;
+    const count = lineCount <= 5 ? 2 : lineCount <= 8 ? 3 : 4;
     const pool = [...wandererPool];
     const wanderers = [];
     for (let index = 0; index < count && pool.length; index++) {
@@ -74,9 +85,62 @@ export class PlantScene extends Phaser.Scene {
     return wanderers;
   }
 
+  // ---------- Presentación: la planta es sorpresa hasta acá ----------
+
+  showIntro() {
+    const session = this.session;
+    const plant = session.plant;
+    const longestOven = Math.max(0, ...plant.machines.filter((machine) => machine.stage === 'horno').map((machine) => machine.modules));
+    const centerX = this.layout.viewport.x + this.layout.viewport.width / 2;
+    this.cameraController.locked = true;
+    this.overlayItems = [
+      fixToCamera(this.add.rectangle(0, 0, gameWidth, gameHeight, palette.bgDeep, 0.5).setOrigin(0).setDepth(200).setInteractive()),
+      createPanel(this, centerX - 195, 62, 390, 230, { depth: 201, fixed: true }),
+      fixToCamera(this.add.text(centerX, 92, `DÍA ${session.day}`, textStyle('huge')).setOrigin(0.5).setDepth(202)),
+      fixToCamera(this.add.text(centerX, 126, plant.company.name, textStyle('bodyLarge', { color: css(palette.yellow) })).setOrigin(0.5).setDepth(202)),
+      fixToCamera(this.add.text(centerX, 147, `"${plant.company.slogan}"`, textStyle('body', { color: css(palette.muted) })).setOrigin(0.5).setDepth(202)),
+      fixToCamera(this.add.text(centerX, 172, `PLANTA ${plant.sizeLabel} · ${plant.lines.length} LÍNEAS`, textStyle('label', { color: css(palette.blue) })).setOrigin(0.5).setDepth(202)),
+      fixToCamera(this.add.text(centerX, 190, `${plant.shiftType.label} ${session.clock.formatRange()} · horno más largo: ${longestOven} módulos`, textStyle('body')).setOrigin(0.5).setDepth(202)),
+      fixToCamera(this.add.text(centerX, 210, this.describeDifficulty(), textStyle('body', { color: css(session.day > 1 ? palette.amber : palette.green) })).setOrigin(0.5).setDepth(202)),
+      new PixelButton(this, { x: centerX - 100, y: 236, width: 200, height: 36, label: '¡A FICHAR!', labelKind: 'title', accent: palette.green, depth: 203, fixed: true, onClick: () => this.startShift() }),
+    ];
+    if (this.layout.scrollable) {
+      // Paneo de revelación: arranca en la otra punta de la planta y vuelve al taller.
+      this.cameras.main.setScroll(this.layout.cameraBounds.width, 0);
+      this.cameraController.centerOn(this.layout.taller.servicePoint, revealPanMs);
+    }
+  }
+
+  describeDifficulty() {
+    const { failureMult } = this.session.difficulty;
+    if (this.session.day <= 1) return 'Primer día. Las máquinas te miran con desconfianza.';
+    return `Día más pesado: fallas +${Math.round((failureMult - 1) * 100)}% y la gente llega antes.`;
+  }
+
+  startShift() {
+    this.clearOverlay();
+    this.started = true;
+    this.cameraController.locked = false;
+    sfx.unlock();
+    this.hud.toast(this.wanderRng.pick(shiftStartLines), palette.yellow, 2600);
+  }
+
+  clearOverlay() {
+    this.overlayItems.forEach((item) => item.destroy());
+    this.overlayItems = [];
+  }
+
+  // ---------- Loop ----------
+
   update(time, delta) {
-    if (this.ended || this.paused || this.inCombat) return;
     const seconds = Math.min(delta, 100) / 1000;
+    this.cameraController.update(seconds);
+    this.minimap.update(seconds, { tech: this.tech, wanderers: this.wanderers });
+    if (!this.started) {
+      this.plantView.update(seconds);
+      return;
+    }
+    if (this.ended || this.paused || this.inCombat) return;
     const session = this.session;
     session.advanceMinutes(seconds * session.minutesPerRealSecond, this.tech.isMoving ? 'caminando' : 'planta');
     if (session.isOver) {
@@ -124,19 +188,26 @@ export class PlantScene extends Phaser.Scene {
     }
   }
 
+  // ---------- Órdenes del jugador ----------
+
+  canCommand() {
+    return this.started && !this.paused && !this.ended && !this.inCombat && !this.cameraController.isDragging;
+  }
+
   handleMachineClick(machineId) {
-    if (this.paused || this.ended || this.inCombat) return;
+    if (!this.canCommand()) return;
     const incident = this.session.incidents.byMachine(machineId);
     if (incident) this.sendTechTo(incident);
     else this.plantView.showMachineInfo(machineId);
   }
 
   sendTechTo(incident) {
-    if (this.paused || this.ended || this.inCombat) return;
-    const servicePoint = this.layout.machines.get(incident.machineId).servicePoint;
+    if (!this.canCommand()) return;
+    const servicePoint = incidentServicePoint(this.layout, incident);
     const route = planRoute(this.tech.position, servicePoint, this.layout);
     this.targetIncidentId = incident.id;
     this.plantView.showTargetMarker(servicePoint);
+    this.cameraController.follow(this.tech.sprite);
     if (!route.length) {
       this.onTechArrived();
       return;
@@ -152,6 +223,7 @@ export class PlantScene extends Phaser.Scene {
 
   startCombat({ incident = null, interceptArchetypeId = null }) {
     this.inCombat = true;
+    this.cameraController.locked = true;
     this.scene.launch('combat', {
       session: this.session,
       incidentId: incident ? incident.id : null,
@@ -163,9 +235,11 @@ export class PlantScene extends Phaser.Scene {
 
   onCombatComplete(result) {
     this.inCombat = false;
+    this.cameraController.locked = false;
     if (result.outcome === 'collapsed') {
       this.tech.teleport(this.layout.taller.servicePoint);
       this.targetIncidentId = null;
+      this.cameraController.centerOn(this.layout.taller.servicePoint);
       this.hud.toast('Vestuario: perdiste 30 minutos de turno.', palette.red);
     }
     if (result.outcome === 'repaired') haptic([20, 40, 20]);
@@ -173,7 +247,7 @@ export class PlantScene extends Phaser.Scene {
   }
 
   onIncidentSpawned(incident) {
-    if (this.inCombat || this.ended) return;
+    if (!this.started || this.inCombat || this.ended) return;
     const where = this.session.describeIncident(incident);
     const color = incident.lineIds.length > 1 ? palette.red : palette.amber;
     this.hud.toast(`¡FALLA! ${where}: ${incident.name}\n${incident.causeText}`, color, 3000);
@@ -183,7 +257,7 @@ export class PlantScene extends Phaser.Scene {
   }
 
   onIncidentEscalated(incident) {
-    if (this.inCombat || this.ended) return;
+    if (!this.started || this.inCombat || this.ended) return;
     this.hud.toast(`¡${this.session.describeIncident(incident)} está ROTA! Llegó el Jefe de Planta.`, palette.purple, 2800);
     sfx.play('alarm');
   }
@@ -198,29 +272,34 @@ export class PlantScene extends Phaser.Scene {
     return this.session.incidents.active.length ? '¡Tocá una alarma!' : 'Mateando tranquilo.';
   }
 
+  // ---------- Pausa y fin del día ----------
+
   setPaused(paused) {
-    if (this.ended) return;
+    if (this.ended || !this.started) return;
     this.paused = paused;
-    this.pauseItems.forEach((item) => item.destroy());
-    this.pauseItems = [];
+    this.cameraController.locked = paused;
+    this.clearOverlay();
     if (!paused) return;
-    const overlay = this.add.rectangle(0, 0, gameWidth, gameHeight, palette.bgDeep, 0.8).setOrigin(0).setDepth(200).setInteractive();
-    const panel = createPanel(this, gameWidth / 2 - 130, 110, 260, 140, { depth: 201 });
-    const title = this.add.text(gameWidth / 2, 130, 'PAUSA', textStyle('title')).setOrigin(0.5).setDepth(202);
-    const hint = this.add.text(gameWidth / 2, 152, 'El supervisor no sabe que paraste.', textStyle('body', { color: css(palette.muted) })).setOrigin(0.5).setDepth(202);
-    const resume = new PixelButton(this, { x: gameWidth / 2 - 110, y: 176, width: 220, height: 28, label: 'SEGUIR', accent: palette.green, depth: 203, onClick: () => this.setPaused(false) });
-    const quit = new PixelButton(this, { x: gameWidth / 2 - 110, y: 212, width: 220, height: 28, label: 'ABANDONAR TURNO', accent: palette.red, depth: 203, onClick: () => this.scene.start('menu', { seed: this.session.seed, modeId: this.session.mode.id, fromReport: true }) });
-    this.pauseItems = [overlay, panel, title, hint, resume, quit];
+    const centerX = gameWidth / 2;
+    this.overlayItems = [
+      fixToCamera(this.add.rectangle(0, 0, gameWidth, gameHeight, palette.bgDeep, 0.8).setOrigin(0).setDepth(200).setInteractive()),
+      createPanel(this, centerX - 130, 110, 260, 140, { depth: 201, fixed: true }),
+      fixToCamera(this.add.text(centerX, 130, 'PAUSA', textStyle('title')).setOrigin(0.5).setDepth(202)),
+      fixToCamera(this.add.text(centerX, 152, 'El supervisor no sabe que paraste.', textStyle('body', { color: css(palette.muted) })).setOrigin(0.5).setDepth(202)),
+      new PixelButton(this, { x: centerX - 110, y: 176, width: 220, height: 28, label: 'SEGUIR', accent: palette.green, depth: 203, fixed: true, onClick: () => this.setPaused(false) }),
+      new PixelButton(this, { x: centerX - 110, y: 212, width: 220, height: 28, label: 'SALIR AL MENÚ', sublabel: '', accent: palette.red, depth: 203, fixed: true, onClick: () => this.scene.start('menu', { fromGame: true }) }),
+    ];
   }
 
   endShift() {
     if (this.ended) return;
     this.ended = true;
+    this.cameraController.locked = true;
     sfx.play('siren');
     haptic([100, 60, 100]);
-    this.add.rectangle(0, 0, gameWidth, gameHeight, palette.bgDeep, 0.65).setOrigin(0).setDepth(200);
-    this.add.text(gameWidth / 2, gameHeight / 2 - 14, '¡FIN DEL TURNO!', textStyle('huge')).setOrigin(0.5).setDepth(201);
-    this.add.text(gameWidth / 2, gameHeight / 2 + 18, this.wanderRng.pick(shiftEndLines), textStyle('bodyLarge')).setOrigin(0.5).setDepth(201);
-    this.time.delayedCall(2000, () => this.scene.start('report', { report: this.session.buildReport() }));
+    fixToCamera(this.add.rectangle(0, 0, gameWidth, gameHeight, palette.bgDeep, 0.65).setOrigin(0).setDepth(200));
+    fixToCamera(this.add.text(gameWidth / 2, gameHeight / 2 - 14, '¡FIN DEL TURNO!', textStyle('huge')).setOrigin(0.5).setDepth(201));
+    fixToCamera(this.add.text(gameWidth / 2, gameHeight / 2 + 18, this.wanderRng.pick(shiftEndLines), textStyle('bodyLarge')).setOrigin(0.5).setDepth(201));
+    this.time.delayedCall(2000, () => this.scene.start('report', { report: this.session.buildReport(), run: this.run }));
   }
 }

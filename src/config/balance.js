@@ -12,7 +12,8 @@ export const shiftModes = {
     id: 'completo',
     label: 'TURNO COMPLETO',
     realMinutes: 10,
-    lineRange: [4, 8],
+    lineRange: [6, 12],
+    moduleScale: 1,
     failureRateMult: 1,
     repairMult: 1,
     enemyHpMult: 1,
@@ -22,7 +23,8 @@ export const shiftModes = {
     id: 'expres',
     label: 'TURNO EXPRÉS',
     realMinutes: 5,
-    lineRange: [3, 5],
+    lineRange: [2, 5],
+    moduleScale: 0.6,
     failureRateMult: 0.95,
     repairMult: 0.9,
     enemyHpMult: 0.9,
@@ -37,14 +39,15 @@ export const shiftTypes = [
 ];
 
 export const failureBalance = {
-  baseCount: 3.5,
-  countPerLine: 1.15,
+  baseCount: 4,
+  countPerLine: 0.65,
   gapJitter: [0.4, 1.6],
   firstFailureRange: [8, 20],
   rushHourFactor: 0.3,
   runningLineWeight: 4,
   stoppedLineWeight: 1,
   siloWeight: 1.5,
+  moduleWeight: 0.12,
   adminFailureChance: 0.12,
   repairByDifficulty: { 1: 60, 2: 85, 3: 115 },
   brokenRepairMult: 1.4,
@@ -67,8 +70,8 @@ export const techBalance = {
   patienceRegenPerMinute: 0.4,
   collapsePenaltyMinutes: 30,
   patienceAfterCollapse: 70,
-  speedPxPerGameMinute: 75,
-  startItems: { mate: 5, cinta: 2, facturas: 1 },
+  speedPxPerGameMinute: 90,
+  startItems: { mate: 6, cinta: 2, facturas: 1 },
 };
 
 export const interceptBalance = {
@@ -115,6 +118,26 @@ export const scoreBalance = {
     { id: 'F', min: 0 },
   ],
 };
+
+// Cada día de la partida es más difícil: más fallas, la gente llega antes a la
+// máquina parada y el plantel aguanta más. Día 1 = valores base.
+export const runDifficulty = {
+  failurePerDay: 0.12,
+  maxFailureMult: 2.2,
+  crowdSpeedPerDay: 0.05,
+  minCrowdFactor: 0.55,
+  enemyHpPerDay: 0.05,
+  maxEnemyHpMult: 1.6,
+};
+
+export function dayDifficulty(day = 1) {
+  const extraDays = Math.max(0, day - 1);
+  return {
+    failureMult: Math.min(runDifficulty.maxFailureMult, 1 + runDifficulty.failurePerDay * extraDays),
+    crowdFactor: Math.max(runDifficulty.minCrowdFactor, 1 - runDifficulty.crowdSpeedPerDay * extraDays),
+    enemyHpMult: Math.min(runDifficulty.maxEnemyHpMult, 1 + runDifficulty.enemyHpPerDay * extraDays),
+  };
+}
 
 export function gameMinutesPerRealSecond(mode) {
   return shiftDurationMinutes / (mode.realMinutes * 60);

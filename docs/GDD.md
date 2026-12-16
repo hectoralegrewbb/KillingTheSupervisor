@@ -1,23 +1,30 @@
-# Killing The Supervisor — GDD v0.1
+# Killing The Supervisor — GDD v0.2
 
-> RPG por turnos, absurdo y laboral. Sos el técnico de mantenimiento de una fábrica de galletitas. Las máquinas se rompen solas, por negligencia o por maldad, y cada vez que llegás a arreglar algo te rodean operarios, supervisores, checkers de calidad y el de Seguridad e Higiene. Tu misión: sobrevivir el turno de 8 horas con la planta andando.
+> RPG por turnos, absurdo y laboral. Sos el técnico de mantenimiento de una fábrica de galletitas. Las máquinas se rompen solas, por negligencia o por maldad, y cada vez que llegás a arreglar algo te rodean operarios, supervisores, checkers de calidad y el de Seguridad e Higiene. Tu misión: sobrevivir cada turno de 8 horas con la planta andando, día tras día, en una planta distinta cada vez, hasta que te despidan.
 
 ## 1. Pilares
 
 1. **Humor de planta real.** Todo chiste sale de situaciones reconocibles para cualquiera que trabajó en una fábrica: "¿cuánto falta?", la llave zurda, la OT sin firmar, el preventivo que nunca se hizo.
 2. **Reparar bajo presión.** El combate no es matar enemigos: es terminar la reparación mientras te interrumpen. Sacártelos de encima es un medio, no el fin.
-3. **Cada turno es distinto.** Empresa, líneas, productos y cronograma de fallas se generan con una seed.
+3. **Roguelike: cada día es una planta sorpresa.** Empresa, tamaño, líneas, máquinas modulares, cintas y cronograma de fallas se generan al azar. No se ve la planta antes de fichar.
 4. **Partidas cortas.** Un turno dura 10 min (o 5 en modo exprés). Ideal para jugar en el celular en el descanso.
 5. **Pixel art coherente.** Sprites, UI y tipografías, todo pixel art. Nada de arte suave mezclado.
 
 ## 2. Loop principal
 
 ```
-FICHAR ENTRADA → planta andando → ALARMA (falla) → tocás la máquina → el técnico camina solo
-    ↑                                                                        ↓
-    └──── informe parcial (producción sigue) ←── combate "Reparar bajo presión" ←┘
-...8 horas después → SIRENA → PARTE DE TURNO (puntaje, líneas, rango)
+PARTIDA NUEVA (elegís 10 o 5 min) → DÍA 1: presentación de la planta sorpresa → ¡A FICHAR!
+  planta andando → ALARMA → tocás la máquina → el técnico camina solo → combate "Reparar bajo presión"
+  ...8 horas después → SIRENA → PARTE DE TURNO
+      rango A–D → SIGUIENTE DÍA (otra planta, más difícil)      rango F → DESPEDIDO (fin de la partida)
+CONTINUAR desde el menú retoma la partida en el día en que quedó.
 ```
+
+### Partida y días
+- La partida se guarda en el navegador (`localStorage`): día actual, puntaje acumulado e historial de rangos.
+- **Cada día es más pesado** (`dayDifficulty` en `balance.js`): +12% de fallas por día (tope ×2,2), la gente llega 5% antes por día (tope −45%) y el plantel aguanta +5% por día (tope +60%).
+- **Despido:** terminar un día con rango F termina la partida. Se guarda el récord de días aguantados y puntaje total por modo.
+- Simulación con bots: en turno completo se aguantan ~6 días (4 a 8); en exprés ~7 (2 a 10).
 
 ## 3. Tiempo
 
@@ -25,20 +32,20 @@ FICHAR ENTRADA → planta andando → ALARMA (falla) → tocás la máquina → 
 |---|---|
 | Turno | 8 h de juego (480 min). Mañana 06–14, tarde 14–22 o noche 22–06 según la seed |
 | Turno completo | 10 min reales de reloj en planta (0,8 min de juego por segundo) |
-| Turno exprés | 5 min reales (1,6 min/s), menos líneas y menos fallas |
+| Turno exprés | 5 min reales (1,6 min/s), plantas chicas y menos fallas |
 | En planta | El reloj corre en tiempo real. Caminar también consume tiempo |
 | En combate | El reloj real se pausa, pero **cada acción consume minutos de turno** (Reparar 5′, Explicar 4′…) |
 
 Mientras peleás, el reloj de juego avanza y **pueden aparecer fallas nuevas** en otras líneas (te avisan por radio). Por eso los combates largos se pagan.
 
-> Los números de este documento reflejan `src/config/balance.js` al cierre de v0.1; ante una diferencia, manda el código.
+> Los números de este documento reflejan `src/config/balance.js` al cierre de v0.2; ante una diferencia, manda el código.
 
 > Decisión de diseño: con este modelo el turno completo dura ~10–12 min reales (10 de planta + combates). Si se quiere duración exacta, el reloj puede seguir corriendo en combate cambiando un parámetro de `src/config/balance.js`.
 
 ## 4. La planta (procedural)
 
 - **Empresa:** nombre + razón social + eslogan absurdo ("Galletitas Don Tito S.R.L. — Desde 1974 sin preventivos").
-- **Líneas:** 4 a 8 (exprés: 3 a 5). Cada una fabrica un producto con su secuencia de etapas:
+- **Tamaño:** turno completo de 6 a 12 líneas (GRANDE o GIGANTE), exprés de 2 a 5 (CHICA o MEDIANA). Cada línea fabrica un producto con su secuencia de etapas:
 
 | Etapa | Máquina tipo |
 |---|---|
@@ -51,7 +58,9 @@ Mientras peleás, el reloj de juego avanza y **pueden aparecer fallas nuevas** e
 | Empaque | Encajonadora, paletizador |
 
 - **Si falla un silo, paran todas las líneas que alimenta.** Prioridad máxima.
-- El mapa entra en una sola pantalla: silos a la izquierda, líneas horizontales, pasillos peatonales con franja amarilla y el taller de MTTO abajo a la izquierda.
+- **Máquinas modulares:** cada máquina se arma con módulos de 16 px (cabeza + cuerpos + cola, sin costuras). Hornos de 1 a 10 módulos, túneles de frío de 2 a 8, amasadoras de 2 a 3, encremado/envasado/empaque de 1 a 3. Las cintas entre máquinas miden de 1 a 4 tiles. Así cada línea tiene un largo distinto. En exprés los máximos se achican (×0,6) para que la planta sea más corta.
+- Las fallas caen en **un módulo puntual** ("Horno túnel [7/10]"): el técnico va hasta ese módulo. Las máquinas más largas fallan más seguido (+12% por módulo extra).
+- Layout: silos a la izquierda, pasillo vertical, líneas horizontales con su pasillo arriba, pasillo vertical al final de la línea más larga, taller de MTTO abajo a la izquierda y palet de expedición al final de cada línea.
 
 ## 5. Fallas
 
@@ -76,19 +85,22 @@ Mientras peleás, el reloj de juego avanza y **pueden aparecer fallas nuevas** e
 ## 6. Navegación
 
 - Tocás una máquina en falla (o la alarma en el panel tipo HMI) y el técnico camina solo por los pasillos.
-- Por los pasillos deambulan 2 o 3 personajes. Si pasás cerca te pueden **interceptar** ("¿Tenés un minuto?") → encuentro corto donde solo podés sacártelo de encima o huir.
+- **Cámara:** si la planta no entra en pantalla, se arrastra con el dedo o el mouse (rueda y flechas en PC). Al mandar al técnico, la cámara lo sigue. **Minimapa** abajo a la derecha, con las líneas por estado, las fallas titilando, el técnico y lo que estás viendo; tocarlo mueve la cámara.
+- **Presentación:** al empezar el día, la cámara recorre la planta y una tarjeta muestra el día, la empresa, el tamaño y el horno más largo. El reloj arranca al tocar ¡A FICHAR!.
+- Por los pasillos deambulan de 2 a 4 personajes (según el tamaño). Si pasás cerca te pueden **interceptar** ("¿Tenés un minuto?") → encuentro corto donde solo podés sacártelo de encima o huir.
 
 ## 7. Combate: "Reparar bajo presión"
 
 ### Objetivo
 - **Ganás** si la barra de REPARACIÓN llega al 100%, o si te sacás a todos de encima (terminás tranquilo, pagando los minutos que falten).
-- **Perdés** si tu PACIENCIA llega a 0 → ataque de nervios: 30′ en el vestuario, volvés con 60 de paciencia. La falla sigue ahí (el avance se conserva).
+- **Perdés** si tu PACIENCIA llega a 0 → ataque de nervios: 30′ en el vestuario, volvés con 70 de paciencia. La falla sigue ahí (el avance se conserva).
 - **Huir** ("Me llaman por radio de otra línea"): chance según cuánta gente hay.
 
 ### Stats del técnico
 - **Paciencia** (vida, 100): se arrastra entre combates. En planta se recupera de a poco (0,4 por minuto de turno).
 - **Foco** (energía): cada combate arranca en 40 y suma 12 por ronda. Lo gastan las habilidades.
-- **Items por turno:** Mate ×5, Cinta aisladora ×2, Docena de facturas ×1.
+- **Items por turno:** Mate ×6, Cinta aisladora ×2, Docena de facturas ×1.
+- El técnico camina a 90 px por minuto de turno.
 
 ### Acciones
 | Acción | Costo | Efecto |
@@ -127,7 +139,7 @@ Derrotar = convencerlo de que se vaya ("Se fue a fumar", "Se acordó de que ten�
 ## 9. Arte y audio
 
 - Base 640×360 escalado con pixeles nítidos (FIT, letterbox). Pantalla completa y orientación horizontal en celular.
-- Prototipo: sprites generados por código (template humanoide 12×16 con paletas por rol, máquinas por rectángulos pixel). Reemplazables por sprites finales sin tocar la lógica.
+- Prototipo: sprites generados por código (template humanoide 12×16 con paletas por rol; máquinas por módulos 16×24 con piezas `mod_<etapa>_<head|body|tail|single>`). Reemplazables por sprites finales con las mismas keys sin tocar la lógica.
 - Fuentes pixel: Press Start 2P (títulos/etiquetas) y VT323 (texto). Licencia OFL incluida.
 - Audio: blips WebAudio generados (alarma, golpe, reparación, victoria) + vibración en Android.
 
@@ -140,29 +152,32 @@ src/
   data/                  productos, etapas, fallas, causas, enemigos, acciones, nombres (datos puros)
   systems/               lógica pura sin Phaser: plantGenerator, plantLayout, routePlanner,
                          failureDirector, incidentSystem, productionSystem, shiftSession,
-                         combatSystem, combatEffects, enemyAi, scoreSystem
-  ui/                    pixelArt (texturas procedurales), uiKit, sfx
-  scenes/                boot, menu, plant (+ plantView, hudView), combat (+ combatView), report
-tests/simulate.mjs       simulación headless de turnos completos (bot) para invariantes y balance
+                         combatSystem, combatEffects, enemyAi, scoreSystem, runManager
+  ui/                    pixelArt (texturas procedurales), uiKit, sfx, textPatch
+  scenes/                boot, menu, plant (+ plantView, hudView, cameraController, minimapView,
+                         walker), combat (+ combatView, combatMenu), report
+tests/simulate.mjs       simulación headless: turnos sueltos o partidas enteras (`runs`)
 ```
 
 - La lógica no conoce a Phaser: las escenas solo dibujan y mandan input. Se puede testear y balancear en Node.
 - Acciones, movidas y efectos son datos + handlers registrados (agregar una habilidad nueva = agregar un objeto de datos).
 
-## 11. Balance v0.1 (simulación con bots, `node tests/simulate.mjs`)
+## 11. Balance v0.2 (simulación con bots)
 
-| Modo | Bot | Fallas/turno | Colapsos/turno | Cumplimiento | Rangos típicos |
-|---|---|---|---|---|---|
-| Completo | estratega (usa habilidades según la situación) | ~10 | ~0,7–1,2 | ~86–92% | A / S |
-| Completo | bruto (solo repara) | ~10 | ~1,5–2,4 | ~80–88% | A / B |
-| Exprés | ambos | ~7–8 | ~0–0,2 | ~97% | A / S |
+Día 1 (`node tests/simulate.mjs 40`):
 
-El exprés queda como modo casual. El completo premia usar habilidades cuando hay amontonamiento.
+| Modo | Fallas/turno | Colapsos/turno | Cumplimiento | Rangos típicos |
+|---|---|---|---|---|
+| Completo (6–12 líneas) | ~10 | ~0,6–1 | ~98% | S / A |
+| Exprés (2–5 líneas) | ~6 | ~0–0,1 | ~98% | S / A |
+
+Partidas (`node tests/simulate.mjs runs 10`): el día 1 es accesible y la dificultad sube hasta el despido. En completo ~6 días (4 a 8), en exprés ~7 (2 a 10). En una planta grande cada falla pesa poco sobre la producción total, por eso la presión la pone la rampa de días y no el día suelto.
 
 ## 12. Roadmap
 
-- **v0.1 (este prototipo):** un turno completo jugable, planta procedural, fallas, amontonamiento, combate, interceptaciones, informe, récord local.
-- **v0.2:** sprites finales (PixelLab / MagicPixel), música (SunoBoard) y SFX reales, más fallas por etapa, balance con playtest.
+- **v0.1:** un turno jugable, planta procedural, fallas, amontonamiento, combate, interceptaciones, informe, récord local.
+- **v0.2 (actual):** partida roguelike por días con planta sorpresa, despido con F, máquinas y cintas modulares, plantas de 2 a 12 líneas, cámara con scroll, minimapa y presentación del día.
+- **Próximo:** sprites finales (PixelLab / MagicPixel), música (SunoBoard) y SFX reales, más fallas por etapa, balance con playtest.
 - **v0.3:** progresión entre turnos (experiencia, herramientas, reputación), tienda del pañol, eventos especiales (auditoría, visita del gerente, corte de luz).
 - **v0.4:** modo historia ("Killing The Supervisor"): el supervisor como jefe final, días de la semana, sindicato.
 - **Ideas sueltas:** minijuegos de reparación por tipo de falla, compañero ayudante, modo noche con el supervisor durmiendo, Compras ("ese repuesto no está aprobado"), Limpieza ("piso mojado").

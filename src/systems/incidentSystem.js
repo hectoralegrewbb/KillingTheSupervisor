@@ -6,8 +6,9 @@ import { enemyArchetypes } from '../data/enemies.js';
 const rankOf = (archetypeId) => enemyArchetypes[archetypeId]?.rank ?? 0;
 
 export class IncidentSystem {
-  constructor({ rng }) {
+  constructor({ rng, crowdFactor = 1 }) {
     this.rng = rng;
+    this.crowdFactor = crowdFactor;
     this.active = [];
     this.resolved = [];
     this.nextId = 1;
@@ -31,6 +32,7 @@ export class IncidentSystem {
     const incident = {
       id: this.nextId++,
       machineId: machine.id,
+      moduleIndex: spec.moduleIndex ?? 0,
       stage: machine.stage,
       lineIds: [...machine.lineIds],
       failureId: spec.failure.id,
@@ -55,7 +57,8 @@ export class IncidentSystem {
 
   // Suma gente según el tiempo de parada y escala a ROTA. Devuelve qué cambió.
   updateCrowd(incident, now) {
-    const downtime = now - incident.spawnedAt;
+    // crowdFactor < 1 hace que la gente llegue antes (días avanzados de la partida).
+    const downtime = (now - incident.spawnedAt) / this.crowdFactor;
     const joined = [];
     let escalated = false;
     if (!incident.broken && downtime >= crowdBalance.brokenAt) {

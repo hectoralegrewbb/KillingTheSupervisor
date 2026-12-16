@@ -17,6 +17,14 @@ export function writeJson(key, value) {
   }
 }
 
+export function removeKey(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Sin storage disponible.
+  }
+}
+
 const bestScoresKey = 'kts.bestScores';
 
 export function readBestScore(modeId) {

@@ -44,9 +44,11 @@ export function buildShiftReport(session) {
 
   return {
     seed: session.seed,
+    day: session.day,
     modeId: session.mode.id,
     modeLabel: session.mode.label,
     company: plant.company,
+    sizeLabel: plant.sizeLabel,
     shiftLabel: `${plant.shiftType.label} ${session.clock.formatRange()}`,
     lines,
     totals: {

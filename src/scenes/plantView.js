@@ -1,13 +1,17 @@
-// Dibuja la planta (piso, pasillos, silos, líneas, cintas, máquinas, taller) y
-// refleja el estado: alarmas titilando, humo en máquinas rotas, cintas paradas
-// y la gente amontonada alrededor de cada falla.
+// Dibuja la planta modular (piso, pasillos, silos, líneas, cintas, máquinas por
+// módulos, taller) y refleja el estado: el módulo en falla titila, alarma encima,
+// humo si está rota, cintas paradas y la gente amontonada alrededor.
 import { palette, textStyle, css, stateLabels, stateColors } from '../ui/theme.js';
 import { drawPanel } from '../ui/uiKit.js';
+import { machinePartsFor } from '../ui/pixelArt.js';
+import { tileSize, incidentServicePoint } from '../systems/plantLayout.js';
 
-const depth = { floor: 0, aisle: 1, pipe: 2, belt: 3, cookies: 4, machine: 5, alarm: 50, tooltip: 120 };
+const depth = { floor: 0, aisle: 1, pipe: 2, legs: 2, belt: 3, cookies: 4, machine: 5, alarm: 50, tooltip: 60 };
 const blinkSeconds = 0.35;
 const beltSpeed = 22;
-const crowdOffsetsLine = [{ x: 14, y: 0 }, { x: 25, y: 0 }, { x: -14, y: 0 }];
+const failTint = 0xff7a7a;
+const brokenTint = 0xc58cff;
+const crowdOffsetsLine = [{ x: 14, y: 0 }, { x: 26, y: 0 }, { x: -14, y: 0 }];
 const crowdOffsetsSilo = [{ x: 0, y: 14 }, { x: 0, y: -14 }, { x: 0, y: 27 }];
 
 export class PlantView {
@@ -34,8 +38,8 @@ export class PlantView {
   }
 
   drawFloor() {
-    const { rect } = this.layout;
-    this.scene.add.tileSprite(rect.x, rect.y, rect.width, rect.height, 'floorTile').setOrigin(0).setDepth(depth.floor);
+    const { world } = this.layout;
+    this.scene.add.tileSprite(world.x, world.y, world.width, world.height, 'floorTile').setOrigin(0).setDepth(depth.floor);
   }
 
   drawAisles() {
@@ -94,17 +98,15 @@ export class PlantView {
         x += tankWidth + gap;
       }
       this.scene.add.text(box.x + box.width / 2, box.y + 1, group.label, textStyle('label', { color: css(palette.muted) })).setOrigin(0.5, 0).setDepth(depth.machine + 1);
-      // Cañerías a cada amasadora que alimenta.
       pipes.fillStyle(0x5f6778, 1);
       for (const lineId of group.lineIds) {
         const row = this.layout.rowByLine.get(lineId);
-        const pipeY = row.machineY - 6;
-        pipes.fillRect(box.x + box.width, pipeY, this.layout.columns.amasado - 16 - (box.x + box.width), 2);
+        pipes.fillRect(box.x + box.width, row.machineY - 6, this.layout.lineStartX - (box.x + box.width), 2);
       }
       const zone = this.scene.add.zone(box.x, box.y, box.width, box.height).setOrigin(0).setInteractive({ useHandCursor: true });
       zone.on('pointerup', () => this.onMachineClick?.(group.id));
       const alarm = this.createAlarmIcon(box.x + box.width / 2, box.y + 12);
-      this.machineViews.set(group.id, { image: null, alarm, tintTarget: graphics, siloBox: box });
+      this.machineViews.set(group.id, { images: [], graphics, alarm, alarmBaseY: box.y + 12 });
     }
   }
 
@@ -125,23 +127,49 @@ export class PlantView {
   }
 
   drawLines() {
+    const legs = this.scene.add.graphics().setDepth(depth.legs);
+    legs.fillStyle(0x3b4252, 1);
+    for (const conveyor of this.layout.conveyors) {
+      for (let x = conveyor.x + 3; x < conveyor.x + conveyor.width - 1; x += 8) legs.fillRect(x, conveyor.y + 3, 2, 5);
+    }
     for (const line of this.plant.lines) {
       const row = this.layout.rowByLine.get(line.id);
-      const beltWidth = this.layout.beltEndX - this.layout.beltStartX;
-      const belt = this.scene.add.tileSprite(this.layout.beltStartX, row.beltY, beltWidth, 6, 'belt').setOrigin(0, 0.5).setDepth(depth.belt);
-      const cookies = this.scene.add.tileSprite(this.layout.beltStartX, row.beltY, beltWidth, 6, 'cookies').setOrigin(0, 0.5).setDepth(depth.cookies).setTint(line.color);
+      const beltWidth = row.endX - row.startX;
+      const belt = this.scene.add.tileSprite(row.startX, row.beltY, beltWidth, 6, 'belt').setOrigin(0, 0.5).setDepth(depth.belt);
+      const cookies = this.scene.add.tileSprite(row.startX, row.beltY, beltWidth, 6, 'cookies').setOrigin(0, 0.5).setDepth(depth.cookies).setTint(line.color);
       this.lineBelts.set(line.id, { belt, cookies });
       this.scene.add.text(this.layout.leftAisleX + 7, row.machineY - 8, line.id, textStyle('label', { color: css(palette.yellow) })).setDepth(depth.machine);
-
-      for (const stageId of line.stages) {
-        const machineId = `${line.id}-${stageId}`;
-        const position = this.layout.machines.get(machineId);
-        const image = this.scene.add.image(position.x, position.y, `machine_${stageId}`).setDepth(depth.machine).setInteractive({ useHandCursor: true });
-        image.on('pointerup', () => this.onMachineClick?.(machineId));
-        const alarm = this.createAlarmIcon(position.x, position.y - position.height / 2 - 7);
-        this.machineViews.set(machineId, { image, alarm, tintTarget: image, siloBox: null });
+      this.drawPallet(row.endX + 1, row.machineY + 1);
+      for (const segment of line.segments) {
+        if (segment.type === 'machine') this.createMachine(segment.machineId);
       }
     }
+  }
+
+  drawPallet(x, y) {
+    const graphics = this.scene.add.graphics().setDepth(depth.machine);
+    graphics.fillStyle(0x16161d, 1);
+    graphics.fillRect(x - 1, y - 9, 10, 12);
+    graphics.fillStyle(0x8b5a2b, 1);
+    graphics.fillRect(x, y, 8, 2);
+    graphics.fillStyle(0xc49a6c, 1);
+    graphics.fillRect(x, y - 8, 8, 8);
+    graphics.fillStyle(0xe8d5a8, 1);
+    graphics.fillRect(x, y - 4, 8, 1);
+  }
+
+  createMachine(machineId) {
+    const machine = this.plant.machineById.get(machineId);
+    const position = this.layout.machines.get(machineId);
+    const images = machinePartsFor(machine.modules).map((part, index) => this.scene.add
+      .image(position.x + index * tileSize, position.y, `mod_${machine.stage}_${part}`)
+      .setOrigin(0, 0.5)
+      .setDepth(depth.machine));
+    const zone = this.scene.add.zone(position.x, position.y - position.height / 2, position.width, position.height).setOrigin(0).setInteractive({ useHandCursor: true });
+    zone.on('pointerup', () => this.onMachineClick?.(machineId));
+    const alarmBaseY = position.y - position.height / 2 - 7;
+    const alarm = this.createAlarmIcon(position.x + tileSize / 2, alarmBaseY);
+    this.machineViews.set(machineId, { images, graphics: null, alarm, alarmBaseY });
   }
 
   createAlarmIcon(x, y) {
@@ -162,7 +190,7 @@ export class PlantView {
     this.smokeTimer += seconds;
     if (this.smokeTimer >= 0.45) {
       this.smokeTimer = 0;
-      for (const incident of this.session.incidents.active) if (incident.broken) this.emitSmoke(incident.machineId);
+      for (const incident of this.session.incidents.active) if (incident.broken) this.emitSmoke(incident);
     }
   }
 
@@ -170,12 +198,16 @@ export class PlantView {
     for (const [machineId, view] of this.machineViews) {
       const incident = this.session.incidents.byMachine(machineId);
       view.alarm.setVisible(Boolean(incident));
-      if (!view.image) {
-        view.tintTarget.setAlpha(incident && this.blinkOn ? 0.75 : 1);
+      if (view.graphics) {
+        view.graphics.setAlpha(incident && this.blinkOn ? 0.75 : 1);
         continue;
       }
-      if (incident && this.blinkOn) view.image.setTint(incident.broken ? 0xc58cff : 0xff7a7a);
-      else view.image.clearTint();
+      const failingIndex = incident ? Math.min(incident.moduleIndex ?? 0, view.images.length - 1) : -1;
+      if (incident) view.alarm.x = view.images[failingIndex].x + tileSize / 2;
+      view.images.forEach((image, index) => {
+        if (index === failingIndex && this.blinkOn) image.setTint(incident.broken ? brokenTint : failTint);
+        else image.clearTint();
+      });
     }
   }
 
@@ -207,7 +239,7 @@ export class PlantView {
   }
 
   createCrowdSprites(incident, members) {
-    const servicePoint = this.layout.machines.get(incident.machineId).servicePoint;
+    const servicePoint = incidentServicePoint(this.layout, incident);
     const offsets = incident.stage === 'silos' ? crowdOffsetsSilo : crowdOffsetsLine;
     return members.map((archetypeId, index) => {
       const offset = offsets[index];
@@ -218,9 +250,11 @@ export class PlantView {
     });
   }
 
-  emitSmoke(machineId) {
-    const position = this.layout.machines.get(machineId);
-    const puff = this.scene.add.image(position.x + Phaser.Math.Between(-8, 8), position.y - 6, 'puff').setDepth(depth.alarm - 1).setAlpha(0.8);
+  emitSmoke(incident) {
+    const point = incidentServicePoint(this.layout, incident);
+    const position = this.layout.machines.get(incident.machineId);
+    const y = position.isSilo ? position.y - 10 : position.y - 6;
+    const puff = this.scene.add.image(point.x + Phaser.Math.Between(-6, 6), y, 'puff').setDepth(depth.alarm - 1).setAlpha(0.8);
     this.scene.tweens.add({ targets: puff, y: puff.y - 16, alpha: 0, scale: 1.8, duration: 900, onComplete: () => puff.destroy() });
   }
 
@@ -240,8 +274,9 @@ export class PlantView {
     const lineState = line ? this.session.lineState(line.id) : 'running';
     const state = ownIncident ? (ownIncident.broken ? 'broken' : 'stopped') : lineState === 'running' ? 'running' : 'stopped';
     const stateText = ownIncident ? stateLabels[state] : lineState === 'running' ? 'ANDANDO' : 'Máquina OK · la línea está parada';
+    const modulesText = machine.modules > 1 ? ` · ${machine.modules} módulos` : '';
     const lines = [
-      machine.name,
+      `${machine.name}${modulesText}`,
       line ? `${line.id} · ${line.productName} · ${line.rate} paq/min` : `Alimenta ${machine.lineIds.join(', ')}`,
       stateText,
     ];
@@ -249,12 +284,13 @@ export class PlantView {
     const width = Math.ceil(label.width) + 12;
     const height = Math.ceil(label.height) + 8;
     const graphics = drawPanel(this.scene.add.graphics(), 0, 0, width, height, { fill: palette.bgDeep, border: stateColors[state] });
-    const { rect } = this.layout;
-    const x = Math.max(rect.x + 2, Math.min(rect.x + rect.width - width - 2, position.x - width / 2));
-    const y = position.y - position.height / 2 - height - 6 < rect.y + 2 ? position.y + position.height / 2 + 6 : position.y - position.height / 2 - height - 6;
+    const { world } = this.layout;
+    const top = position.y - position.height / 2;
+    const x = Math.max(world.x + 2, Math.min(world.x + world.width - width - 2, position.x + Math.min(position.width, 48) / 2 - width / 2));
+    const y = top - height - 6 < world.y + 2 ? position.y + position.height / 2 + 6 : top - height - 6;
     this.tooltip = this.scene.add.container(x, y, [graphics, label]).setDepth(depth.tooltip);
     const tooltip = this.tooltip;
-    this.scene.time.delayedCall(2200, () => {
+    this.scene.time.delayedCall(2400, () => {
       if (this.tooltip === tooltip) this.tooltip = null;
       tooltip.destroy();
     });

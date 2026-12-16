@@ -128,118 +128,7 @@ function generateCharacters(scene) {
   }
 }
 
-// ---------- Máquinas (dibujadas con rectángulos) ----------
-
-const machinePainters = {
-  amasado: (rect) => {
-    rect(2, 9, 26, 12, 0x8a94a6);
-    rect(2, 9, 26, 1, 0xb4bccb);
-    rect(2, 20, 26, 1, 0x5f6778);
-    rect(4, 3, 14, 7, 0xc0c7d1);
-    rect(4, 3, 14, 1, 0x7b8494);
-    rect(6, 4, 10, 3, 0xf0d9a8);
-    rect(18, 1, 3, 9, 0x5f6778);
-    rect(10, 1, 9, 2, 0x5f6778);
-    rect(10, 3, 2, 3, 0x5f6778);
-    rect(21, 11, 6, 6, 0x3b4252);
-    rect(22, 12, 2, 2, 0x3ecf6e);
-    rect(25, 12, 1, 1, 0xe5484d);
-    rect(22, 15, 4, 1, 0x4aa3df);
-  },
-  horno: (rect) => {
-    rect(1, 6, 42, 15, 0x9b4a2f);
-    rect(1, 6, 42, 2, 0xc0623f);
-    rect(1, 19, 42, 2, 0x5e2c1c);
-    rect(4, 10, 36, 5, 0x2b1a12);
-    rect(5, 11, 34, 3, 0xff9f1a);
-    rect(8, 11, 4, 1, 0xffe08a);
-    rect(20, 12, 6, 1, 0xffe08a);
-    rect(31, 11, 4, 1, 0xffe08a);
-    rect(6, 0, 4, 6, 0x5f6778);
-    rect(5, 0, 6, 1, 0x3b4252);
-    rect(35, 16, 6, 3, 0x3b4252);
-    rect(36, 17, 2, 1, 0x3ecf6e);
-    for (let x = 3; x < 42; x += 6) rect(x, 7, 1, 1, 0x5e2c1c);
-  },
-  encremado: (rect) => {
-    rect(2, 10, 26, 11, 0xd8d2c4);
-    rect(2, 10, 26, 1, 0xf2eee4);
-    rect(2, 17, 26, 1, 0xf2c230);
-    rect(6, 1, 18, 2, 0xb8b0a0);
-    rect(7, 1, 16, 1, 0xfff3c4);
-    rect(7, 3, 16, 2, 0xb8b0a0);
-    rect(8, 5, 14, 2, 0xa59d8d);
-    rect(10, 7, 10, 3, 0xa59d8d);
-    rect(13, 10, 4, 3, 0x7b8494);
-    rect(21, 12, 5, 4, 0x3b4252);
-    rect(22, 13, 2, 1, 0x3ecf6e);
-  },
-  enfriado: (rect) => {
-    rect(1, 5, 36, 16, 0x4a90c2);
-    rect(1, 5, 36, 2, 0x7cc0ea);
-    rect(1, 19, 36, 2, 0x2f6690);
-    for (let i = 0; i < 5; i++) rect(4 + i * 5, 9, 3, 7, 0x2f6690);
-    rect(31, 10, 1, 5, 0xffffff);
-    rect(29, 12, 5, 1, 0xffffff);
-    rect(30, 11, 1, 1, 0xffffff);
-    rect(32, 11, 1, 1, 0xffffff);
-    rect(30, 13, 1, 1, 0xffffff);
-    rect(32, 13, 1, 1, 0xffffff);
-    rect(8, 1, 10, 4, 0x5f6778);
-    rect(9, 2, 8, 2, 0x3b4252);
-  },
-  envasado: (rect) => {
-    rect(2, 8, 26, 13, 0xa7b1c2);
-    rect(2, 8, 26, 1, 0xd0d6e0);
-    rect(2, 20, 26, 1, 0x6b7586);
-    rect(5, 1, 12, 7, 0xd8d8d8);
-    rect(5, 4, 12, 1, 0xe5484d);
-    rect(10, 3, 2, 3, 0x7b8494);
-    rect(20, 10, 6, 4, 0x1b1b26);
-    rect(21, 11, 4, 1, 0x3ecf6e);
-    rect(21, 12, 2, 1, 0x3ecf6e);
-    rect(23, 16, 4, 3, 0x7b8494);
-  },
-  empaque: (rect) => {
-    rect(1, 10, 30, 11, 0x6b7a8f);
-    rect(1, 10, 30, 1, 0x92a0b4);
-    rect(1, 20, 30, 1, 0x4a5568);
-    rect(3, 2, 10, 8, 0xc49a6c);
-    rect(3, 5, 10, 1, 0xe8d5a8);
-    rect(14, 4, 8, 6, 0xb5875a);
-    rect(14, 6, 8, 1, 0xe8d5a8);
-    rect(24, 1, 2, 9, 0xf2c230);
-    rect(20, 1, 6, 2, 0xf2c230);
-    rect(20, 3, 2, 2, 0x3b4252);
-    rect(26, 13, 3, 3, 0x3b4252);
-    rect(27, 14, 1, 1, 0x3ecf6e);
-  },
-};
-
-// Silo suelto (para el combate; en el mapa se dibuja con altura variable).
-machinePainters.silos = (rect) => {
-  rect(4, 0, 16, 2, 0x9aa5b4);
-  rect(2, 2, 20, 26, 0xc9d1dc);
-  rect(4, 2, 3, 26, 0xe8edf3);
-  rect(18, 2, 4, 26, 0x9aa5b4);
-  rect(2, 10, 20, 1, 0x9aa5b4);
-  rect(2, 18, 20, 1, 0x9aa5b4);
-  rect(5, 28, 14, 3, 0xb4bcc8);
-  rect(8, 31, 8, 2, 0x9aa5b4);
-  rect(10, 33, 4, 2, 0x5f6778);
-  rect(2, 28, 2, 7, 0x5f6778);
-  rect(20, 28, 2, 7, 0x5f6778);
-};
-
-export const machineTextureSize = {
-  silos: { width: 26, height: 38 },
-  amasado: { width: 32, height: 24 },
-  horno: { width: 46, height: 24 },
-  encremado: { width: 32, height: 24 },
-  enfriado: { width: 40, height: 24 },
-  envasado: { width: 32, height: 24 },
-  empaque: { width: 34, height: 24 },
-};
+// ---------- Helpers de pintado ----------
 
 function paintWithRects(scene, key, width, height, painter, { outline = true } = {}) {
   const texture = createCanvasTexture(scene, key, width, height);
@@ -264,12 +153,171 @@ function paintWithRects(scene, key, width, height, painter, { outline = true } =
   texture.refresh();
 }
 
-function generateMachines(scene) {
-  for (const [stageId, painter] of Object.entries(machinePainters)) {
-    const size = machineTextureSize[stageId];
-    // Se dibuja con 1px de margen para que entre el contorno.
-    paintWithRects(scene, `machine_${stageId}`, size.width, size.height, (rect) => painter((x, y, w, h, c) => rect(x + 1, y + 1, w, h, c)));
+// ---------- Máquinas modulares (tiles de 16x24) ----------
+// Cada máquina se arma con módulos: cabeza + N cuerpos + cola ("single" si es 1).
+// El cuerpo se pinta a todo el ancho para que no haya costura entre módulos; la
+// cabeza deja libre la columna 0 y la cola la 15, así el contorno cierra solo los extremos.
+
+export const moduleSize = { width: 16, height: 24 };
+const moduleParts = ['head', 'body', 'tail', 'single'];
+const partRanges = { head: [1, 16], body: [0, 16], tail: [0, 15], single: [1, 15] };
+const isLeftEnd = (part) => part === 'head' || part === 'single';
+const isRightEnd = (part) => part === 'tail' || part === 'single';
+
+export function machinePartsFor(modules, maxShown = Infinity) {
+  if (modules <= 1) return ['single'];
+  const bodies = Math.max(0, Math.min(modules - 2, maxShown - 2));
+  return ['head', ...Array(bodies).fill('body'), 'tail'];
+}
+
+function shell(rect, x0, x1, { top, bottom, base, light, dark }) {
+  rect(x0, top, x1 - x0, bottom - top + 1, base);
+  rect(x0, top, x1 - x0, 1, light);
+  rect(x0, bottom, x1 - x0, 1, dark);
+  for (let x = x0 + 2; x < x1 - 1; x += 8) rect(x, bottom + 1, 2, 2, 0x3b4252);
+}
+
+function panelLight(rect, x, y) {
+  rect(x, y, 5, 4, 0x3b4252);
+  rect(x + 1, y + 1, 2, 1, 0x3ecf6e);
+  rect(x + 4, y + 1, 1, 1, 0xe5484d);
+}
+
+function box(rect, x, y, width, height, color) {
+  rect(x, y, width, height, color);
+  rect(x, y + Math.floor(height / 2), width, 1, 0xe8d5a8);
+}
+
+const modulePainters = {
+  amasado(rect, part, x0, x1) {
+    shell(rect, x0, x1, { top: 10, bottom: 20, base: 0x8a94a6, light: 0xb4bccb, dark: 0x5f6778 });
+    if (!isRightEnd(part) || part === 'single') {
+      rect(x0 + 1, 3, 13, 7, 0xc0c7d1);
+      rect(x0 + 1, 3, 13, 1, 0x7b8494);
+      rect(x0 + 3, 4, 9, 3, 0xf0d9a8);
+    }
+    if (isRightEnd(part)) {
+      rect(x1 - 5, 1, 3, 9, 0x5f6778);
+      rect(x0, 1, x1 - 5 - x0, 2, 0x5f6778);
+      rect(x0 + 1, 3, 2, 3, 0x5f6778);
+      panelLight(rect, x1 - 7, 12);
+    }
+  },
+  horno(rect, part, x0, x1) {
+    shell(rect, x0, x1, { top: 6, bottom: 20, base: 0x9b4a2f, light: 0xc0623f, dark: 0x5e2c1c });
+    rect(x0, 7, x1 - x0, 1, 0xc0623f);
+    for (let x = x0 + 1; x < x1; x += 4) rect(x, 7, 1, 1, 0x5e2c1c);
+    const windowStart = isLeftEnd(part) ? x0 + 3 : x0;
+    const windowEnd = isRightEnd(part) ? x1 - 3 : x1;
+    rect(windowStart, 10, windowEnd - windowStart, 5, 0x2b1a12);
+    rect(windowStart, 11, windowEnd - windowStart, 3, 0xff9f1a);
+    for (const [x, y] of [[4, 11], [11, 12]]) {
+      const from = Math.max(windowStart, x);
+      const to = Math.min(windowEnd, x + 3);
+      if (to > from) rect(from, y, to - from, 1, 0xffe08a);
+    }
+    if (isLeftEnd(part)) {
+      rect(x0 + 2, 0, 4, 6, 0x5f6778);
+      rect(x0 + 1, 0, 6, 1, 0x3b4252);
+    }
+    if (isRightEnd(part)) panelLight(rect, x1 - 6, 15);
+  },
+  encremado(rect, part, x0, x1) {
+    shell(rect, x0, x1, { top: 10, bottom: 20, base: 0xd8d2c4, light: 0xf2eee4, dark: 0xa59d8d });
+    rect(x0, 17, x1 - x0, 1, 0xf2c230);
+    if (isLeftEnd(part)) {
+      rect(x0 + 1, 1, 12, 2, 0xb8b0a0);
+      rect(x0 + 2, 1, 10, 1, 0xfff3c4);
+      rect(x0 + 2, 3, 10, 3, 0xa59d8d);
+      rect(x0 + 4, 6, 6, 4, 0xa59d8d);
+    } else if (part === 'body') {
+      rect(x0 + 4, 5, 8, 2, 0xb8b0a0);
+      rect(x0 + 5, 5, 6, 1, 0xfff3c4);
+      rect(x0 + 6, 7, 4, 3, 0xa59d8d);
+    }
+    if (isRightEnd(part)) panelLight(rect, x1 - 6, 12);
+  },
+  enfriado(rect, part, x0, x1) {
+    shell(rect, x0, x1, { top: 7, bottom: 20, base: 0x4a90c2, light: 0x7cc0ea, dark: 0x2f6690 });
+    rect(x0, 8, x1 - x0, 1, 0x7cc0ea);
+    const ventMin = isLeftEnd(part) ? x0 + 3 : x0;
+    const ventMax = isRightEnd(part) ? x1 - 9 : x1;
+    for (const x of [2, 7, 12]) if (x >= ventMin && x + 2 <= ventMax) rect(x, 11, 2, 6, 0x2f6690);
+    if (isLeftEnd(part)) {
+      rect(x0 + 2, 2, 10, 5, 0x5f6778);
+      rect(x0 + 3, 3, 8, 3, 0x3b4252);
+      rect(x0 + 6, 3, 2, 3, 0x9aa3b8);
+      rect(x0, 12, 2, 6, 0x1b3a52);
+    }
+    if (isRightEnd(part)) {
+      rect(x1 - 6, 11, 1, 5, 0xffffff);
+      rect(x1 - 8, 13, 5, 1, 0xffffff);
+      for (const [dx, dy] of [[-7, 12], [-5, 12], [-7, 14], [-5, 14]]) rect(x1 + dx, dy, 1, 1, 0xffffff);
+    }
+  },
+  envasado(rect, part, x0, x1) {
+    shell(rect, x0, x1, { top: 8, bottom: 20, base: 0xa7b1c2, light: 0xd0d6e0, dark: 0x6b7586 });
+    const jawStart = x0 + 2;
+    const jawEnd = isRightEnd(part) ? x1 - 9 : x1 - 2;
+    if (jawEnd - jawStart >= 4) {
+      rect(jawStart, 11, jawEnd - jawStart, 5, 0x4a5568);
+      rect(jawStart + 1, 12, 2, 3, 0xc0c7d1);
+      if (jawEnd - jawStart >= 8) rect(jawEnd - 3, 12, 2, 3, 0xc0c7d1);
+    }
+    if (isLeftEnd(part)) {
+      rect(x0 + 1, 1, 10, 7, 0xd8d8d8);
+      rect(x0 + 1, 4, 10, 1, 0xe5484d);
+      rect(x0 + 5, 3, 2, 3, 0x7b8494);
+    }
+    if (isRightEnd(part)) {
+      rect(x1 - 7, 10, 6, 4, 0x1b1b26);
+      rect(x1 - 6, 11, 4, 1, 0x3ecf6e);
+      rect(x1 - 4, 16, 3, 3, 0x7b8494);
+    }
+  },
+  empaque(rect, part, x0, x1) {
+    shell(rect, x0, x1, { top: 11, bottom: 20, base: 0x6b7a8f, light: 0x92a0b4, dark: 0x4a5568 });
+    if (part === 'body') box(rect, x0 + 3, 4, 10, 7, 0xc49a6c);
+    if (part === 'head') {
+      box(rect, x0 + 1, 5, 6, 6, 0xb5875a);
+      box(rect, x0 + 7, 2, 7, 9, 0xc49a6c);
+    }
+    if (part === 'single') box(rect, x0 + 1, 5, 6, 6, 0xc49a6c);
+    if (isRightEnd(part)) {
+      rect(x1 - 3, 1, 2, 10, 0xf2c230);
+      rect(x1 - 8, 1, 6, 2, 0xf2c230);
+      rect(x1 - 8, 3, 2, 2, 0x3b4252);
+      rect(x1 - 6, 14, 3, 3, 0x3b4252);
+      rect(x1 - 5, 15, 1, 1, 0x3ecf6e);
+    }
+  },
+};
+
+function generateModules(scene) {
+  for (const [stageId, painter] of Object.entries(modulePainters)) {
+    for (const part of moduleParts) {
+      const [x0, x1] = partRanges[part];
+      paintWithRects(scene, `mod_${stageId}_${part}`, moduleSize.width, moduleSize.height, (rect) => painter(rect, part, x0, x1));
+    }
   }
+}
+
+// Silo suelto para el combate (en el mapa se dibuja con altura variable).
+function generateSiloTexture(scene) {
+  paintWithRects(scene, 'machine_silos', 26, 38, (paint) => {
+    const rect = (x, y, w, h, c) => paint(x + 1, y + 1, w, h, c);
+    rect(4, 0, 16, 2, 0x9aa5b4);
+    rect(2, 2, 20, 26, 0xc9d1dc);
+    rect(4, 2, 3, 26, 0xe8edf3);
+    rect(18, 2, 4, 26, 0x9aa5b4);
+    rect(2, 10, 20, 1, 0x9aa5b4);
+    rect(2, 18, 20, 1, 0x9aa5b4);
+    rect(5, 28, 14, 3, 0xb4bcc8);
+    rect(8, 31, 8, 2, 0x9aa5b4);
+    rect(10, 33, 4, 2, 0x5f6778);
+    rect(2, 28, 2, 7, 0x5f6778);
+    rect(20, 28, 2, 7, 0x5f6778);
+  });
 }
 
 function generateMisc(scene) {
@@ -319,6 +367,7 @@ function generateMisc(scene) {
 
 export function generateTextures(scene) {
   generateCharacters(scene);
-  generateMachines(scene);
+  generateModules(scene);
+  generateSiloTexture(scene);
   generateMisc(scene);
 }

@@ -1,12 +1,15 @@
 # Killing The Supervisor
 
-RPG por turnos absurdo de mantenimiento industrial. Sos el técnico de MTTO de una fábrica de galletitas generada al azar: las máquinas se rompen (solas, por negligencia o por maldad) y cada vez que vas a arreglar algo te rodean operarios, supervisores, checkers de calidad y el de Seguridad e Higiene. Tenés que reparar bajo presión y sobrevivir el turno de 8 horas.
+RPG por turnos absurdo de mantenimiento industrial. Sos el técnico de MTTO de una fábrica de galletitas generada al azar: las máquinas se rompen (solas, por negligencia o por maldad) y cada vez que vas a arreglar algo te rodean operarios, supervisores, checkers de calidad y el de Seguridad e Higiene. Tenés que reparar bajo presión y sobrevivir cada turno de 8 horas, día tras día, en una planta distinta cada vez, hasta que te despidan.
 
 **Jugar:** https://hectoralegrewbb.github.io/KillingTheSupervisor/
 
 ## Cómo se juega
 
-- **Turno completo** (10 min reales, 4 a 8 líneas) o **exprés** (5 min, 3 a 5 líneas).
+- **Partida nueva:** elegís turno completo (10 min reales, plantas de 6 a 12 líneas) o exprés (5 min, 2 a 5 líneas). La planta es sorpresa: se genera al azar cuando fichás.
+- **Cada día es otra planta** y es más difícil que el anterior. Si terminás un día con rango F, **te despiden** y la partida se termina. Desde el menú podés CONTINUAR la partida guardada.
+- Las máquinas son **modulares** (hornos de 1 a 10 módulos, túneles de frío, cintas de largo variable) y la falla cae en un módulo puntual.
+- Si la planta no entra en pantalla: arrastrá el mapa (o rueda/flechas en PC) y usá el minimapa. La cámara sigue al técnico cuando lo mandás.
 - Tocá una máquina en falla (o la alarma en el panel de la derecha) y el técnico camina solo. En el pasillo te pueden interceptar.
 - **Combate "Reparar bajo presión":** ganás si completás la barra de reparación o si te sacás a todos de encima. Si la paciencia llega a 0, colapsás y perdés 30 minutos en el vestuario.
 - Cuanto más tiempo está parada una línea, más gente se amontona: el supervisor a los 18′, Calidad o Seguridad a los 40′ y, a los 80′, la falla pasa a **ROTA** y llega el Jefe de Planta.
@@ -25,15 +28,16 @@ npx http-server -c-1 -p 8080 .
 python3 -m http.server 8080
 ```
 
-Parámetros de URL útiles: `?seed=ABC123` (planta fija), `&mode=expres`, `&autostart=1`.
+Parámetros de URL para pruebas: `?seed=ABC123&mode=expres&autostart=1` (arranca una partida nueva con esa planta).
 
 ## Tests
 
 ```bash
-node tests/simulate.mjs 40
+node tests/simulate.mjs 40        # 40 turnos sueltos (día 1) por modo y bot
+node tests/simulate.mjs runs 10   # 10 partidas enteras por modo y bot, hasta el despido
 ```
 
-Simula turnos completos con dos bots (estratega y bruto), valida invariantes y muestra números de balance: fallas por turno, colapsos, rondas por reparación, cumplimiento y rangos.
+Simula con dos bots (estratega y bruto), valida invariantes (geometría de la planta, rutas, rangos de stats, minutos del turno) y muestra números de balance: fallas por turno, colapsos, cumplimiento, rangos y días aguantados.
 
 ## Estructura
 
@@ -45,10 +49,10 @@ src/core/             rng con seed, eventos, reloj, storage
 src/data/             planta, fallas, enemigos, acciones, textos
 src/systems/          lógica pura (sin Phaser): generación, layout, rutas,
                       director de fallas, incidentes, producción, sesión,
-                      combate, efectos, IA y puntaje
+                      combate, efectos, IA, puntaje y partida por días
 src/ui/               paleta, componentes pixel, texturas procedurales, sfx
-src/scenes/           boot, menú, planta (+ vista, HUD, caminantes),
-                      combate (+ vista, menú) e informe
+src/scenes/           boot, menú, planta (+ vista, HUD, cámara, minimapa,
+                      caminantes), combate (+ vista, menú) e informe
 tests/simulate.mjs    simulación headless
 ```
 

@@ -6,9 +6,10 @@ import { failures, adminFailures, causes } from '../data/failures.js';
 const allFailures = [...failures, ...adminFailures];
 
 export class FailureDirector {
-  constructor({ plant, mode, rng, durationMinutes }) {
+  constructor({ plant, mode, rng, durationMinutes, failureMult = 1 }) {
     this.plant = plant;
     this.mode = mode;
+    this.failureMult = failureMult;
     this.rng = rng;
     this.durationMinutes = durationMinutes;
     this.scheduled = this.buildSchedule();
@@ -21,7 +22,7 @@ export class FailureDirector {
 
   buildSchedule() {
     const lineCount = this.plant.lines.length;
-    const expected = (failureBalance.baseCount + failureBalance.countPerLine * lineCount) * this.mode.failureRateMult;
+    const expected = (failureBalance.baseCount + failureBalance.countPerLine * lineCount) * this.mode.failureRateMult * this.failureMult;
     const meanGap = this.durationMinutes / expected;
     const [jitterMin, jitterMax] = failureBalance.gapJitter;
     const schedule = [];
@@ -36,8 +37,8 @@ export class FailureDirector {
     return schedule;
   }
 
-  scheduleRecurrence(machineId, failureId, at) {
-    this.recurrences.push({ at, machineId, failureId, recurrence: true });
+  scheduleRecurrence(machineId, failureId, at, moduleIndex = 0) {
+    this.recurrences.push({ at, machineId, failureId, moduleIndex, recurrence: true });
     this.recurrences.sort((a, b) => a.at - b.at);
   }
 
@@ -55,15 +56,19 @@ export class FailureDirector {
     return this.rng.weighted(candidates, (machine) => this.machineWeight(machine, lineStateOf));
   }
 
+  // Las máquinas más largas (más módulos) fallan más seguido.
   machineWeight(machine, lineStateOf) {
     if (machine.stage === 'silos') return failureBalance.siloWeight;
-    return lineStateOf(machine.lineId) === 'running'
+    const moduleFactor = 1 + failureBalance.moduleWeight * ((machine.modules ?? 1) - 1);
+    const stateWeight = lineStateOf(machine.lineId) === 'running'
       ? failureBalance.runningLineWeight
       : failureBalance.stoppedLineWeight;
+    return stateWeight * moduleFactor;
   }
 
-  buildSpec(machine, forcedFailureId = null) {
+  buildSpec(machine, forcedFailureId = null, forcedModuleIndex = null) {
     const failure = this.pickFailure(machine, forcedFailureId);
+    const moduleIndex = forcedModuleIndex ?? this.rng.int(0, Math.max(0, (machine.modules ?? 1) - 1));
     const causeId = this.rng.weighted(Object.keys(failure.causes), (id) => failure.causes[id]);
     const cause = causes[causeId];
     const culprits = failure.culprits ? [...failure.culprits] : [this.rng.pick(cause.culprits)];
@@ -74,6 +79,7 @@ export class FailureDirector {
       causeId,
       causeText,
       culprits,
+      moduleIndex,
       required: Math.round(baseRepair * this.mode.repairMult),
     };
   }

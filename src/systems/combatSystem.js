@@ -336,7 +336,7 @@ export class CombatSystem {
     const slot = this.slots.findIndex((enemy) => !enemy || enemy.gone);
     const archetype = enemyArchetypes[archetypeId];
     if (slot < 0 || !archetype) return null;
-    const hpMult = this.session.mode.enemyHpMult * (intercept ? interceptBalance.hpMult : 1);
+    const hpMult = this.session.mode.enemyHpMult * this.session.difficulty.enemyHpMult * (intercept ? interceptBalance.hpMult : 1);
     const maxHp = Math.max(8, Math.round(archetype.hp * hpMult));
     this.slots[slot] = {
       uid: this.nextUid++,

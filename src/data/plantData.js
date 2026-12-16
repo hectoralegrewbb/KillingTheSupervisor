@@ -1,7 +1,29 @@
 // Datos de planta: etapas, máquinas, productos y nombres de empresa.
 
-// Orden de columnas en el mapa (los silos van aparte, a la izquierda).
-export const stageOrder = ['amasado', 'horno', 'encremado', 'enfriado', 'envasado', 'empaque'];
+// Máquinas modulares: cada módulo mide 1 tile (16px). Rango [mín, máx] de módulos
+// por etapa; el modo exprés achica el máximo con moduleScale (balance.js).
+export const stageModules = {
+  amasado: [2, 3],
+  horno: [1, 10],
+  encremado: [1, 3],
+  enfriado: [2, 8],
+  envasado: [1, 3],
+  empaque: [1, 3],
+};
+
+// Largo de las cintas en tiles: entrada desde el silo, entre máquinas y salida a expedición.
+export const conveyorTiles = {
+  infeed: [1, 3],
+  between: [1, 4],
+  outfeed: [2, 4],
+};
+
+export const plantSizeClasses = [
+  { maxLines: 3, label: 'CHICA' },
+  { maxLines: 5, label: 'MEDIANA' },
+  { maxLines: 8, label: 'GRANDE' },
+  { maxLines: Infinity, label: 'GIGANTE' },
+];
 
 export const stages = {
   silos: {
