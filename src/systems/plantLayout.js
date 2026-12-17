@@ -20,7 +20,7 @@ const layoutConfig = {
   tallerGap: 10,
   tallerWidth: 70,
   tallerHeight: 30,
-  rightAisleGap: 14,
+  rightAisleGap: 70,
   rightMargin: 10,
   bottomMargin: 6,
 };

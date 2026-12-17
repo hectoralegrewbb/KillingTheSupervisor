@@ -168,7 +168,7 @@ export class HudView {
   update(seconds, techStatus) {
     const session = this.session;
     this.clockText.setText(session.timeText);
-    this.productionText.setText(`PROD ${formatThousands(session.production.totalProduced)}`);
+    this.productionText.setText(this.scene.time.now < this.creditUntil ? `+${this.credit} PTS` : `PROD ${formatThousands(session.production.totalProduced)}`);
     this.progressBar.setValue(session.clock.progress, 1, { animate: false });
     const patience = Math.round(session.tech.patience);
     this.patienceText.setText(`PACIENCIA ${patience}`);
@@ -229,6 +229,12 @@ export class HudView {
     });
     const hidden = incidents.length - this.entries.length;
     this.moreText.setText(hidden > 0 ? `+${hidden} MÁS` : '');
+  }
+
+  showDispatch(points) {
+    const now = this.scene.time.now;
+    this.credit = now < this.creditUntil ? this.credit + points : points;
+    this.creditUntil = now + 950;
   }
 
   toast(text, color, duration) {

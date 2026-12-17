@@ -1,3 +1,4 @@
+import { openBook } from '../ui/betaPanel.js';
 // Parte de turno: estado por línea, resumen, desglose de puntaje y rango. Cierra el
 // día de la partida: con F te despiden (fin de la partida); si no, sigue el día
 // siguiente en otra planta sorpresa.
@@ -28,6 +29,7 @@ export class ReportScene extends Phaser.Scene {
 
   init(data) {
     this.report = data.report;
+    this.book = data.book;
     this.run = data.run ?? null;
     this.applied = data.applied ?? null;
   }
@@ -44,6 +46,11 @@ export class ReportScene extends Phaser.Scene {
       });
       this.applied = { isRecord, dayResult: this.run ? completeDay(this.run, report) : null };
     }
+    if (firstTime && this.book) {
+      const snapshot = this.book.snapshot();
+      const medals = this.book.update(snapshot.shipment.pallets, report, !!this.applied.dayResult?.fired);
+      if (medals.length) this.time.delayedCall(600, () => sfx.play('medal'));
+    }
     this.isRecord = this.applied.isRecord;
     this.dayResult = this.applied.dayResult;
     this.leaving = false;
@@ -53,7 +60,7 @@ export class ReportScene extends Phaser.Scene {
     if (width < stackedBelowWidth) this.renderStacked();
     else this.renderWide();
     if (firstTime) sfx.play(['S', 'A', 'B'].includes(report.rank.id) ? 'win' : 'lose');
-    onScreenResize(this, () => this.scene.restart({ report: this.report, run: this.run, applied: this.applied }));
+    onScreenResize(this, () => this.scene.restart({ report: this.report, run: this.run, applied: this.applied, book: this.book }));
   }
 
   renderWide() {
@@ -261,6 +268,13 @@ export class ReportScene extends Phaser.Scene {
     ];
   }
 
+  resultsButton() {
+    const { goals, earned } = this.book.snapshot();
+    const count = goals.filter(g => g.done).length;
+    return { label: 'OBJETIVOS ' + count + '/3', sublabel: earned.length + (earned.length === 1 ? ' medalla' : ' medallas') + ' · feedback',
+      accent: palette.yellow, onClick: () => openBook(this, this.book, this.report) };
+  }
+
   leave(action, kind) {
     if (this.leaving) return;
     this.leaving = true;
@@ -271,6 +285,7 @@ export class ReportScene extends Phaser.Scene {
   drawButtonsRow(y) {
     const { width } = this.scale;
     const specs = this.buttonSpecs();
+    if (this.book) specs.splice(1, 0, this.resultsButton());
     const buttonWidth = Math.min(250, Math.floor((width - 60) / specs.length));
     const gap = 20;
     const total = specs.length * buttonWidth + (specs.length - 1) * gap;
@@ -282,6 +297,7 @@ export class ReportScene extends Phaser.Scene {
   drawButtonsStacked() {
     const { width, height } = this.scale;
     const specs = this.buttonSpecs();
+    if (this.book) specs.splice(1, 0, this.resultsButton());
     const areaHeight = specs.length * 40 + 12;
     this.add.rectangle(0, height - areaHeight, width, areaHeight, palette.bgDeep, 0.94).setOrigin(0).setScrollFactor(0).setDepth(60);
     specs.forEach((spec, index) => {

@@ -1,5 +1,5 @@
 // Figuras animadas de la pantalla de carga (pixel art por código): engranajes
-// con chispas, llave ajustando una tuerca, cinta con galletitas y mate humeante.
+// con chispas, llave ajustando una tuerca, cinta con caja y mate humeante.
 // Se alternan durante la espera para que no sea monótona.
 
 export const loaderFigureIds = ['gears', 'wrench', 'belt', 'mate'];
@@ -111,6 +111,10 @@ const figureBuilders = {
     const big = scene.add.image(-7, 2, 'loaderGearBig');
     const small = scene.add.image(13, -9, 'loaderGearSmall');
     container.add([big, small]);
+    // Un diente de la rueda grande enfrenta un hueco de la chica.
+    const contact = Math.atan2(-11, 20);
+    big.rotation = contact - Math.PI / 20;
+    small.rotation = contact + Math.PI - 1.5 * Math.PI / 7;
     let sparkTimer = 0;
     return (seconds) => {
       big.rotation += seconds * 1.7;
@@ -137,24 +141,28 @@ const figureBuilders = {
       onYoyo: () => spawnDrift(scene, container, { key: 'spark', x: 12, y: 0, dx: 6, dy: -8, duration: 260, scale: 0.5 }),
     });
     return (seconds) => {
-      nut.rotation += seconds * 0.6;
+      nut.rotation = wrench.rotation;
     };
   },
   belt(scene, container) {
     const belt = scene.add.tileSprite(0, 6, 36, 6, 'belt');
-    const cookies = scene.add.tileSprite(0, 6, 36, 6, 'cookies').setTint(0xd9a066);
-    const box = scene.add.rectangle(20, -1, 9, 8, 0xb07a4a).setStrokeStyle(1, 0x16161d);
-    container.add([belt, cookies, box]);
-    scene.tweens.add({ targets: box, y: -4, duration: 220, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
+    const box = scene.add.container(-12, -1);
+    box.add([
+      scene.add.rectangle(0, 0, 10, 8, 0xc18a50).setStrokeStyle(1, 0x16161d),
+      scene.add.rectangle(0, -2, 2, 4, 0xffda94),
+      scene.add.rectangle(-2, 2, 4, 1, 0xffefcc),
+    ]);
+    container.add([belt, box]);
     return (seconds) => {
-      belt.tilePositionX -= seconds * 26;
-      cookies.tilePositionX -= seconds * 26;
+      const travel = Math.min(seconds * 26, 12 - box.x);
+      belt.tilePositionX -= travel;
+      box.x += travel;
     };
   },
   mate(scene, container) {
     const mate = scene.add.image(0, 3, 'loaderMate');
     container.add(mate);
-    scene.tweens.add({ targets: mate, angle: { from: -6, to: 6 }, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    scene.tweens.add({ targets: mate, angle: { from: -6, to: 6 }, duration: 460, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     let puffTimer = 0;
     return (seconds) => {
       puffTimer -= seconds;

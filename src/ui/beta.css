@@ -1,0 +1,27 @@
+.kts {
+  background: #14161f; color: #f0f0e8; border: 3px solid #727e9f;
+  font: 20px/1.1 VT323, monospace; padding: 0; width: min(92vw, 31rem);
+  max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain;
+  touch-action: pan-y; box-shadow: 0 6px #08090d; color-scheme: dark;
+}
+.kts::backdrop { background: #06070bdd }
+.kts header, .kts section { padding: .8rem 1rem }
+.kts header { display:flex; align-items:center; justify-content:space-between; gap:8px;
+  position:sticky; top:0; background:#1f2333; border-bottom:2px solid #4b5470; z-index:1 }
+.kts h2,.kts h3 { color:#ffcf44; font: 11px/1.6 PressStart, monospace; margin:0 }
+.kts h3 { font-size:10px; margin: 1rem 0 .45rem }
+.kts p { margin:.4rem 0 }
+.kts .row { padding: .5rem; border-left:3px solid #515975; margin:.3rem 0; background:#202536 }
+.kts .done { color:#78e6a0; border-color:#54dc84 }
+.kts small { display:block; color:#b8c2da; font-size:18px }
+.kts button, .kts a { display:block; box-sizing:border-box; padding:.55rem; font:inherit; min-height:42px;
+  text-align:center; color:#f5f5ec; background:#292f45; border:2px solid #818dab; cursor:pointer; text-decoration:none }
+.kts section button, .kts a { margin:.45rem 0; width:100% }
+.kts :is(button,a):is(:hover,:focus-visible) { border-color:#ffcf44; color:#ffcf44 }
+.kts :is(button,a):active { background:#475376 }
+.kts button:disabled { opacity:.55; cursor:wait }
+.kts textarea { box-sizing:border-box; width:100%; background:#10131c; color:#d4e1ff; font:16px monospace; user-select:text; resize:vertical }
+@media (prefers-reduced-motion:no-preference) {
+  .kts[open],.kts .new { animation:kts-in .2s ease-out }
+  @keyframes kts-in { from { opacity:0;  } }
+}

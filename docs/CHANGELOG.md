@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## 0.2.0 · Beta pública · 2026-12-17
+
+- La planta muestra ocho productos según etapa, con envoltorios y cajas identificables. Seis cajas de 40 paquetes forman un pallet de 24 puntos de producción. Los retiros acumulados durante un combate se agrupan. El parte incluye también el remanente y conserva la fórmula anterior.
+- Se amplió el espacio previo al pasillo derecho en 56 píxeles de mundo para el autoelevador. Esto puede aumentar el recorrido por ese lado.
+- Se corrigieron el apoyo de la caja, la escala de los engranajes, el giro de la tuerca y el tiempo de las figuras de carga.
+- Tres objetivos opcionales por turno y once medallas sin efecto en el balance. El panel de pausa y el parte muestran los resultados.
+- El tutorial guarda un indicador local en `kts.guide.v1`. El registro de medallas guarda fechas UTC y contadores en `kts.medals.v1`. Se conservan en ese navegador hasta borrar datos del sitio. El jugador puede restablecer las medallas desde el panel sin perder la partida.
+- El formulario de GitHub se abre a pedido del jugador, con versión, semilla y resumen técnico. El envío es manual. El texto también se puede copiar sin cuenta.
+- `npm test` incluye controles de expedición, medallas y persistencia en 80 plantas. Para verificar la interfaz, abrir `?seed=PERF49&mode=completo&autostart=1`, fichar, desplazar hasta expedición, pausar, abrir objetivos y probar el resumen del parte. Verificar que la suma de pallets y remanente coincida con producción.
+
 ## 2026-12-17
 
 - Animación de personajes con 12 cuadros por textura, poses de oficio y reacciones de combate. Efectos de planta según estado, arranque gradual de cintas y hasta 24 partículas de humo reutilizables.

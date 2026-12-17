@@ -68,6 +68,8 @@ export class ShiftSession {
       interceptions: 0,
       interceptionsWon: 0,
       enemiesConvinced: 0,
+      supervisors: 0,
+      earlyCollapse: false,
       collapses: 0,
       escapes: 0,
       matesUsed: 0,
@@ -190,12 +192,14 @@ export class ShiftSession {
 
   registerConvinced(incident, archetypeId) {
     this.stats.enemiesConvinced++;
+    if (archetypeId === 'supervisor') this.stats.supervisors++;
     this.earnOficio(progressionBalance.oficio.convinced, 'convencido');
     if (incident) this.incidents.markConvinced(incident, archetypeId);
   }
 
   applyCollapse() {
     this.stats.collapses++;
+    if (this.now < 30) this.stats.earlyCollapse = true;
     this.dropOficio();
     this.advanceMinutes(Math.round(techBalance.collapsePenaltyMinutes * this.techStats.collapseMult), 'vestuario');
     this.tech.patience = Math.min(this.tech.maxPatience, techBalance.patienceAfterCollapse);
