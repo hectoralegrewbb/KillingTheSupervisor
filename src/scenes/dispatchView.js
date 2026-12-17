@@ -55,6 +55,7 @@ export class DispatchView {
   update(seconds, flush = false) {
     const g = this.graphics.clear();
     let total = 0;
+    let reverse = false;
     for (const dock of this.docks) {
       const { row, entry, color } = dock;
       const { pallets, boxes } = cargo(entry.produced);
@@ -70,6 +71,10 @@ export class DispatchView {
         continue;
       }
       // Tras el combate se agrupan los retiros pendientes en una sola maniobra.
+      if (!flush && dock.progress === 0) {
+        const rect = this.scene.cameraController.visibleWorldRect;
+        if (x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height) reverse = true;
+      }
       dock.progress += seconds / 1.36;
       const t = reducedMotion() || flush ? 1 : clamp(dock.progress);
       const retreat = Math.round(15 * clamp((t - 0.55) / 0.45));
@@ -88,6 +93,7 @@ export class DispatchView {
         if (!flush) floatText(this.scene, x + 26, y - 8, '+' + points, palette.green, { rise: 10, depth: 9 });
       }
     }
+    if (reverse) sfx.play('reverse');
     if (total && !flush) {
       this.scene.hud.showDispatch(total);
       sfx.play('dispatch');

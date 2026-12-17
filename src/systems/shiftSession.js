@@ -21,6 +21,7 @@ import { IncidentSystem } from './incidentSystem.js';
 import { ProductionSystem } from './productionSystem.js';
 import { buildShiftReport } from './scoreSystem.js';
 import { createTech, deriveStats } from './techProfile.js';
+import { QuietShift } from './quietShift.js';
 import { HelperSystem } from './helperSystem.js';
 
 const regenActivities = new Set(['planta', 'caminando']);
@@ -36,12 +37,14 @@ export class ShiftSession {
     this.events = new EventEmitter();
     this.combatRng = createRng(`${seed}:combate`);
     this.miscRng = createRng(`${seed}:varios`);
+    this.quiet = new QuietShift(this);
     this.director = new FailureDirector({
       plant: this.plant,
       mode: this.mode,
       rng: createRng(`${seed}:fallas`),
       durationMinutes: shiftDurationMinutes,
       failureMult: this.difficulty.failureMult,
+      risk: id => this.quiet.risk(id),
     });
     this.incidents = new IncidentSystem({ rng: createRng(`${seed}:incidentes`), crowdFactor: this.difficulty.crowdFactor });
     this.production = new ProductionSystem(this.plant.lines);

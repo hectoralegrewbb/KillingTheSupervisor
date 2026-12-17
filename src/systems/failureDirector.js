@@ -6,8 +6,9 @@ import { failures, adminFailures, causes } from '../data/failures.js';
 const allFailures = [...failures, ...adminFailures];
 
 export class FailureDirector {
-  constructor({ plant, mode, rng, durationMinutes, failureMult = 1 }) {
+  constructor({ plant, mode, rng, durationMinutes, failureMult = 1, risk = () => 1 }) {
     this.plant = plant;
+    this.risk = risk;
     this.mode = mode;
     this.failureMult = failureMult;
     this.rng = rng;
@@ -53,7 +54,7 @@ export class FailureDirector {
   pickMachine(isMachineFree, lineStateOf) {
     const candidates = this.plant.machines.filter((machine) => isMachineFree(machine.id));
     if (!candidates.length) return null;
-    return this.rng.weighted(candidates, (machine) => this.machineWeight(machine, lineStateOf));
+    return this.rng.weighted(candidates, (machine) => this.machineWeight(machine, lineStateOf) * this.risk(machine.id));
   }
 
   // Las máquinas más largas (más módulos) fallan más seguido.

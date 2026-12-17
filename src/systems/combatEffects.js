@@ -106,6 +106,7 @@ export const enemyEffectHandlers = {
       const uses = enemy.useCount[move.id] ?? 1;
       amount += Math.min(effect.growCap ?? Infinity, effect.growPerUse * (uses - 1));
     }
+    if (combat.session.quiet.trust.has(enemy.archetypeId)) amount = Math.max(1, amount - 1);
     return [combat.hurtPlayer(effect.stat, amount)];
   },
 

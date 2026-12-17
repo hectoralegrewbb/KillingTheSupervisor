@@ -1,3 +1,4 @@
+import { mixer } from '../ui/mixer.js';
 // Minijuego técnico (overlay sobre la planta pausada). Las averías por desgaste no
 // tienen culpable: sos vos contra la máquina. Si se juntó gente, antes de alguna
 // ronda hay una fase de presión tipo Undertale (esquivar sus frases). Al final el
@@ -39,6 +40,7 @@ export class MinigameScene extends Phaser.Scene {
   }
 
   create() {
+    mixer.setState('combat');
     holdResize(this);
     const session = this.session;
     this.incident = session.incidents.byId(this.incidentId);
