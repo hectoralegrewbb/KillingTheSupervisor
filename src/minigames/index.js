@@ -5,7 +5,11 @@ import { TesterGame } from './testerGame.js';
 import { CaneriasGame } from './caneriasGame.js';
 import { RearmeGame } from './rearmeGame.js';
 
+import { PoleasGame, CaudalGame } from './calibrationGames.js';
+
 export const minigames = {
+  poleas: PoleasGame,
+  caudal: CaudalGame,
   ajuste: AjusteGame,
   bornera: BorneraGame,
   tester: TesterGame,

@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 0.4.0 · Lectura y variedad · 2026-12-17
+
+- Avisos y frases de entre 3 y 10 segundos según la cantidad de palabras. Las alarmas interrumpen los avisos comunes. La aceleración manual de combate sigue disponible.
+- Últimos 60 mensajes con hora en la pausa y el parte. El historial pertenece a la sesión en memoria y se descarta al dejar el turno y su parte. No se guarda en el navegador ni se manda con el feedback.
+- La primera consigna de cada tipo de fase y los resultados de reparación esperan confirmación. Las transiciones dejan visible el inicio del diálogo. Más tiempo para los consejos de carga y las fichas de equipo.
+- Dos juegos de reparación nuevos, Poleas y Caudal. Rotación sin repetición consecutiva por turno. Cada preventivo alterna dos consignas. El historial de selección solo vive en memoria durante el turno.
+- Se conservan las fórmulas de premios, penalizaciones y reloj. Pruebas de lectura, rotación, resolución y vencimiento en tests/readingAndGames.mjs.
+
 ## 0.3.0 · Turno de guardia · 2026-12-17
 
 - Vestuario con costo global visible una sola vez, indicador del atributo mejorado y cancelación de toques al arrastrar.

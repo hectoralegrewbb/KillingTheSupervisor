@@ -33,3 +33,4 @@
 .kts .signals i { background:#6ce9a8; flex:1 }
 .kts .meter { position:relative; margin:24px 6px; height:24px; background:linear-gradient(to right,#853946 51%,#319961 51% 81%,#853946 81%); border:2px solid #707b94 }
 .kts .meter i { position:absolute; top:-6px; height:36px; width:4px; background:white; box-shadow:0 0 0 1px black }
+.kts progress { width:100%; accent-color:#6ce9a8 }

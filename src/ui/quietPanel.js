@@ -4,6 +4,16 @@ import { sfx } from './sfx.js';
 import { inspections } from '../systems/quietShift.js';
 import { enemyArchetypes } from '../data/enemies.js';
 
+// Cada nueva inspección del mismo tipo alterna la consigna durante el turno.
+const variants = new WeakMap();
+function nextVariant(q, type) {
+  const previous = variants.get(q) ?? new Map();
+  const alternate = previous.has(type) ? !previous.get(type) : q.rng.chance(0.5);
+  previous.set(type, alternate);
+  variants.set(q, previous);
+  return alternate;
+}
+
 const lines = {
   operario: ['¿Escuchás ese golpeteo? Cuando viene el jefe se calla.', '¿Dónde lo escuchaste?', 'Arranca del lado de la transmisión. Mirá la vibración.'],
   calidad: ['Tengo un paquete con más aire que galletitas.', '¿Guardaste una muestra?', 'Sí, y marqué el lote. Revisemos los sensores.'],
@@ -165,12 +175,40 @@ export function openQuiet(scene, selected = null, role = null) {
         done('Inspección OK · +10 oficio · Menor riesgo 90 min');
       } else done('Lectura incorrecta. Podés volver a intentar.', false);
     };
+    const alternate = nextVariant(q, type);
+    if (type === 'lubricacion' && alternate) {
+      const target = q.rng.int(5, 10);
+      let dose = 0;
+      element(root, 'p', 'Dosificador manual · Cargá exactamente ' + target + ' ml sin pasarte.');
+      const gauge = element(root, 'progress', '');
+      gauge.max = target;
+      gauge.value = dose;
+      const value = element(root, 'p', '0 / ' + target + ' ml');
+      value.setAttribute('aria-live', 'polite');
+      for (const amount of [2, 3]) button(root, 'Pulso +' + amount + ' ml', () => {
+        if (!valid()) return;
+        dose += amount;
+        gauge.value = dose;
+        value.textContent = dose + ' / ' + target + ' ml';
+        if (dose >= target) finish(dose === target);
+        else sfx.play('tool');
+      });
+      button(root, 'Purgar y reiniciar', () => {
+        gauge.value = dose = 0;
+        value.textContent = '0 / ' + target + ' ml';
+      });
+      return;
+    }
     if (type === 'lubricacion') {
       element(root, 'p', 'Lubricador automático · Detené la dosis en la zona verde.');
       meter('Cortar dosificación', finish);
       return;
     }
-    const hint = {
+    const hint = alternate ? {
+      termografia: 'El calefactor no arranca. Buscá el punto más frío.',
+      vibracion: 'Hay un impacto periódico. Buscá dos picos altos en la misma señal.',
+      sensores: 'Tres entradas están trabadas. Elegí la única que sigue alternando.',
+    } : {
       termografia: 'Tocá el punto más caliente de la imagen térmica.',
       vibracion: 'Identificá el rodamiento con un pico de vibración.',
       sensores: 'En esta secuencia alternada un sensor repite una señal. ¿Cuál?',
@@ -182,23 +220,24 @@ export function openQuiet(scene, selected = null, role = null) {
     const grid = element(root, 'div', '', heat ? 'thermal' : 'signals');
     for (let i = 0; i < count; i++) {
       const bad = i === fault;
-      const level = bad ? q.rng.int(78, 91) : q.rng.int(32, 57);
+      const level = bad ? (alternate ? q.rng.int(6, 17) : q.rng.int(78, 91)) : q.rng.int(32, 57);
       const cell = button(grid, '', () => finish(bad));
       if (heat) {
         cell.textContent = level + '°';
         cell.style.background = 'hsl(' + Math.max(0, 310 - 3.7 * level) + ' 72% 34%)';
       } else if (type === 'sensores') {
         const at = q.rng.int(2, 6);
-        cell.textContent = 'S' + (i + 1) + '   ' + Array.from({ length: 9 }, (_, k) => (k + i + Number(bad && k >= at)) % 2).join(' ');
+        cell.textContent = 'S' + (i + 1) + '   ' + Array.from({ length: 9 }, (_, k) => (k + i + Number(bad !== alternate && k >= at)) % 2).join(' ');
       } else {
         cell.textContent = 'R' + (i + 1);
         const wave = element(cell, 'span', '');
-        const spike = q.rng.int(7, 17);
+        const spike = q.rng.int(6, 14);
         for (let j = 0; j < 24; j++) {
           const bar = element(wave, 'i', '');
-          bar.style.height = (bad && j === spike ? 34 : q.rng.int(3, 15)) + 'px';
+          const peak = ((bad || alternate) && j === spike) || (alternate && bad && j === spike + 8);
+          bar.style.height = (peak ? 34 : q.rng.int(3, 15)) + 'px';
         }
-        cell.setAttribute('aria-label', cell.textContent + (bad ? ' pico alto' : ' estable'));
+        cell.setAttribute('aria-label', cell.textContent + (alternate ? (bad ? ' dos picos' : ' un pico') : (bad ? ' pico alto' : ' estable')));
       }
     }
   }

@@ -1,3 +1,4 @@
+import { readingMs } from '../ui/reading.js';
 import { productTile } from '../ui/productArt.js';
 import { DispatchView } from './dispatchView.js';
 // Dibuja la planta modular (piso, pasillos, silos, líneas, cintas, máquinas por
@@ -404,7 +405,7 @@ export class PlantView {
     const y = top - height - 6 < world.y + 2 ? position.y + position.height / 2 + 6 : top - height - 6;
     this.tooltip = this.scene.add.container(x, y, [graphics, label]).setDepth(depth.tooltip);
     const tooltip = this.tooltip;
-    this.scene.time.delayedCall(2400, () => {
+    this.scene.time.delayedCall(readingMs(label.text), () => {
       if (this.tooltip === tooltip) this.tooltip = null;
       tooltip.destroy();
     });

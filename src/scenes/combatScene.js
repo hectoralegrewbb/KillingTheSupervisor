@@ -5,7 +5,7 @@ import { mixer } from '../ui/mixer.js';
 import { CombatSystem } from '../systems/combatSystem.js';
 import { palette } from '../ui/theme.js';
 import { holdResize } from '../ui/screen.js';
-import { transitionTo } from '../ui/transitions.js';
+import { transitionTo, whenRevealed } from '../ui/transitions.js';
 import { CombatView } from './combatView.js';
 import { CombatMenu } from './combatMenu.js';
 import { computeCombatLayout } from './combatLayout.js';
@@ -37,7 +37,7 @@ export class CombatScene extends Phaser.Scene {
       onAction: (actionId, targetSlot) => this.playTurn(actionId, targetSlot),
       onInfo: (text) => this.view.addLog(text, palette.red),
     });
-    this.playing = false;
+    this.playing = true;
     this.fastForward = false;
     this.time.timeScale = this.tweens.timeScale = 1 / this.speedFactor();
     this.finished = false;
@@ -46,12 +46,16 @@ export class CombatScene extends Phaser.Scene {
       this.alive = false;
     });
     this.input.on('pointerdown', () => {
-      if (this.playing) {
+      if (this.playing && !this.waitingForReveal) {
         this.fastForward = true;
         this.time.timeScale = this.tweens.timeScale = 1 / this.speedFactor();
       }
     });
-    this.runEvents(this.combat.begin());
+    this.waitingForReveal = true;
+    whenRevealed(this, () => {
+      this.waitingForReveal = false;
+      this.runEvents(this.combat.begin());
+    });
   }
 
   speedFactor() {

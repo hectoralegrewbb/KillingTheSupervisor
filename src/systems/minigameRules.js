@@ -7,8 +7,8 @@ import { failureBalance, minigameBalance, progressionBalance } from '../config/b
 
 export const minigamesByDomain = {
   electrica: ['bornera', 'tester'],
-  mecanica: ['ajuste'],
-  fluidos: ['canerias'],
+  mecanica: ['ajuste', 'poleas'],
+  fluidos: ['canerias', 'caudal'],
   automatizacion: ['rearme', 'tester'],
 };
 
@@ -17,8 +17,18 @@ export function resolutionFor(incident) {
   return incident.causeId === 'desgaste' && minigamesByDomain[incident.domain] ? 'minigame' : 'combat';
 }
 
+// Historial aislado por generador de turno. Una sola extracción conserva la secuencia de la sesión.
+const rotations = new WeakMap();
+
 export function pickMinigame(incident, rng) {
-  return rng.pick(minigamesByDomain[incident.domain]);
+  const history = rotations.get(rng) ?? new Map();
+  const choices = minigamesByDomain[incident.domain].filter(id => id !== history.get('last'));
+  const fresh = choices.filter(id => id !== history.get(incident.domain));
+  const game = rng.pick(fresh.length ? fresh : choices);
+  history.set(incident.domain, game);
+  history.set('last', game);
+  rotations.set(rng, history);
+  return game;
 }
 
 export function pressureRoster(session, incident) {

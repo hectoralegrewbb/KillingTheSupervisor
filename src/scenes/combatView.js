@@ -1,3 +1,4 @@
+import { readingMs, recordMessage } from '../ui/reading.js';
 // Vista del combate: escenario, técnico, máquina, enemigos, barras y log.
 // Cada evento de CombatSystem tiene su animación; playEvent devuelve una promesa.
 // Todas las posiciones salen de combatLayout (horizontal o vertical).
@@ -207,6 +208,7 @@ export class CombatView {
   // ---------- Helpers de estado ----------
 
   addLog(text, color = palette.text) {
+    recordMessage(this.session, 'Combate', text);
     this.logEntries.push({ text, color });
     if (this.logEntries.length > maxLogEntries) this.logEntries.shift();
     this.renderLog();
@@ -302,10 +304,15 @@ export class CombatView {
     }
   }
 
+  // Compensa la velocidad de Exprés. El avance rápido voluntario sigue disponible.
+  readTime(text) {
+    return readingMs(text) * (this.session.mode.combatSpeed ?? 1);
+  }
+
   // Un solo globo de diálogo a la vez para que no se pisen.
   say(x, text, duration, groundY = this.layout.groundY) {
     if (this.activeBubble?.active) this.activeBubble.destroy();
-    this.activeBubble = speechBubble(this.scene, x, groundY - 100, text, { duration });
+    this.activeBubble = speechBubble(this.scene, x, groundY - 100, text, { maxWidth: 212, duration: Math.max(duration, this.readTime(text)) });
   }
 
   // ---------- Animaciones por evento ----------
@@ -320,7 +327,7 @@ export class CombatView {
     this.scene.tweens.add({ targets: view.sprite, x: targetX, duration: 380 * speed, ease: 'Quad.easeOut' });
     this.say(targetX, event.quote, 1300 * Math.max(speed, 0.5), y);
     this.addLog(event.text, palette.muted);
-    await wait(this.scene, 650 * speed);
+    await wait(this.scene, event.quote ? this.readTime(event.quote) : 650 * speed);
   }
 
   async playPlayerAction(event, speed) {
@@ -382,7 +389,7 @@ export class CombatView {
       view.sprite.setFlipX(false);
       this.scene.tweens.add({ targets: view.sprite, x: reducedMotion() ? x : this.layout.width + 60, alpha: 0.2, duration: 650 * Math.max(speed, 0.5), onComplete: () => view.destroy() });
     }
-    await wait(this.scene, 650 * speed);
+    await wait(this.scene, event.quote ? this.readTime(event.quote) : 650 * speed);
   }
 
   async playEnemyAway(event, speed) {
@@ -432,7 +439,7 @@ export class CombatView {
       this.say(x, event.quote, 1300 * Math.max(speed, 0.5), y);
     }
     this.addLog(`${event.actor}: ${event.name}`, palette.amber);
-    await wait(this.scene, 750 * speed);
+    await wait(this.scene, event.quote ? this.readTime(event.quote) : 750 * speed);
   }
 
   async playPlayerHurt(event, speed) {
@@ -483,18 +490,18 @@ export class CombatView {
     const { width, stageTop } = this.layout;
     sfx.play('radio');
     const label = this.scene.add
-      .text(width / 2, stageTop + 12, truncate(event.text, Math.floor((width - 40) / bodyCharWidth)), textStyle('body', { color: css(palette.red) }))
+      .text(width / 2, stageTop + 12, event.text, textStyle('body', { color: css(palette.red), align: 'center', wordWrap: { width: width - 40 } }))
       .setOrigin(0.5, 0);
     const panelWidth = Math.ceil(label.width) + 16;
-    const panel = drawPanel(this.scene.add.graphics(), width / 2 - panelWidth / 2, stageTop + 8, panelWidth, 22, { fill: palette.bgDeep, border: palette.red });
+    const panel = drawPanel(this.scene.add.graphics(), width / 2 - panelWidth / 2, stageTop + 8, panelWidth, label.height + 8, { fill: palette.bgDeep, border: palette.red });
     panel.setDepth(40);
     label.setDepth(41);
-    this.scene.time.delayedCall(1700, () => {
+    this.scene.time.delayedCall(this.readTime(event.text), () => {
       panel.destroy();
       label.destroy();
     });
     this.addLog(event.text, palette.red);
-    await wait(this.scene, 800 * speed);
+    await wait(this.scene, this.readTime(event.text));
   }
 
   async playEscalated(event, speed) {
@@ -529,13 +536,13 @@ export class CombatView {
       if (!reducedMotion()) this.scene.tweens.add({ targets: this.techSprite, angle: -65, duration: 280, ease: 'Quad.easeIn' });
     } else if (['repaired', 'won'].includes(event.outcome)) this.techSprite.setFrame(8);
     const panelWidth = Math.min(340, width - 16);
-    createPanel(this.scene, width / 2 - panelWidth / 2, stageTop + 42, panelWidth, 74, { fill: palette.bgDeep, border: style.color, depth: 60 });
+    createPanel(this.scene, width / 2 - panelWidth / 2, stageTop + 42, panelWidth, 90, { fill: palette.bgDeep, border: style.color, depth: 60 });
     const title = this.scene.add.text(width / 2, stageTop + 64, style.title, textStyle('huge', { color: css(style.color) })).setOrigin(0.5).setDepth(61);
-    this.scene.add.text(width / 2, stageTop + 96, truncate(event.text, Math.floor((panelWidth - 16) / bodyCharWidth)), textStyle('body')).setOrigin(0.5).setDepth(61);
+    this.scene.add.text(width / 2, stageTop + 96, event.text, textStyle('body', { align: 'center', wordWrap: { width: panelWidth - 16 } })).setOrigin(0.5).setDepth(61);
     title.setScale(0.6);
     this.scene.tweens.add({ targets: title, scale: Math.min(1, (panelWidth - 16) / title.width), duration: 220, ease: 'Back.easeOut' });
     this.addLog(event.text, style.color);
-    await wait(this.scene, 1400 * Math.max(speed, 0.6));
+    await wait(this.scene, this.readTime(event.text));
   }
 
   async playInvalid(event) {

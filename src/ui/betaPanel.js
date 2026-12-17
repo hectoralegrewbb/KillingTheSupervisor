@@ -1,5 +1,6 @@
 import { readJson, writeJson } from '../core/storage.js';
-export const version = '0.3.0';
+import { recentMessages } from './reading.js';
+export const version = '0.4.0';
 const tutorialKey = 'kts.guide.v1';
 
 export function element(parent, tag, text, style = '') {
@@ -88,7 +89,16 @@ export function openBook(scene, book, report = null, tab = 'goals') {
     const { goals, medals, shipment, saved, earned } = book.snapshot();
     const button = (text, action) => { element(root, 'button', text).onclick = action; };
     if (page !== 'goals') button('← Objetivos', () => render('goals'));
-    if (page === 'feedback') {
+    if (page === 'history') {
+      element(root, 'h3', 'MENSAJES DEL TURNO');
+      const entries = recentMessages(session);
+      if (!entries.length) element(root, 'p', 'Todavía no hay mensajes. Volvé a la planta para empezar el turno.');
+      for (const entry of entries) {
+        const row = element(root, 'div', '', 'row');
+        element(row, 'small', entry.time + ' · ' + entry.source);
+        element(row, 'div', entry.text);
+      }
+    } else if (page === 'feedback') {
       const details = [
         'Killing The Supervisor v' + version,
         'Planta #' + String(session.seed).replace(/[^a-z0-9_-]/gi, '').slice(0, 36) + ' · Día ' + session.day + ' · ' + session.mode.id,
@@ -117,6 +127,7 @@ export function openBook(scene, book, report = null, tab = 'goals') {
       element(root, 'h3', 'EXPEDICIÓN · ' + shipment.pallets + ' PALLETS');
       element(root, 'p', shipment.shipped + ' pts en pallets + ' + shipment.remainder + ' pts en proceso = ' + shipment.points + ' pts de producción.');
       if (earned.length) element(root, 'div', '★ ' + earned.join(' · '), 'row done new');
+      button('Mensajes del turno', () => render('history'));
       button('Ver medallas', () => render('medals'));
       button(report ? 'Compartir y dar feedback' : 'Reportar un error', () => render('feedback'));
     }

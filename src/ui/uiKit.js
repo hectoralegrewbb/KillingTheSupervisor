@@ -1,3 +1,4 @@
+import { readingMs, recordMessage } from './reading.js';
 import { reducedMotion } from './screen.js';
 // Componentes de UI pixel: panel, botón, barra, texto flotante, globo de diálogo,
 // toasts y tarjeta centrada (intro, pausa, avisos).
@@ -223,6 +224,8 @@ export function floatText(scene, x, y, text, color = palette.text, { kind = 'lab
 // clampToScreen: en el combate el globo no se sale de la pantalla; en el mundo de
 // la planta (coordenadas que scrollean) se deja libre.
 export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 1500, depth = 90, clampToScreen = true } = {}) {
+  duration = Math.max(duration, readingMs(text));
+  recordMessage(scene.session, clampToScreen ? 'Combate' : 'Planta', text);
   const label = scene.add.text(4, 1, text, textStyle('body', { color: css(palette.bg), wordWrap: { width: maxWidth - 8 } }));
   const width = Math.ceil(label.width) + 8;
   const height = Math.ceil(label.height) + 3;
@@ -238,7 +241,8 @@ export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 150
   graphics.fillStyle(palette.text, 1);
   graphics.fillRect(tailX - 2, height, 4, 2);
   graphics.fillRect(tailX - 1, height + 2, 2, 1);
-  const container = scene.add.container(left, y - height - 4, [graphics, label]).setDepth(depth);
+  const top = clampToScreen ? Math.max(8, y - height - 4) : y - height - 4;
+  const container = scene.add.container(left, top, [graphics, label]).setDepth(depth);
   container.setAlpha(0);
   scene.tweens.add({ targets: container, alpha: 1, y: container.y - 2, duration: 120 });
   scene.time.delayedCall(duration, () => {
@@ -265,6 +269,19 @@ export class ToastQueue {
 
   push(text, color = palette.yellow, duration = 2200) {
     if (this.destroyed) return;
+    recordMessage(this.scene.session, 'Aviso', text);
+    duration = Math.max(duration, readingMs(text));
+    // Las fallas se anuncian enseguida. El aviso desplazado queda en el historial.
+    if (text.startsWith('¡FALLA!') || text.includes('está ROTA!')) {
+      if (this.active) {
+        this.scene.tweens.killTweensOf(this.active);
+        this.active.destroy();
+        this.active = null;
+      }
+      this.queue.unshift({ text, color, duration });
+      this.showNext();
+      return;
+    }
     this.queue.push({ text, color, duration });
     while (this.queue.length > this.maxQueue) this.queue.shift();
     if (!this.active) this.showNext();
