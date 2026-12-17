@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## En prueba · Mate y lubricación · 2026-12-17
+
+- La barra y el texto forman un único botón. Se evalúa la posición visible al presionar con el dedo, mouse, Espacio o Enter. Un gesto cancelado deja seguir la aguja. Se mantiene el acierto entre 51 % y 81 %.
+- Actividades distingue las rondas de taller del inventario. Al mostrar el resultado, Tomar y Compartir esperan 280 ms para evitar consumos por doble toque. El gesto solo se conserva en memoria mientras el medidor está abierto.
+- Prueba manual en un turno sin alarmas. Preparar la yerba, presionar la barra en verde y soltar medio segundo después. Debe dar mate perfecto. Repetir el toque inmediatamente y comprobar que sigue en el resultado. Compartir, volver a entrar y frenar en rojo con Espacio. Tras tomar el segundo mate, comprobar que quedan dos unidades menos en el inventario y que el taller no ofrece otra ronda. En lubricación automática, repetir el toque largo en verde y verificar un único premio de 10 de oficio.
+
 ## 0.4.0 · Lectura y variedad · 2026-12-17
 
 - Avisos y frases de entre 3 y 10 segundos según la cantidad de palabras. Las alarmas interrumpen los avisos comunes. La aceleración manual de combate sigue disponible.

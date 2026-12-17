@@ -31,6 +31,7 @@
 .kts .signals button { display:flex; align-items:center; gap:14px; white-space:pre; justify-content:center }
 .kts .signals span { display:flex; gap:2px; align-items:center; flex:1; height:34px }
 .kts .signals i { background:#6ce9a8; flex:1 }
-.kts .meter { position:relative; margin:24px 6px; height:24px; background:linear-gradient(to right,#853946 51%,#319961 51% 81%,#853946 81%); border:2px solid #707b94 }
-.kts .meter i { position:absolute; top:-6px; height:36px; width:4px; background:white; box-shadow:0 0 0 1px black }
+.kts .meter { display:block; position:relative; margin:.55rem .4rem 1rem; height:1.5rem; background:linear-gradient(to right,#853946 51%,#319961 51% 81%,#853946 81%); border:2px solid #707b94 }
+.kts .meter i { position:absolute; top:-.375rem; left:0; transform:translateX(-50%); height:calc(100% + .75rem); width:4px; background:white; box-shadow:0 0 0 1px black }
+.kts .brew:disabled { cursor:not-allowed }
 .kts progress { width:100%; accent-color:#6ce9a8 }

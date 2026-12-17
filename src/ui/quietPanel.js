@@ -94,7 +94,13 @@ export function openQuiet(scene, selected = null, role = null) {
     element(root, 'small', 'El reloj sigue corriendo. Una alarma corta la actividad sin consumir recursos.');
     button(root, 'Inspección preventiva · ' + q.protectedUntil.size + '/4', list);
     button(root, 'Hablar por radio · ' + q.trust.size + ' de confianza', radio);
-    button(root, 'Cebar mate · ' + session.tech.items.mate + ' disponibles', mate);
+    const stock = session.tech.items.mate;
+    const rounds = Math.min(stock, 2 - q.mates);
+    const status = !stock ? 'Sin mates' : !rounds ? 'Límite del turno' : rounds === 1 ? '1 ronda' : '2 rondas';
+    const brew = button(root, 'Cebar mate · ' + status, mate);
+    brew.className = 'brew';
+    brew.disabled = !rounds;
+    element(root, 'small', 'Inventario de mates · ' + stock);
   }
   function list() {
     page('ELEGÍ UNA INSPECCIÓN');
@@ -149,20 +155,43 @@ export function openQuiet(scene, selected = null, role = null) {
     back();
   }
   function meter(label, callback) {
-    const area = element(root, 'div', '', 'meter');
+    const stop = button(root, '', finish);
+    const area = element(stop, 'span', '', 'meter');
     const cursor = element(area, 'i', '');
+    stop.append(label);
     let value = 0;
+    let pressed = null;
     const start = performance.now();
     function tick(now) {
       if (!dialog.open || !cursor.isConnected) return;
-      value = Math.abs(((now - start) / 1800 + 1) % 2 - 1);
-      cursor.style.left = value * 100 + '%';
+      if (!pressed || !stop.hasPointerCapture(pressed.id)) {
+        value = Math.abs(((now - start) / 1800 + 1) % 2 - 1);
+        cursor.style.left = value * 100 + '%';
+      }
       requestAnimationFrame(tick);
     }
+    function finish(event) {
+      if (!valid() || !stop.isConnected || stop.disabled) return;
+      stop.disabled = true;
+      const sample = event?.detail && pressed ? pressed.value : value;
+      callback(sample >= 0.51 && sample <= 0.81);
+    }
+    // Congelar el cuadro visible al pulsar. El clic nativo confirma el gesto.
+    stop.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      pressed = { id: event.pointerId, value };
+      stop.setPointerCapture(event.pointerId);
+    };
+    stop.onpointercancel = event => {
+      if (pressed?.id === event.pointerId) pressed = null;
+    };
+    stop.onkeydown = event => {
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      event.preventDefault();
+      if (!event.repeat) finish();
+    };
+    stop.focus();
     requestAnimationFrame(tick);
-    button(root, label, () => {
-      if (valid()) callback(value >= 0.51 && value <= 0.81);
-    });
   }
 
   function challenge(machine, type) {
@@ -245,11 +274,11 @@ export function openQuiet(scene, selected = null, role = null) {
   function mate() {
     page('TALLER · EL TERMO');
     if (q.mates >= 2 || !session.tech.items.mate) {
-      element(root, 'p', 'Sin rondas disponibles. Máximo dos mates de taller por turno.');
+      element(root, 'p', !session.tech.items.mate ? 'No quedan mates en el inventario.' : 'Ya cebaste los dos mates de taller de este turno.');
       back();
       return;
     }
-    element(root, 'p', 'Prepará la yerba y frená el agua en verde. Perfecto +25 de paciencia, lavado +7. Gasta un mate al tomar o compartir.');
+    element(root, 'p', 'Tocá la barra cuando la aguja esté en verde. Perfecto +25 de paciencia, lavado +7. Gastás un mate al tomar o compartir.');
     button(root, 'Preparar la yerba', () => {
       page('CEBANDO · FRENÁ EN VERDE');
       sfx.play('pour');
@@ -266,11 +295,14 @@ export function openQuiet(scene, selected = null, role = null) {
           button(root, 'Estoy esperando el diagnóstico.', () => done(message));
           button(root, 'Te guardé uno para después.', () => { q.talk('supervisor'); done(message + ' · Buena onda'); });
         };
-        button(root, 'Tomar mate', () => drink(null));
-        button(root, 'Compartir con un compañero', () => {
+        const take = button(root, 'Tomar mate', () => drink(null));
+        const share = button(root, 'Compartir con un compañero', () => {
           page('¿A QUIÉN LE PASÁS EL MATE?');
           for (const id of roles) button(root, name(id) + (q.trust.has(id) ? ' · ✓' : ''), () => drink(id));
         });
+        // Un doble toque al frenar no debe gastar un mate en la pantalla siguiente.
+        take.disabled = share.disabled = true;
+        setTimeout(() => { take.disabled = share.disabled = false; }, 280);
       });
     });
     back();
