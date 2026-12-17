@@ -122,11 +122,11 @@ export const scoreBalance = {
 // Cada día de la partida es más difícil: más fallas, la gente llega antes a la
 // máquina parada y el plantel aguanta más. Día 1 = valores base.
 export const runDifficulty = {
-  failurePerDay: 0.12,
+  failurePerDay: 0.16,
   maxFailureMult: 2.2,
-  crowdSpeedPerDay: 0.05,
+  crowdSpeedPerDay: 0.065,
   minCrowdFactor: 0.55,
-  enemyHpPerDay: 0.05,
+  enemyHpPerDay: 0.065,
   maxEnemyHpMult: 1.6,
 };
 
@@ -167,4 +167,17 @@ export const progressionBalance = {
     rankBonus: { S: 100, A: 75, B: 50, C: 30, D: 15, F: 0 },
   },
   stainRadiusPx: 16,
+};
+
+// Minijuegos (averías por desgaste). El puntaje 0..1 define cuánto tarda la
+// reparación y si queda emparchada; la gente que se juntó suma fases de presión.
+export const minigameBalance = {
+  minutesByDifficulty: { 1: 16, 2: 22, 3: 30 },
+  badScoreExtra: 0.8,
+  patchBelow: 0.35,
+  perfectFrom: 0.9,
+  maxPressurePhases: 3,
+  dodgeSeconds: 4.5,
+  invulnerableSeconds: 0.8,
+  hitDamage: { pasante: 3, operario: 4, calidad: 5, seguridad: 5, supervisor: 6, jefe: 8 },
 };

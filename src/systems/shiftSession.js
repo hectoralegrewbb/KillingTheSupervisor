@@ -60,6 +60,8 @@ export class ShiftSession {
       patches: 0,
       recurrences: 0,
       fights: 0,
+      minigames: 0,
+      minigamesPerfect: 0,
       interceptions: 0,
       interceptionsWon: 0,
       enemiesConvinced: 0,

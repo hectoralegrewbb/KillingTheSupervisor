@@ -11,3 +11,14 @@ export const plantChatter = {
 };
 
 export const techIdleLines = ['Un mate y lo vemos.', 'Todo andando. Sospechoso.', '¿Quién dejó esto acá?', 'Si nadie toca nada, no se rompe nada.', 'Hoy zafamos. Creo.'];
+
+// Fase de presión de los minijuegos (tipo Undertale): lo que cada uno te tira.
+// speed en px/s, every = segundos entre frases.
+export const pressureBullets = {
+  supervisor: { color: 0x4aa3df, speed: 120, every: 0.42, lines: ['¿CUÁNTO FALTA?', '¿YA ESTÁ?', 'NECESITO LA LÍNEA', '¡YA!', '¿5 MINUTOS?'] },
+  calidad: { color: 0xf0f0e8, speed: 85, every: 0.5, lines: ['HISOPADO', 'RETENIDO', '¿Y LA COFIA?', 'REGISTRO', 'NO CONFORME'] },
+  seguridad: { color: 0x3ecf6e, speed: 95, every: 0.48, lines: ['¿Y EL EPP?', 'PERMISO', 'CHARLA DE 5', '¿Y EL CASCO?', 'LOTO'] },
+  jefe: { color: 0xe5484d, speed: 110, every: 0.36, lines: ['REUNIÓN', 'KPI', 'OEE', 'EXCEL', '¿Y EL PREVENTIVO?', 'INFORME'] },
+  pasante: { color: 0x8ed081, speed: 70, every: 0.55, lines: ['¿QUÉ ES ESO?', 'FOTO', '¿PUEDO TOCAR?', 'LINKEDIN'] },
+  operario: { color: 0xc8ccd4, speed: 75, every: 0.55, lines: ['¿YA ESTÁ?', 'YO NO TOQUÉ NADA'] },
+};

@@ -4,6 +4,7 @@
 // Responsive: el mundo no cambia; al rotar se recalculan cámara, HUD y minimapa.
 import { computeLayout, listWanderPoints, incidentServicePoint } from '../systems/plantLayout.js';
 import { planRoute } from '../systems/routePlanner.js';
+import { resolutionFor } from '../systems/minigameRules.js';
 import { createRng } from '../core/rng.js';
 import { techBalance, interceptBalance, progressionBalance } from '../config/balance.js';
 import { appearanceOptions } from '../data/techClasses.js';
@@ -341,19 +342,19 @@ export class PlantScene extends Phaser.Scene {
     if (incident) this.startCombat({ incident });
   }
 
+  // Las averías por desgaste se resuelven con minijuego; el resto, peleando.
   startCombat({ incident = null, interceptArchetypeId = null }) {
     this.inCombat = true;
     this.cameraController.locked = true;
+    const minigame = resolutionFor(incident) === 'minigame';
+    const onComplete = (result) => this.onCombatComplete(result);
     const launch = () => {
-      this.scene.launch('combat', {
-        session: this.session,
-        incidentId: incident ? incident.id : null,
-        interceptArchetypeId,
-        onComplete: (result) => this.onCombatComplete(result),
-      });
+      if (minigame) this.scene.launch('minigame', { session: this.session, incidentId: incident.id, onComplete });
+      else this.scene.launch('combat', { session: this.session, incidentId: incident ? incident.id : null, interceptArchetypeId, onComplete });
       this.scene.pause();
     };
-    transitionTo(this, launch, { kind: 'wipe', title: incident ? '¡AVERÍA!' : '¡TE CORTAN EL PASO!' });
+    const title = minigame ? '¡A LAS HERRAMIENTAS!' : incident ? '¡AVERÍA!' : '¡TE CORTAN EL PASO!';
+    transitionTo(this, launch, { kind: 'wipe', title });
   }
 
   onCombatComplete(result) {

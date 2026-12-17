@@ -167,7 +167,7 @@ export class ReportScene extends Phaser.Scene {
       [`Fallas ${incidents.total}: reparadas ${incidents.repaired}, pendientes ${incidents.pending}, parches ${incidents.patches}`, palette.text],
       [`Interceptaciones ${stats.interceptions} (zafaste ${stats.interceptionsWon}) · colapsos ${stats.collapses}`, palette.muted],
       [`Reparando ${Math.round(minutes.combate)}' · caminando ${Math.round(minutes.caminando)}' · vestuario ${Math.round(minutes.vestuario)}'`, palette.muted],
-      [`Mates usados: ${stats.matesUsed}`, palette.muted],
+      [`Mates ${stats.matesUsed} · minijuegos ${stats.minigames ?? 0} (perfectos ${stats.minigamesPerfect ?? 0})`, palette.muted],
       [this.describeOficio(), palette.green],
     ];
     let y = rect.y + 6;

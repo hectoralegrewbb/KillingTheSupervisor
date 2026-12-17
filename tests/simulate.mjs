@@ -5,9 +5,11 @@ import { ShiftSession } from '../src/systems/shiftSession.js';
 import { CombatSystem } from '../src/systems/combatSystem.js';
 import { computeLayout, incidentServicePoint, moduleServicePoint } from '../src/systems/plantLayout.js';
 import { planRoute, routeLength } from '../src/systems/routePlanner.js';
-import { techBalance, shiftDurationMinutes, progressionBalance } from '../src/config/balance.js';
+import { techBalance, shiftDurationMinutes, progressionBalance, minigameBalance } from '../src/config/balance.js';
 import { createTech, spendGreedy, totalLevel } from '../src/systems/techProfile.js';
 import { classOrder } from '../src/data/techClasses.js';
+import { resolutionFor, applyMinigameResult, buildSteps, pressureRoster } from '../src/systems/minigameRules.js';
+import { createRng } from '../src/core/rng.js';
 import { wandererPool } from '../src/data/enemies.js';
 import { computeGameSize } from '../src/ui/screen.js';
 import { computePlantScreen } from '../src/scenes/plantScreenLayout.js';
@@ -119,6 +121,8 @@ function simulateShift(seed, modeId, botName, day = 1, tech = null) {
   let position = { ...layout.taller.servicePoint };
   let overworldSeconds = 0;
   const fights = [];
+  const minigameRng = createRng(`${seed}:bot-minijuegos`);
+  let minigames = 0;
   let guard = 0;
 
   while (!session.isOver) {
@@ -148,6 +152,25 @@ function simulateShift(seed, modeId, botName, day = 1, tech = null) {
       if (session.isOver) break;
     }
 
+    // Desgaste → minijuego: el bot saca un puntaje entre 0,45 y 1 (mejor con más nivel).
+    if (resolutionFor(target) === 'minigame') {
+      const skill = session.techStats.repairMult[target.domain] ?? 1;
+      const score = Math.min(1, minigameRng.range(0.45, 0.95) * skill);
+      // Fases de presión: ~1,5 golpes por persona que se juntó.
+      for (const archetypeId of pressureRoster(session, target)) {
+        session.tech.patience = Math.max(0, session.tech.patience - Math.round(1.5 * minigameBalance.hitDamage[archetypeId]));
+      }
+      if (session.tech.patience <= 0) {
+        session.applyCollapse();
+        position = { ...layout.taller.servicePoint };
+        continue;
+      }
+      const result = applyMinigameResult(session, target, score);
+      assert(['repaired', 'shiftOver'].includes(result.outcome), 'resultado de minijuego inválido');
+      minigames++;
+      continue;
+    }
+
     const combat = new CombatSystem({ session, incident: target });
     fights.push(runCombat(combat, bot));
     if (combat.outcome === 'collapsed') position = { ...layout.taller.servicePoint };
@@ -166,7 +189,8 @@ function simulateShift(seed, modeId, botName, day = 1, tech = null) {
   return {
     report,
     fights,
-    realMinutes: (overworldSeconds + combatSeconds) / 60,
+    minigames,
+    realMinutes: (overworldSeconds + combatSeconds + minigames * 25) / 60,
     lineCount: session.plant.lines.length,
     worldSize: [layout.world.width, layout.world.height],
     walkMinutes: report.stats.minutesBy.caminando,
@@ -195,6 +219,7 @@ function summarize(modeId, botName, shiftsPerConfig) {
   console.log(`colapsos por turno      ${average(results.map((r) => r.report.stats.collapses)).toFixed(2)}`);
   console.log(`rondas por reparación   ${average(repairFights.map((f) => f.rounds)).toFixed(1)}  (min. de juego ${average(repairFights.map((f) => f.minutes)).toFixed(1)})`);
   console.log(`resultados de combate   ${JSON.stringify(outcomes)}`);
+  console.log(`minijuegos por turno    ${average(results.map((r) => r.minigames)).toFixed(1)} (perfectos ${average(results.map((r) => r.report.stats.minigamesPerfect)).toFixed(1)})`);
   console.log(`cumplimiento prom.      ${(average(results.map((r) => r.report.totals.compliance)) * 100).toFixed(1)}%`);
   console.log(`puntaje prom.           ${Math.round(average(results.map((r) => r.report.score)))}`);
   console.log(`rangos                  ${JSON.stringify(ranks)}`);
@@ -280,6 +305,17 @@ function checkScreenLayouts() {
 }
 
 checkScreenLayouts();
+
+function checkMinigameSteps() {
+  const cases = [[3, []], [3, ['supervisor']], [2, ['supervisor', 'calidad', 'jefe']], [1, ['supervisor', 'calidad']]];
+  for (const [rounds, pressure] of cases) {
+    const steps = buildSteps(rounds, pressure);
+    assert(steps.filter((step) => step.type === 'round').length === rounds, 'buildSteps: rondas');
+    assert(steps.filter((step) => step.type === 'dodge').length === pressure.length, 'buildSteps: presión');
+    assert(steps[steps.length - 1].type === 'round', 'buildSteps: termina en ronda');
+  }
+}
+checkMinigameSteps();
 
 const [firstArg, secondArg] = process.argv.slice(2);
 if (firstArg === 'runs') {

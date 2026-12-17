@@ -1,0 +1,236 @@
+// Minijuego técnico (overlay sobre la planta pausada). Las averías por desgaste no
+// tienen culpable: sos vos contra la máquina. Si se juntó gente, antes de alguna
+// ronda hay una fase de presión tipo Undertale (esquivar sus frases). Al final el
+// puntaje define cuánto tardó la reparación y si quedó emparchada.
+// Mientras dura, el cambio de tamaño de pantalla queda en espera.
+import { buildSteps, pickMinigame, pressureRoster, applyMinigameResult } from '../systems/minigameRules.js';
+import { domains } from '../data/failures.js';
+import { minigames, DodgePhase } from '../minigames/index.js';
+import { palette, textStyle, css } from '../ui/theme.js';
+import { PixelBar, createPanel } from '../ui/uiKit.js';
+import { holdResize } from '../ui/screen.js';
+import { transitionTo } from '../ui/transitions.js';
+import { sfx } from '../ui/sfx.js';
+
+const bannerMs = 900;
+const resultMs = 1900;
+const bodyCharWidth = 7.5;
+
+const truncate = (text, max) => (text.length > max ? `${text.slice(0, Math.max(1, max - 1))}…` : text);
+
+export function computeMinigameLayout(width, height) {
+  const portrait = height > width;
+  const header = { x: 8, y: 4, width: width - 16, height: 42 };
+  const footerHeight = portrait ? 66 : 42;
+  const area = { x: 8, y: header.y + header.height + 4, width: width - 16, height: height - header.height - 16 - footerHeight - 4 };
+  const footer = { x: 8, y: area.y + area.height + 4, width: width - 16, height: footerHeight };
+  return { portrait, width, height, header, area, footer };
+}
+
+export class MinigameScene extends Phaser.Scene {
+  constructor() {
+    super('minigame');
+  }
+
+  init(data) {
+    this.session = data.session;
+    this.incidentId = data.incidentId;
+    this.onComplete = data.onComplete;
+  }
+
+  create() {
+    holdResize(this);
+    const session = this.session;
+    this.incident = session.incidents.byId(this.incidentId);
+    this.layout = computeMinigameLayout(this.scale.width, this.scale.height);
+    this.playArea = this.centeredPlayArea();
+    // window.ktsForceMinigame permite forzar uno en las pruebas automáticas.
+    this.gameId = minigames[window.ktsForceMinigame] ? window.ktsForceMinigame : pickMinigame(this.incident, session.miscRng);
+    this.Game = minigames[this.gameId];
+    this.skill = session.techStats.repairMult[this.incident.domain] ?? 1;
+    this.rounds = this.Game.rounds(this.incident.difficulty);
+    this.steps = buildSteps(this.rounds, pressureRoster(session, this.incident));
+    this.stepIndex = -1;
+    this.roundScores = [];
+    this.mistakes = 0;
+    this.current = null;
+    this.ended = false;
+    this.drawFrame();
+    this.time.delayedCall(250, () => this.nextStep());
+  }
+
+  // ---------- Marco ----------
+
+  drawFrame() {
+    const { width, height, header, area, footer } = this.layout;
+    this.add.rectangle(0, 0, width, height, palette.bgDeep, 0.95).setOrigin(0).setInteractive();
+    createPanel(this, header.x, header.y, header.width, header.height, { fill: palette.bgDeep });
+    this.fullTitle = `${this.session.describeIncident(this.incident)} — ${this.incident.name}`.toUpperCase();
+    this.titleText = this.add.text(16, 10, '', textStyle('label', { color: css(palette.yellow) }));
+    this.add.text(16, 22, truncate(`${this.incident.causeText} Sin culpables: vos contra la máquina.`, Math.floor((header.width - 20) / bodyCharWidth)), textStyle('body', { color: css(palette.muted) }));
+    this.stepText = this.add.text(width - 14, 10, '', textStyle('label', { color: css(palette.green) })).setOrigin(1, 0);
+    createPanel(this, area.x, area.y, area.width, area.height, { fill: palette.bg });
+    createPanel(this, footer.x, footer.y, footer.width, footer.height, { fill: palette.bgDeep });
+    this.patienceLabel = this.add.text(footer.x + 8, footer.y + 6, '', textStyle('label'));
+    this.patienceBar = new PixelBar(this, { x: footer.x + 8, y: footer.y + 18, width: 120, height: 6, color: palette.green });
+    const textX = this.layout.portrait ? footer.x + 8 : footer.x + 140;
+    const textY = this.layout.portrait ? footer.y + 30 : footer.y + 5;
+    this.instructionText = this.add.text(textX, textY, '', textStyle('body', { color: css(palette.text), wordWrap: { width: footer.x + footer.width - textX - 8 }, lineSpacing: -3 }));
+    this.setStepLabel('', palette.green);
+    this.refreshPatience();
+  }
+
+  // Zona de juego centrada y de alto acotado: en vertical el área es muy alta y
+  // los minijuegos quedarían pegados arriba.
+  centeredPlayArea() {
+    const { area } = this.layout;
+    const height = Math.min(area.height, 360);
+    return { x: area.x, y: Math.round(area.y + (area.height - height) / 2), width: area.width, height };
+  }
+
+  // El título de la falla se recorta para no pisar la etiqueta del paso actual.
+  setStepLabel(text, color) {
+    this.stepText.setText(text).setColor(css(color));
+    const free = this.layout.header.width - 28 - this.stepText.width;
+    this.titleText.setText(truncate(this.fullTitle, Math.max(6, Math.floor(free / 8))));
+  }
+
+  refreshPatience() {
+    const tech = this.session.tech;
+    const patience = Math.round(tech.patience);
+    this.patienceLabel.setText(`PACIENCIA ${patience}`);
+    this.patienceBar.setValue(patience, tech.maxPatience, { animate: false, color: patience > 60 ? palette.green : patience > 30 ? palette.amber : palette.red });
+  }
+
+  // ---------- Pasos (rondas y presión) ----------
+
+  nextStep() {
+    if (this.ended) return;
+    this.current?.destroy();
+    this.current = null;
+    this.stepIndex += 1;
+    const step = this.steps[this.stepIndex];
+    if (!step) {
+      this.finishGame();
+      return;
+    }
+    const roundNumber = this.steps.slice(0, this.stepIndex + 1).filter((entry) => entry.type === 'round').length;
+    const domainLabel = domains[this.incident.domain]?.label ?? '';
+    if (step.type === 'dodge') {
+      this.setStepLabel('¡PRESIÓN!', palette.red);
+      this.instructionText.setText('Esquivá las frases: arrastrá el casco con el dedo (o flechas / WASD).');
+      this.showBanner('¡TE RODEAN!', 'Esquivá lo que te dicen', palette.red, () => this.startDodge(step.archetypeId));
+      return;
+    }
+    this.setStepLabel(`${this.Game.title} · ${roundNumber}/${this.rounds}`, palette.green);
+    this.instructionText.setText(this.Game.instruction);
+    const subtitle = this.rounds > 1 ? `Ronda ${roundNumber} de ${this.rounds} · ${domainLabel}` : domainLabel;
+    this.showBanner(this.Game.title, subtitle, palette.yellow, () => this.startRound(step.index));
+  }
+
+  showBanner(title, subtitle, color, then) {
+    const { area } = this.layout;
+    const centerX = area.x + area.width / 2;
+    const centerY = area.y + area.height / 2;
+    const titleText = this.add.text(centerX, centerY - 10, title, textStyle('title', { color: css(color) })).setOrigin(0.5).setDepth(30).setScale(1.6).setAlpha(0);
+    const subtitleText = this.add.text(centerX, centerY + 14, subtitle, textStyle('body', { color: css(palette.muted) })).setOrigin(0.5).setDepth(30).setAlpha(0);
+    this.tweens.add({ targets: titleText, scale: 1, alpha: 1, duration: 180, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: subtitleText, alpha: 1, duration: 180 });
+    sfx.play('whoosh');
+    this.time.delayedCall(bannerMs, () => {
+      titleText.destroy();
+      subtitleText.destroy();
+      if (!this.ended) then();
+    });
+  }
+
+  startRound(index) {
+    this.current = new this.Game(this, {
+      area: this.playArea,
+      difficulty: this.incident.difficulty,
+      skill: this.skill,
+      round: index,
+      onDone: ({ score, mistakes }) => {
+        this.roundScores.push(score);
+        this.mistakes += mistakes;
+        this.nextStep();
+      },
+    });
+  }
+
+  startDodge(archetypeId) {
+    this.current = new DodgePhase(this, {
+      area: this.playArea,
+      archetypeId,
+      onHit: (damage) => this.takeHit(damage),
+      onDone: () => {
+        if (this.session.tech.patience <= 0) this.collapse();
+        else this.nextStep();
+      },
+    });
+  }
+
+  // Devuelve true si el golpe te hizo colapsar.
+  takeHit(damage) {
+    const tech = this.session.tech;
+    tech.patience = Math.max(0, tech.patience - damage);
+    if (tech.patience <= 0 && this.session.techStats.secondWind && !tech.secondWindUsed) {
+      tech.secondWindUsed = true;
+      tech.patience = 1;
+      this.instructionText.setText('¡Segundo aire! Respirás hondo y seguís con 1 de paciencia.');
+    }
+    this.refreshPatience();
+    return tech.patience <= 0;
+  }
+
+  update(time, delta) {
+    if (this.ended) return;
+    this.current?.update(Math.min(delta, 100) / 1000);
+  }
+
+  // ---------- Final ----------
+
+  finishGame() {
+    if (this.ended) return;
+    const average = this.roundScores.reduce((sum, score) => sum + score, 0) / Math.max(1, this.roundScores.length);
+    const result = applyMinigameResult(this.session, this.incident, average);
+    if (result.outcome === 'repaired') {
+      const title = result.patched ? 'EMPARCHADO' : result.score >= 0.9 ? '¡IMPECABLE!' : '¡REPARADO!';
+      const color = result.patched ? palette.amber : palette.green;
+      const extra = result.patched ? ' · puede volver a fallar' : '';
+      this.showResult(title, color, `Puntaje ${Math.round(result.score * 100)}% · ${result.minutes} min · +${result.oficio} de oficio${extra}`, result.patched ? 'click' : 'win', 'repaired');
+    } else {
+      this.showResult('SIRENA', palette.yellow, '¡Sonó la sirena antes de terminar!', 'siren', 'shiftOver');
+    }
+  }
+
+  collapse() {
+    if (this.ended) return;
+    this.session.applyCollapse();
+    this.showResult('COLAPSO', palette.red, 'Te rodearon y no diste más. Te vas al vestuario.', 'lose', 'collapsed');
+  }
+
+  showResult(title, color, text, sound, outcome) {
+    this.ended = true;
+    this.current?.destroy();
+    this.current = null;
+    const { area } = this.layout;
+    const panelWidth = Math.min(380, area.width - 16);
+    const centerX = area.x + area.width / 2;
+    const centerY = area.y + area.height / 2;
+    createPanel(this, centerX - panelWidth / 2, centerY - 44, panelWidth, 88, { fill: palette.bgDeep, border: color, depth: 60 });
+    const titleText = this.add.text(centerX, centerY - 16, title, textStyle('huge', { color: css(color) })).setOrigin(0.5).setDepth(61);
+    titleText.setScale(Math.min(1, (panelWidth - 20) / titleText.width) * 0.6);
+    this.tweens.add({ targets: titleText, scale: Math.min(1, (panelWidth - 20) / titleText.width), duration: 220, ease: 'Back.easeOut' });
+    this.add.text(centerX, centerY + 20, text, textStyle('body', { align: 'center', wordWrap: { width: panelWidth - 20 } })).setOrigin(0.5).setDepth(61);
+    sfx.play(sound);
+    this.refreshPatience();
+    this.time.delayedCall(resultMs, () => {
+      transitionTo(this, () => {
+        this.onComplete?.({ outcome, incidentId: this.incidentId, intercept: false });
+        this.scene.resume('plant');
+        this.scene.stop();
+      }, { kind: 'wipe' });
+    });
+  }
+}
