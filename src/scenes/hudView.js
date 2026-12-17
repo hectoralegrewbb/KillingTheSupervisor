@@ -78,7 +78,7 @@ export class HudView {
     graphics.fillRect(0, 0, width, topBar.height - 2);
     graphics.fillStyle(palette.border, 1);
     graphics.fillRect(0, topBar.height - 3, width, 1);
-    this.keep(new PixelButton(scene, { x: width - 34, y: 2, width: 30, height: 18, label: 'II', depth: 95, fixed: true, onClick: () => this.onPause?.() }));
+    this.keep(new PixelButton(scene, { x: width - 34, y: 2, width: 32, height: 21, label: 'II', depth: 95, fixed: true, onClick: () => this.onPause?.() }));
 
     // Día y modo en una sola línea (antes se pisaban en dos renglones).
     const dayX = portrait ? 6 : panel.x + 6;
@@ -161,6 +161,7 @@ export class HudView {
     this.patienceBar = this.keep(new PixelBar(scene, { x: x + 28, y: top + 28, width: width - 40, height: 5, color: palette.green, depth: 85, fixed: true }));
     this.itemsText = this.fixed(scene.add.text(x + 8, top + 38, '', textStyle('body', { color: css(palette.text), lineSpacing: -3 })).setDepth(85));
     this.statusText = this.fixed(scene.add.text(x + 8, top + 74, '', textStyle('body', { color: css(palette.blue) })).setDepth(85));
+    this.statusText.setWordWrapWidth(width - 14).setLineSpacing(-3);
     this.statusChars = Math.max(10, Math.floor((width - 14) / bodyCharWidth));
   }
 
@@ -175,7 +176,7 @@ export class HudView {
     this.patienceBar.setValue(patience, session.tech.maxPatience, { animate: false, color: patienceColor });
     const items = session.tech.items;
     this.itemsText.setText(`MATE ${items.mate}   CINTA ${items.cinta}\nFACT ${items.facturas}   OFICIO ${session.oficio.pool}`);
-    this.statusText.setText(truncate(techStatus ?? '', this.statusChars));
+    this.statusText.setText(truncate(techStatus ?? '', this.rects.portrait ? 2 * this.statusChars : this.statusChars));
 
     this.refreshTimer += seconds;
     if (this.refreshTimer >= refreshSeconds) {
@@ -187,7 +188,9 @@ export class HudView {
 
   refreshAlarms() {
     const session = this.session;
-    const incidents = session.incidents.sortedActive();
+    const loss = incident => incident.lineIds.reduce((sum, id) => sum + session.plant.lineById.get(id).rate, 0);
+    const incidents = session.incidents.sortedActive().sort((a, b) =>
+      Number(b.broken) - Number(a.broken) || b.lineIds.length - a.lineIds.length || loss(b) - loss(a));
     this.alarmHeader.setText(incidents.length ? `ALARMAS (${incidents.length})` : 'ALARMAS');
     this.emptyText.setVisible(incidents.length === 0);
     this.entries.forEach((entry, index) => {

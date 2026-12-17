@@ -2,6 +2,9 @@
 // estira según la pantalla (horizontal o vertical), así no quedan franjas negras.
 // Las escenas leen el tamaño de scene.scale y se reacomodan con onScreenResize.
 
+const motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+export const reducedMotion = () => motionPreference?.matches ?? false;
+
 export const shortSide = 360;
 const minLongSide = 480;
 const maxLongSide = 960;

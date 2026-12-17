@@ -27,7 +27,7 @@ export class RearmeGame extends MinigameBase {
     super(scene, options);
     const { area, difficulty, skill, round } = this;
     const length = clamp(2 + difficulty + round, 3, 7);
-    this.sequence = Array.from({ length }, () => buttonDefs[Math.floor(Math.random() * buttonDefs.length)].id);
+    this.sequence = Array.from({ length }, () => buttonDefs[Math.floor(this.rng.next() * buttonDefs.length)].id);
     this.flashMs = clamp(380 * skill, 260, 560);
     this.mistakes = 0;
     this.position = 0;
@@ -85,6 +85,7 @@ export class RearmeGame extends MinigameBase {
     this.sequence.forEach((id, index) => {
       this.scene.time.delayedCall(index * (this.flashMs + 160), () => {
         if (this.finished) return;
+        this.hmiText.setText((index + 1) + '/' + this.sequence.length + '   ' + id.toUpperCase());
         this.light(this.buttons.find((view) => view.def.id === id), this.flashMs);
         sfx.play('tick');
       });
