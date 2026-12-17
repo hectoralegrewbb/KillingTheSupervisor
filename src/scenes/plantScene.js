@@ -1,3 +1,5 @@
+import { MedalBook } from '../systems/medals.js';
+import { guide, openBook, version } from '../ui/betaPanel.js';
 // Escena principal del día: presentación de la planta sorpresa, reloj del turno,
 // fallas, el técnico caminando por los pasillos (con cámara y minimapa si la
 // planta no entra en pantalla) y cada llegada a una falla abre el combate.
@@ -44,6 +46,8 @@ export class PlantScene extends Phaser.Scene {
   create() {
     const session = this.session;
     generatePlayerTexture(this, session.techProfile.appearance, appearanceOptions);
+    this.book = new MedalBook(session);
+    this.medalTimer = 0;
     this.layout = computeLayout(session.plant);
     this.screenLayout = computePlantScreen(this.scale.width, this.scale.height);
     this.plantView = new PlantView(this, session, this.layout);
@@ -154,21 +158,21 @@ export class PlantScene extends Phaser.Scene {
       width: 390,
       shade: 0.5,
       blocks: [
-        { text: `DÍA ${session.day}`, kind: 'huge', color: palette.yellow },
+        { text: `DÍA ${session.day} · BETA ${version}`, kind: 'title', color: palette.yellow },
         { text: plant.company.name, kind: 'bodyLarge', color: palette.yellow, gap: 10 },
         { text: `"${plant.company.slogan}"`, color: palette.muted, gap: 2 },
         { text: `PLANTA ${plant.sizeLabel} · ${plant.lines.length} LÍNEAS`, kind: 'label', color: palette.blue, gap: 10 },
         { text: `${plant.shiftType.label} ${session.clock.formatRange()} · horno más largo: ${longestOven} módulos`, gap: 6 },
         { text: this.describeDifficulty(), color: session.day > 1 ? palette.amber : palette.green, gap: 4 },
       ],
-      buttons: [{ label: '¡A FICHAR!', labelKind: 'title', accent: palette.green, width: 200, onClick: () => this.startShift() }],
+      buttons: [{ label: '¡A FICHAR!', labelKind: 'title', accent: palette.green, width: 200, onClick: () => guide(this, () => this.startShift()) }],
     });
   }
 
   buildPauseCard() {
     return createCardOverlay(this, {
-      area: this.screenLayout.map,
-      width: 280,
+      area: { x: 0, y: 0, width: this.scale.width, height: this.scale.height },
+      width: 310,
       shade: 0.8,
       blocks: [
         { text: 'PAUSA', kind: 'title', color: palette.yellow },
@@ -176,6 +180,8 @@ export class PlantScene extends Phaser.Scene {
       ],
       buttons: [
         { label: 'SEGUIR', accent: palette.green, onClick: () => this.setPaused(false) },
+        { label: 'OBJETIVOS Y MEDALLAS', onClick: () => openBook(this, this.book) },
+        { label: 'REPORTAR ERROR', onClick: () => openBook(this, this.book, null, 'feedback') },
         { label: 'SALIR AL MENÚ', accent: palette.red, onClick: () => this.exitToMenu() },
       ],
     });
@@ -243,6 +249,11 @@ export class PlantScene extends Phaser.Scene {
     this.updateWanderers(seconds);
     this.updateChatter(seconds);
     this.plantView.update(seconds);
+    this.medalTimer += seconds;
+    if (this.medalTimer >= 0.25) {
+      this.medalTimer = 0;
+      this.updateMedals();
+    }
     this.hud.update(seconds, this.describeTechStatus());
     this.checkOficioStain();
     if (arrived) this.onTechArrived();
@@ -452,11 +463,18 @@ export class PlantScene extends Phaser.Scene {
 
   // ---------- Pausa y fin del día ----------
 
+  updateMedals() {
+    const unlocked = this.book.update(this.plantView.dispatch.sent);
+    if (!unlocked.length) return;
+    sfx.play('medal');
+    this.hud.toast('MEDALLA · ' + unlocked.join(' · '), palette.yellow, 2200);
+  }
+
   setPaused(paused) {
     if (this.ended || !this.started) return;
     this.paused = paused;
     this.cameraController.locked = paused;
-    if (paused) this.showOverlay('pause');
+    if (paused) { this.updateMedals(); this.showOverlay('pause'); }
     else this.clearOverlay();
   }
 
@@ -467,13 +485,14 @@ export class PlantScene extends Phaser.Scene {
   endShift() {
     if (this.ended) return;
     this.ended = true;
+    this.plantView.dispatch.update(0, true);
     this.cameraController.locked = true;
     sfx.play('siren');
     haptic([100, 60, 100]);
     this.endLine = this.wanderRng.pick(shiftEndLines);
     this.showOverlay('end');
     this.time.delayedCall(endShiftHoldMs, () => {
-      transitionTo(this, () => this.scene.start('report', { report: this.session.buildReport(), run: this.run }), { kind: 'loader', title: 'CERRANDO EL TURNO' });
+      transitionTo(this, () => this.scene.start('report', { report: this.session.buildReport(), run: this.run, book: this.book }), { kind: 'loader', title: 'CERRANDO EL TURNO' });
     });
   }
 }

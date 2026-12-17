@@ -18,7 +18,7 @@ const speed = new URLSearchParams(window.location.search).get('fast') === '1' ? 
 const loaderTiming = { durationMs: 2600, coverMs: 200, readyMs: 180, revealMs: 320 };
 const wipeTiming = { coverMs: 280, bandDelayMs: 14, holdMs: 120, revealMs: 240 };
 const fadeTiming = { coverMs: 180, holdMs: 40, revealMs: 200 };
-const figureSwapMs = 850;
+const figureSwapMs = 1050;
 const bandCount = 10;
 const maxScreenSide = 1024;
 
@@ -177,9 +177,10 @@ export class TransitionScene extends Phaser.Scene {
     loader.figure?.destroy();
     loader.figureIndex = (loader.figureIndex + 1) % loaderFigureIds.length;
     const { width, height } = this.scale;
-    loader.figure = createLoaderFigure(this, loaderFigureIds[loader.figureIndex], width / 2, height / 2 - 12);
-    loader.figure.container.setScale(2.2);
-    this.tweens.add({ targets: loader.figure.container, scale: 3, duration: 140, ease: 'Back.easeOut' });
+    loader.figure = createLoaderFigure(this, loaderFigureIds[loader.figureIndex], width / 2, height / 2 - 16);
+    const scale = loaderFigureIds[loader.figureIndex] === 'gears' ? 2.25 : 3;
+    loader.figure.container.setScale(scale * 0.8);
+    this.tweens.add({ targets: loader.figure.container, scale, duration: 180, ease: 'Back.easeOut' });
   }
 
   update(time, delta) {
@@ -189,7 +190,7 @@ export class TransitionScene extends Phaser.Scene {
     loader.elapsed += delta;
     loader.figure.update(seconds);
     loader.figureTimer += delta;
-    if (loader.figureTimer >= figureSwapMs) {
+    if (loader.figureTimer >= figureSwapMs && loader.durationMs - loader.elapsed >= 950) {
       loader.figureTimer = 0;
       this.swapFigure();
     }
@@ -214,7 +215,7 @@ export class TransitionScene extends Phaser.Scene {
     const barWidth = Math.min(240, width - 64);
     loader.stripeBottom.setPosition(0, height - 4);
     loader.titleText.setPosition(centerX, centerY - 76);
-    loader.figure?.container.setPosition(centerX, centerY - 12);
+    loader.figure?.container.setPosition(centerX, centerY - 16);
     loader.bar.setPosition(centerX - Math.round(barWidth / 2), centerY + 34);
     loader.bar.width = barWidth;
     loader.bar.redraw();

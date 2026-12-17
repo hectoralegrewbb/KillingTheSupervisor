@@ -1,3 +1,5 @@
+import { productTile } from '../ui/productArt.js';
+import { DispatchView } from './dispatchView.js';
 // Dibuja la planta modular (piso, pasillos, silos, líneas, cintas, máquinas por
 // módulos, taller) y refleja el estado: el módulo en falla titila, alarma encima,
 // humo si está rota, cintas paradas y la gente amontonada alrededor.
@@ -37,6 +39,7 @@ export class PlantView {
     this.drawTaller();
     this.drawSilos();
     this.drawLines();
+    this.dispatch = new DispatchView(scene, session, layout);
     this.effects = scene.add.graphics().setDepth(6);
     this.puffs = [];
     this.phase = 0;
@@ -153,26 +156,23 @@ export class PlantView {
       const row = this.layout.rowByLine.get(line.id);
       const beltWidth = row.endX - row.startX;
       const belt = this.scene.add.tileSprite(row.startX, row.beltY, beltWidth, 6, 'belt').setOrigin(0, 0.5).setDepth(depth.belt);
-      const cookies = this.scene.add.tileSprite(row.startX, row.beltY, beltWidth, 6, 'cookies').setOrigin(0, 0.5).setDepth(depth.cookies).setTint(line.color);
-      this.lineBelts.set(line.id, { belt, cookies });
+      const products = [];
+      this.lineBelts.set(line.id, { belt, products });
       this.scene.add.text(this.layout.leftAisleX + 7, row.machineY - 8, line.id, textStyle('label', { color: css(palette.yellow) })).setDepth(depth.machine);
-      this.drawPallet(row.endX + 1, row.machineY + 1);
+      let x = row.startX;
+      let stage = 'infeed';
       for (const segment of line.segments) {
-        if (segment.type === 'machine') this.createMachine(segment.machineId);
+        const width = segment.tiles * tileSize;
+        if (segment.type === 'machine') {
+          this.createMachine(segment.machineId);
+          stage = this.plant.machineById.get(segment.machineId).stage;
+        } else {
+          const key = productTile(this.scene, line, stage);
+          products.push(this.scene.add.tileSprite(x, row.beltY - 3, width, 10, key).setOrigin(0, 1).setDepth(depth.cookies));
+        }
+        x += width;
       }
     }
-  }
-
-  drawPallet(x, y) {
-    const graphics = this.scene.add.graphics().setDepth(depth.machine);
-    graphics.fillStyle(0x16161d, 1);
-    graphics.fillRect(x - 1, y - 9, 10, 12);
-    graphics.fillStyle(0x8b5a2b, 1);
-    graphics.fillRect(x, y, 8, 2);
-    graphics.fillStyle(0xc49a6c, 1);
-    graphics.fillRect(x, y - 8, 8, 8);
-    graphics.fillStyle(0xe8d5a8, 1);
-    graphics.fillRect(x, y - 4, 8, 1);
   }
 
   createMachine(machineId) {
@@ -207,7 +207,8 @@ export class PlantView {
     }
     this.phase += seconds;
     if (this.phase >= 0.1) {
-      this.phase %= 0.1;
+      this.dispatch.update(this.phase);
+      this.phase = 0;
       this.drawMotion();
       this.updateCrowds();
     }
@@ -296,7 +297,7 @@ export class PlantView {
       state.speed = state.running ? Math.min(1, (state.speed ?? 1) + seconds * 1.8) : 0;
       if (state.running && !reducedMotion()) {
         state.belt.tilePositionX -= beltSpeed * state.speed * seconds;
-        state.cookies.tilePositionX = state.belt.tilePositionX;
+        for (const product of state.products) product.tilePositionX = state.belt.tilePositionX;
       }
     }
   }

@@ -1,3 +1,4 @@
+import { productionPoints } from './dispatch.js';
 // Arma el "Parte de turno": producción vs plan, estado por línea, desglose de
 // puntaje y rango. Datos puros, la escena solo los dibuja.
 import { productionBalance, scoreBalance, shiftDurationMinutes } from '../config/balance.js';
@@ -28,7 +29,7 @@ export function buildShiftReport(session) {
   const broken = countByState('broken');
 
   const breakdown = [
-    { label: `Producción (${formatThousands(totalProduced)} paq.)`, points: Math.floor(totalProduced / scoreBalance.packagesPerPoint) },
+    { label: `Producción (${formatThousands(totalProduced)} paq.)`, points: productionPoints(totalProduced) },
     { label: `Reparaciones (${stats.repairs})`, points: stats.repairs * scoreBalance.perRepair + stats.cleanRepairs * scoreBalance.cleanRepairBonus },
     { label: `Interceptaciones zafadas (${stats.interceptionsWon})`, points: stats.interceptionsWon * scoreBalance.perInterception },
     { label: `Gente convencida (${stats.enemiesConvinced})`, points: stats.enemiesConvinced * scoreBalance.perEnemyConvinced },

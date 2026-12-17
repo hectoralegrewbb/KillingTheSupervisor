@@ -66,6 +66,8 @@ const presets = {
     tone({ frequency: 220, endFrequency: 80, duration: 0.12, volume: 0.05 });
   },
   hurt: () => tone({ frequency: 320, endFrequency: 110, duration: 0.16, type: 'sawtooth', volume: 0.05 }),
+  dispatch: () => [660, 990].forEach((frequency, i) => tone({ frequency, type: 'sine', duration: 0.1, volume: 0.025, delay: i * 0.07 })),
+  medal: () => [784, 988, 1175, 1568].forEach((frequency, i) => tone({ frequency, duration: 0.14, volume: 0.035, delay: i * 0.1 })),
   restart: () => {
     noise({ volume: 0.018, duration: 0.16 });
     tone({ frequency: 65, endFrequency: 175, type: 'triangle', volume: 0.04, duration: 0.34 });
