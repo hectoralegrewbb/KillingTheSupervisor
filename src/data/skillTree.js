@@ -83,10 +83,10 @@ export const perks = {
 export const helperNode = {
   id: 'medioOficial',
   label: 'MEDIO OFICIAL',
-  requiresLevelsBought: 5,
-  cost: 350,
-  available: false,
-  text: 'Un ayudante que atiende solo las fallas simples.',
+  requiresLevelsBought: 6,
+  cost: 400,
+  available: true,
+  text: 'Un ayudante que atiende solo fallas simples: más lento que vos y a veces emparcha.',
   soonText: 'próximamente',
 };
 

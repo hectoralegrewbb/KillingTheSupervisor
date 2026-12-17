@@ -1,4 +1,4 @@
-# Killing The Supervisor — GDD v0.2
+# Killing The Supervisor — GDD v0.3
 
 > RPG por turnos, absurdo y laboral. Sos el técnico de mantenimiento de una fábrica de galletitas. Las máquinas se rompen solas, por negligencia o por maldad, y cada vez que llegás a arreglar algo te rodean operarios, supervisores, checkers de calidad y el de Seguridad e Higiene. Tu misión: sobrevivir cada turno de 8 horas con la planta andando, día tras día, en una planta distinta cada vez, hasta que te despidan.
 
@@ -136,48 +136,93 @@ Derrotar = convencerlo de que se vaya ("Se fue a fumar", "Se acordó de que ten�
 - Puntaje: producción/10 + 150 por reparación (+50 si fue sin parche) + 40 por interceptación zafada + 25 por persona convencida + 100 por línea andando al final − 100 por línea parada − 250 por línea rota − 150 por colapso + 5 por mate.
 - Rango por cumplimiento: **S** ≥100% "Técnico del mes" · **A** ≥92% · **B** ≥82% · **C** ≥70% · **D** ≥55% · **F** "Killing the Supervisor… no, el supervisor te mató a vos".
 
-## 9. Arte y audio
+## 9. El técnico (v0.3)
 
-- Base 640×360 escalado con pixeles nítidos (FIT, letterbox). Pantalla completa y orientación horizontal en celular.
-- Prototipo: sprites generados por código (template humanoide 12×16 con paletas por rol; máquinas por módulos 16×24 con piezas `mod_<etapa>_<head|body|tail|single>`). Reemplazables por sprites finales con las mismas keys sin tocar la lógica.
-- Fuentes pixel: Press Start 2P (títulos/etiquetas) y VT323 (texto). Licencia OFL incluida.
-- Audio: blips WebAudio generados (alarma, golpe, reparación, victoria) + vibración en Android.
+### Creación
+PARTIDA NUEVA → modo → **Elegí tu oficio** → **Tu pinta** → fichar.
 
-## 10. Arquitectura
+| Clase | Fuerte | Flojo | Arranca con |
+|---|---|---|---|
+| Electricista | Eléctrica 9 | Mecánica, Fluidos 4 | mate 6 · cinta 3 · facturas 1 |
+| Mecánico | Mecánica 9 | Automatización 3 | mate 6 · cinta 2 · facturas 1 |
+| Automatista | Automatización 9 | Mecánica 3 | mate 7 · cinta 2 · facturas 1 |
+| Todero | parejo (5–6) | — | mate 6 · cinta 2 · facturas 2 |
+| Pasante (difícil) | Labia 6 | todo en 3 | mate 4 · cinta 1 · facturas 3 |
+
+Pinta: piel, casco/gorra/cofia, color, ropa, tiradores, cara y herramienta; nombre con apodo al azar o escrito.
+
+### Atributos (estilo Souls)
+Base 5. Cada nivel por encima o por debajo mueve:
+
+| Atributo | Efecto por nivel |
+|---|---|
+| Paciencia | ±6 de paciencia máxima |
+| Aguante | ±1 foco por ronda, ±3 foco inicial, ±3% velocidad al caminar |
+| Eléctrica / Mecánica / Fluidos / Automatización | ±6% de reparación (y más facilidad en los minijuegos) en fallas de ese dominio |
+| Labia | ±6% al convencer, ±1,5% para escapar; papeles (fallas administrativas) |
+
+Cada falla tiene un **dominio** (ver `data/failures.js`).
+
+### Oficio
+- Se gana: reparar (20 + 10 × dificultad, +10 si no es parche), convencer a alguien (+5), zafar de una interceptación (+10), minijuego perfecto (+15) y bono de rango al cerrar el día (S 100 … D 15).
+- Se gasta en el **vestuario** entre días: subir un nivel cuesta 100 + 20 × niveles comprados.
+- **Como las almas de Souls:** si colapsás, todo el oficio sin gastar queda tirado donde caíste (casco en el piso). Hay que volver a buscarlo antes de la sirena; si colapsás de nuevo o termina el turno, se pierde.
+- Todo es **por partida**: si te despiden, se pierde técnico, niveles y ventajas.
+
+### Árbol de habilidades
+Dos ventajas por atributo: con 7, una técnica de combate (menú TÉCNICAS) o una mejora; con 10, una pasiva. Técnicas: Puentear (+40-50, parche), Golpecito técnico (55% de +45), Purgar la línea (ignora retenciones), Forzar marca (aturde a todos) y Mandá un mail (uno se va 2 rondas). Pasivas: +15% por dominio, Verso infinito, Termo grande (+2 mates), Zen industrial, Paso redoblado y Segundo aire (una vez por turno no colapsás).
+
+## 10. Minijuegos (v0.3)
+
+- **Regla:** las averías por **desgaste** no tienen culpable → minijuego (vos contra la máquina). Negligencia, sabotaje, presión y papeles → pelea.
+- **Por dominio:** eléctrica → bornera (código de colores L1 marrón, L2 negro, L3 gris, N celeste, PE verde-amarillo) o tester (borne flojo por tensión); mecánica → ajuste fino (frenar la aguja en la zona verde, estilo Undertale); fluidos → cañerías (girar caños del compresor al cilindro); automatización → secuencia de rearme (repetir el HMI en la botonera) o tester.
+- **Presión tipo Undertale:** cada persona que se juntó, salvo el operario de la línea, suma una fase de 4,5 s: hay que esquivar sus frases ("¿CUÁNTO FALTA?", "HISOPADO", "REUNIÓN") arrastrando el casco. Cada golpe baja paciencia según quién sea.
+- **Resultado:** puntaje 0–1 → minutos de reparación (16/22/30 según dificultad, hasta +80% si sale mal, ×1,4 si estaba rota). Con menos de 35% queda **emparchada**; con 90% o más, +15 de oficio.
+
+## 11. Medio oficial (v0.3)
+
+Nodo del árbol (6 niveles comprados, 400 de oficio). Un ayudante que atiende solo fallas simples (dificultad 1-2, no rotas, sin papeles): toma la más vieja que no estés atendiendo vos, o lo mandás con el botón **AYU** de la alarma. Camina al 80%, tarda 28/40 min (+6 por cada persona que lo retiene charlando), deja parche el 45% de las veces, da la mitad del oficio y después de cada arreglo se toma 20 minutos de mate. Si vas vos a la falla que tenía, te la deja.
+
+## 12. Pantalla, transiciones y arte
+
+- **Pantalla adaptable:** el lado corto mide 360 px lógicos y el largo se estira (480 a 960): sin franjas negras, en horizontal y en vertical. En vertical el mapa va arriba y alarmas + técnico abajo; el combate apila escenario, log y botones grandes. Rotar en pleno turno reacomoda todo (en el combate y los minijuegos se aplica al cerrarlos).
+- **Transiciones:** pantalla de carga de 2,6 s (70% rápido / 30% lento, figuras animadas que se alternan y una frase de planta) al abrir, fichar y cerrar el turno; persianas de menos de 1 s para entrar y salir de peleas y minijuegos; fundido para menús.
+- **Menú sin recuadros:** texto con cursor (tap, mouse y flechas + Enter).
+- Sprites generados por código (template humanoide con paletas; el técnico se arma por capas con la apariencia elegida; máquinas por módulos 16×24). Reemplazables por sprites finales con las mismas keys.
+- Fuentes pixel: Press Start 2P (títulos/etiquetas) y VT323 (texto), OFL.
+- Audio: blips WebAudio generados + vibración en Android.
+
+## 13. Arquitectura
 
 ```
 src/
-  config/balance.js      constantes de balance y modos (fuente de verdad de los números)
-  core/                  rng con seed, eventEmitter, reloj de turno
-  data/                  productos, etapas, fallas, causas, enemigos, acciones, nombres (datos puros)
-  systems/               lógica pura sin Phaser: plantGenerator, plantLayout, routePlanner,
-                         failureDirector, incidentSystem, productionSystem, shiftSession,
-                         combatSystem, combatEffects, enemyAi, scoreSystem, runManager
-  ui/                    pixelArt (texturas procedurales), uiKit, sfx, textPatch
-  scenes/                boot, menu, plant (+ plantView, hudView, cameraController, minimapView,
-                         walker), combat (+ combatView, combatMenu), report
-tests/simulate.mjs       simulación headless: turnos sueltos o partidas enteras (`runs`)
+  config/balance.js      números del juego (modos, fallas, progresión, minijuegos, ayudante)
+  core/                  rng con seed, eventEmitter, reloj de turno, storage
+  data/                  planta, fallas (con dominio), enemigos, acciones, clases, árbol,
+                         diálogos y textos
+  systems/               lógica pura sin Phaser: generación, layout, rutas, director de fallas,
+                         incidentes, producción, sesión, combate, efectos, IA, puntaje,
+                         partida por días, perfil del técnico, reglas de minijuegos, ayudante
+  minigames/             bornera, tester, ajuste, cañerías, rearme y fase de presión
+  ui/                    pantalla adaptable, transiciones, menú de texto, kit pixel, texturas,
+                         figuras de carga, sfx
+  scenes/                boot, menú, creación, vestuario, planta (+ vista, HUD, cámara, minimapa,
+                         ayudante), combate (+ layout, vista, menú), minijuego, informe, transición
+tests/simulate.mjs       simulación headless: turnos, partidas con progresión y layouts de pantalla
 ```
 
-- La lógica no conoce a Phaser: las escenas solo dibujan y mandan input. Se puede testear y balancear en Node.
-- Acciones, movidas y efectos son datos + handlers registrados (agregar una habilidad nueva = agregar un objeto de datos).
+- La lógica no conoce a Phaser: las escenas solo dibujan y mandan input.
+- Acciones, movidas, ventajas y efectos son datos + handlers registrados.
 
-## 11. Balance v0.2 (simulación con bots)
+## 14. Balance v0.3 (simulación con bots)
 
-Día 1 (`node tests/simulate.mjs 40`):
+Día 1 (`node tests/simulate.mjs 20`): completo ~10 fallas (≈4 por minijuego), cumplimiento ~99–101%, rangos S/A; exprés ~6 fallas (≈2,4 por minijuego).
 
-| Modo | Fallas/turno | Colapsos/turno | Cumplimiento | Rangos típicos |
-|---|---|---|---|---|
-| Completo (6–12 líneas) | ~10 | ~0,6–1 | ~98% | S / A |
-| Exprés (2–5 líneas) | ~6 | ~0–0,1 | ~98% | S / A |
+Partidas (`node tests/simulate.mjs runs 20`, el bot gasta el oficio entre días): completo ~6–7 días, exprés ~9–10 (con el medio oficial a partir de la mitad de la partida). Oficio: ~330–370 por día.
 
-Partidas (`node tests/simulate.mjs runs 10`): el día 1 es accesible y la dificultad sube hasta el despido. En completo ~6 días (4 a 8), en exprés ~7 (2 a 10). En una planta grande cada falla pesa poco sobre la producción total, por eso la presión la pone la rampa de días y no el día suelto.
+## 15. Roadmap
 
-## 12. Roadmap
-
-- **v0.1:** un turno jugable, planta procedural, fallas, amontonamiento, combate, interceptaciones, informe, récord local.
-- **v0.2 (actual):** partida roguelike por días con planta sorpresa, despido con F, máquinas y cintas modulares, plantas de 2 a 12 líneas, cámara con scroll, minimapa y presentación del día.
-- **Próximo:** sprites finales (PixelLab / MagicPixel), música (SunoBoard) y SFX reales, más fallas por etapa, balance con playtest.
-- **v0.3:** progresión entre turnos (experiencia, herramientas, reputación), tienda del pañol, eventos especiales (auditoría, visita del gerente, corte de luz).
-- **v0.4:** modo historia ("Killing The Supervisor"): el supervisor como jefe final, días de la semana, sindicato.
-- **Ideas sueltas:** minijuegos de reparación por tipo de falla, compañero ayudante, modo noche con el supervisor durmiendo, Compras ("ese repuesto no está aprobado"), Limpieza ("piso mojado").
+- **v0.1:** un turno jugable, planta procedural, fallas, amontonamiento, combate, informe.
+- **v0.2:** partida roguelike por días con planta sorpresa, máquinas modulares, cámara y minimapa.
+- **v0.3 (actual):** pantalla adaptable, cargas y transiciones, técnico propio con clases y pinta, progresión estilo Souls con vestuario y árbol, minijuegos por desgaste con presión tipo Undertale, medio oficial y muchos más diálogos.
+- **Próximo:** sprites finales (PixelLab / MagicPixel), música (SunoBoard) y SFX reales, más minijuegos (ladder, atornillar en estrella), eventos especiales (auditoría, visita del gerente, corte de luz), balance con playtest.

@@ -49,6 +49,7 @@ export const characterDefs = {
   calidad: { head: 'cofia', face: 'serious', body: 'coat', accessory: 'magnifier', colors: { H: 0xf4f4f4, S: 0x8d5524, E: 0x1b1b26, M: 0x5a3220, C: 0xffffff, V: 0x3fa34d, P: 0xd9dde3, B: 0x5a5a66, A: 0x3fa34d, W: 0xa0e0ff, D: 0xc8ccd4 } },
   seguridad: { head: 'helmet', face: 'serious', body: 'vest', accessory: 'none', colors: { H: 0x2ecc71, S: 0xf1c27d, E: 0x1b1b26, M: 0x9c5a3c, C: 0x7f8c8d, V: 0xff7f11, P: 0x34495e, B: 0x222222, W: 0xfff2a8 } },
   jefe: { head: 'hair', face: 'serious', body: 'tie', accessory: 'phone', colors: { H: 0xbdbdbd, S: 0xf1c27d, E: 0x1b1b26, M: 0x9c5a3c, C: 0x2c2c3a, V: 0xc0392b, P: 0x2c2c3a, B: 0x111111, A: 0x111111 } },
+  medioOficial: { head: 'cap', face: 'smile', body: 'vest', accessory: 'wrench', colors: { H: 0xf28c28, S: 0xf1c27d, E: 0x1b1b26, M: 0x9c5a3c, C: 0x3f4654, V: 0xff7f11, P: 0x2c3e50, B: 0x3b2f2f, A: 0xc3ccd8, W: 0xfff2a8 } },
 };
 
 export const characterSize = { width: 14, height: 18 };

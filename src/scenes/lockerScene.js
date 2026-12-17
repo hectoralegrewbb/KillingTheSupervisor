@@ -133,7 +133,7 @@ export class LockerScene extends Phaser.Scene {
       text = `${perk.label} (${state.cost})`;
       color = palette.yellow;
     } else {
-      text = perk.requires ? `${perk.label} · nv ${perk.requires}` : perk.label;
+      text = perk.requires ? `${perk.label} · nv ${perk.requires}` : `${perk.label} · ${perk.requiresLevelsBought} niveles comprados (${perk.cost})`;
       color = palette.dim;
     }
     this.keep(createTextLink(this, {

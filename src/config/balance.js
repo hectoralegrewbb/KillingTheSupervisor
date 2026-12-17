@@ -181,3 +181,14 @@ export const minigameBalance = {
   invulnerableSeconds: 0.8,
   hitDamage: { pasante: 3, operario: 4, calidad: 5, seguridad: 5, supervisor: 6, jefe: 8 },
 };
+
+// Medio oficial (ventaja del árbol): atiende solo fallas simples, más lento que vos.
+export const helperBalance = {
+  speedFactor: 0.8,
+  maxDifficulty: 2,
+  minutesByDifficulty: { 1: 28, 2: 40 },
+  crowdDelayMinutes: 6,
+  patchChance: 0.45,
+  oficioShare: 0.5,
+  breakMinutes: 20,
+};

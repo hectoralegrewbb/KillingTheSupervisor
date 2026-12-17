@@ -150,7 +150,7 @@ export function randomAppearance(random = Math.random) {
 export function spendGreedy(tech, priorities) {
   let current = tech;
   for (let guard = 0; guard < 200; guard++) {
-    const perkId = Object.keys(perks).find((id) => perkState(current, id).enabled);
+    const perkId = [helperNode.id, ...Object.keys(perks)].find((id) => perkState(current, id).enabled);
     if (perkId) {
       current = buyPerk(current, perkId);
       continue;

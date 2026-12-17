@@ -52,7 +52,7 @@ export class MinimapView {
     return { x: this.layout.world.x + (x - this.origin.x) / this.scale, y: this.layout.world.y + (y - this.origin.y) / this.scale };
   }
 
-  update(seconds, { tech, wanderers }) {
+  update(seconds, { tech, wanderers, helper = null }) {
     if (!this.enabled) return;
     this.timer += seconds;
     if (this.timer < redrawSeconds) return;
@@ -87,6 +87,11 @@ export class MinimapView {
       const point = this.toMini(stain.x, stain.y);
       graphics.fillStyle(palette.yellow, 0.8);
       graphics.fillRect(point.x - 2, point.y - 2, 4, 4);
+    }
+    if (helper) {
+      const point = this.toMini(helper.position.x, helper.position.y);
+      graphics.fillStyle(palette.orange, 1);
+      graphics.fillRect(point.x - 1, point.y - 1, 3, 3);
     }
     const techPoint = this.toMini(tech.position.x, tech.position.y);
     graphics.fillStyle(palette.yellow, 1);

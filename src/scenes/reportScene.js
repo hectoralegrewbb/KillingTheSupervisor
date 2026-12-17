@@ -164,10 +164,10 @@ export class ReportScene extends Phaser.Scene {
     const minutes = stats.minutesBy;
     const entries = [
       [`Producción ${formatThousands(totals.produced)} / ${formatThousands(totals.plan)} paq. (${percent(totals.compliance)})`, totals.compliance >= 0.92 ? palette.green : totals.compliance >= 0.7 ? palette.amber : palette.red],
-      [`Fallas ${incidents.total}: reparadas ${incidents.repaired}, pendientes ${incidents.pending}, parches ${incidents.patches}`, palette.text],
+      [`Fallas ${incidents.total} · reparadas ${incidents.repaired} · pend. ${incidents.pending} · parches ${incidents.patches}`, palette.text],
       [`Interceptaciones ${stats.interceptions} (zafaste ${stats.interceptionsWon}) · colapsos ${stats.collapses}`, palette.muted],
       [`Reparando ${Math.round(minutes.combate)}' · caminando ${Math.round(minutes.caminando)}' · vestuario ${Math.round(minutes.vestuario)}'`, palette.muted],
-      [`Mates ${stats.matesUsed} · minijuegos ${stats.minigames ?? 0} (perfectos ${stats.minigamesPerfect ?? 0})`, palette.muted],
+      [`Mates ${stats.matesUsed} · minijuegos ${stats.minigames ?? 0} (${stats.minigamesPerfect ?? 0} perf.)${stats.helperRepairs ? ` · ayudante ${stats.helperRepairs}` : ''}`, palette.muted],
       [this.describeOficio(), palette.green],
     ];
     let y = rect.y + 6;

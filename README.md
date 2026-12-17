@@ -6,17 +6,15 @@ RPG por turnos absurdo de mantenimiento industrial. Sos el técnico de MTTO de u
 
 ## Cómo se juega
 
-- **Partida nueva:** elegís turno completo (10 min reales, plantas de 6 a 12 líneas) o exprés (5 min, 2 a 5 líneas). La planta es sorpresa: se genera al azar cuando fichás.
-- **Cada día es otra planta** y es más difícil que el anterior. Si terminás un día con rango F, **te despiden** y la partida se termina. Desde el menú podés CONTINUAR la partida guardada.
-- Las máquinas son **modulares** (hornos de 1 a 10 módulos, túneles de frío, cintas de largo variable) y la falla cae en un módulo puntual.
-- Si la planta no entra en pantalla: arrastrá el mapa (o rueda/flechas en PC) y usá el minimapa. La cámara sigue al técnico cuando lo mandás.
-- Tocá una máquina en falla (o la alarma en el panel de la derecha) y el técnico camina solo. En el pasillo te pueden interceptar.
-- **Combate "Reparar bajo presión":** ganás si completás la barra de reparación o si te sacás a todos de encima. Si la paciencia llega a 0, colapsás y perdés 30 minutos en el vestuario.
+- **Partida nueva:** elegís turno completo (10 min reales, plantas de 6 a 12 líneas) o exprés (5 min, 2 a 5 líneas) y armás tu técnico: **oficio** (Electricista, Mecánico, Automatista, Todero o Pasante en modo difícil) y **pinta** (piel, casco, colores, cara, herramienta y nombre).
+- **Cada día es otra planta sorpresa** y es más difícil que el anterior. Si terminás un día con rango F, **te despiden** y se pierde todo. Desde el menú podés CONTINUAR la partida guardada.
+- **Progresión estilo Souls:** reparando y convenciendo ganás *oficio*; en el **vestuario** entre días lo gastás en atributos (Paciencia, Aguante, Eléctrica, Mecánica, Fluidos, Automatización, Labia) y en el árbol de ventajas (técnicas nuevas de combate, pasivas y el **medio oficial**). Si colapsás, el oficio queda tirado donde caíste: volvé a buscarlo antes de la sirena.
+- Tocá una máquina en falla (o su alarma) y el técnico camina solo. En el pasillo te pueden interceptar. Arrastrá el mapa (o rueda/flechas en PC) y usá el minimapa si la planta no entra.
+- **Averías por desgaste → minijuego** (bornera, tester, ajuste fino, cañerías o secuencia de rearme, según el dominio de la falla). Si se juntó gente, hay fases tipo Undertale donde esquivás sus frases arrastrando el casco.
+- **El resto → combate "Reparar bajo presión":** completás la barra de reparación mientras te interrumpen, o te sacás a todos de encima. Si la paciencia llega a 0, colapsás.
 - Cuanto más tiempo está parada una línea, más gente se amontona: el supervisor a los 18′, Calidad o Seguridad a los 40′ y, a los 80′, la falla pasa a **ROTA** y llega el Jefe de Planta.
-- Si falla un silo, paran todas las líneas que alimenta.
-- Al final, el **parte de turno** muestra la producción contra el plan, el estado de cada línea, el puntaje y el rango (S a F).
-
-Durante el combate, tocar la pantalla acelera las animaciones.
+- Al final, el **parte de turno** muestra producción, estado de cada línea, puntaje, rango (S a F) y oficio.
+- Se juega en **horizontal o vertical**, en PC o celular. Durante el combate, tocar la pantalla acelera las animaciones.
 
 ## Correr en local
 
@@ -28,7 +26,7 @@ npx http-server -c-1 -p 8080 .
 python3 -m http.server 8080
 ```
 
-Parámetros de URL para pruebas: `?seed=ABC123&mode=expres&autostart=1` (arranca una partida nueva con esa planta).
+Parámetros de URL para pruebas: `?seed=ABC123&mode=expres&autostart=1` (partida nueva con un todero y esa planta, sin pasar por la creación) y `?fast=1` (transiciones cortas).
 
 ## Tests
 
@@ -37,7 +35,7 @@ node tests/simulate.mjs 40        # 40 turnos sueltos (día 1) por modo y bot
 node tests/simulate.mjs runs 10   # 10 partidas enteras por modo y bot, hasta el despido
 ```
 
-Simula con dos bots (estratega y bruto), valida invariantes (geometría de la planta, rutas, rangos de stats, minutos del turno) y muestra números de balance: fallas por turno, colapsos, cumplimiento, rangos y días aguantados.
+Simula con dos bots (estratega y bruto) que también resuelven minijuegos y gastan el oficio entre días. Valida invariantes (geometría de la planta, rutas, layouts en 16 tamaños de pantalla, pasos de minijuegos, minutos del turno, oficio) y muestra números de balance: fallas, minijuegos, colapsos, cumplimiento, rangos, días aguantados por clase y aporte del medio oficial.
 
 ## Estructura
 
@@ -46,13 +44,15 @@ index.html            entrada (Phaser 3.90 vendorizado en lib/)
 docs/GDD.md           documento de diseño
 src/config/balance.js todos los números del juego
 src/core/             rng con seed, eventos, reloj, storage
-src/data/             planta, fallas, enemigos, acciones, textos
-src/systems/          lógica pura (sin Phaser): generación, layout, rutas,
-                      director de fallas, incidentes, producción, sesión,
-                      combate, efectos, IA, puntaje y partida por días
-src/ui/               paleta, componentes pixel, texturas procedurales, sfx
-src/scenes/           boot, menú, planta (+ vista, HUD, cámara, minimapa,
-                      caminantes), combate (+ vista, menú) e informe
+src/data/             planta, fallas, enemigos, acciones, clases, árbol, diálogos, textos
+src/systems/          lógica pura (sin Phaser): generación, layout, rutas, fallas,
+                      incidentes, producción, sesión, combate, puntaje, partida,
+                      perfil del técnico, minijuegos (reglas) y medio oficial
+src/minigames/        bornera, tester, ajuste, cañerías, rearme y fase de presión
+src/ui/               pantalla adaptable, transiciones, menú de texto, kit pixel,
+                      texturas procedurales, sfx
+src/scenes/           boot, menú, creación, vestuario, planta, combate, minijuego,
+                      informe y capa de transiciones
 tests/simulate.mjs    simulación headless
 ```
 

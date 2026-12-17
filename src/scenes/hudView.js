@@ -20,10 +20,11 @@ const truncate = (text, max) => (text.length > max ? `${text.slice(0, Math.max(1
 const modeLabels = { completo: 'COMPLETO', expres: 'EXPRÉS' };
 
 export class HudView {
-  constructor(scene, session, screenLayout, { onAlarmSelected, onPause }) {
+  constructor(scene, session, screenLayout, { onAlarmSelected, onHelperSelected, onPause }) {
     this.scene = scene;
     this.session = session;
     this.onAlarmSelected = onAlarmSelected;
+    this.onHelperSelected = onHelperSelected;
     this.onPause = onPause;
     this.refreshTimer = 0;
     this.blink = false;
@@ -134,9 +135,15 @@ export class HudView {
       const minutes = this.fixed(scene.add.text(rect.x + rect.width - 8, y + 4, '', textStyle('label')).setOrigin(1, 0).setDepth(85));
       const detail = this.fixed(scene.add.text(rect.x + 8, y + 14, '', textStyle('body', { color: css(palette.muted) })).setDepth(85));
       const zone = this.fixed(scene.add.zone(rect.x + 4, y, entryWidth, entryHeight - 2).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(86));
-      const entry = { y, x: rect.x + 4, width: entryWidth, background, title, minutes, detail, zone, incident: null };
+      // Botón AYU: manda al medio oficial (si lo compraste y la falla es simple).
+      const helperButton = this.fixed(scene.add.text(rect.x + rect.width - 8, y + 15, 'AYU', textStyle('label', { color: css(palette.blue) })).setOrigin(1, 0).setDepth(87).setPadding(4, 3, 4, 3).setVisible(false));
+      helperButton.setInteractive({ useHandCursor: true });
+      const entry = { y, x: rect.x + 4, width: entryWidth, background, title, minutes, detail, zone, helperButton, incident: null };
       zone.on('pointerup', () => {
         if (entry.incident) this.onAlarmSelected?.(entry.incident);
+      });
+      helperButton.on('pointerup', () => {
+        if (entry.incident) this.onHelperSelected?.(entry.incident);
       });
       this.entries.push(entry);
     }
@@ -191,6 +198,7 @@ export class HudView {
         entry.title.setText('');
         entry.minutes.setText('');
         entry.detail.setText('');
+        entry.helperButton.setVisible(false);
         return;
       }
       const downtime = Math.floor(session.now - incident.spawnedAt);
@@ -204,7 +212,17 @@ export class HudView {
       const where = machine.stage === 'silos' ? machine.label : `${machine.lineId} ${stages[machine.stage].short}`;
       entry.title.setText(truncate(where, this.titleChars)).setColor(css(color));
       entry.minutes.setText(`${downtime}'`).setColor(css(color));
-      entry.detail.setText(truncate(incident.broken ? `ROTA · ${incident.name}` : incident.name, this.detailChars));
+      const helper = session.helper;
+      const helperOnIt = helper?.incidentId === incident.id;
+      const canSendHelper = Boolean(helper) && !helperOnIt && helper.canTake(incident);
+      entry.helperButton.setVisible(canSendHelper);
+      if (helperOnIt) {
+        const status = helper.state === 'working' ? `${Math.round(helper.progress * 100)}%` : 'en camino';
+        entry.detail.setText(truncate(`AYUDANTE ${status}`, this.detailChars)).setColor(css(palette.blue));
+      } else {
+        const chars = canSendHelper ? this.detailChars - 5 : this.detailChars;
+        entry.detail.setText(truncate(incident.broken ? `ROTA · ${incident.name}` : incident.name, chars)).setColor(css(palette.muted));
+      }
     });
     const hidden = incidents.length - this.entries.length;
     this.moreText.setText(hidden > 0 ? `+${hidden} MÁS` : '');

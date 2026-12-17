@@ -127,7 +127,13 @@ function simulateShift(seed, modeId, botName, day = 1, tech = null) {
 
   while (!session.isOver) {
     assert(guard++ < 200000, 'loop de turno sin fin');
-    const target = session.incidents.sortedActive()[0];
+    // El bot no le saca la falla al medio oficial (si lo tiene).
+    const active = session.incidents.sortedActive();
+    const target = active.find((incident) => incident.id !== session.helper?.incidentId) ?? active[0];
+    if (target) {
+      session.playerTargetId = target.id;
+      if (session.helper?.incidentId === target.id) session.helper.release(target.id);
+    }
     if (!target) {
       session.advanceMinutes(rate, 'planta');
       overworldSeconds += 1;
@@ -220,6 +226,7 @@ function summarize(modeId, botName, shiftsPerConfig) {
   console.log(`rondas por reparación   ${average(repairFights.map((f) => f.rounds)).toFixed(1)}  (min. de juego ${average(repairFights.map((f) => f.minutes)).toFixed(1)})`);
   console.log(`resultados de combate   ${JSON.stringify(outcomes)}`);
   console.log(`minijuegos por turno    ${average(results.map((r) => r.minigames)).toFixed(1)} (perfectos ${average(results.map((r) => r.report.stats.minigamesPerfect)).toFixed(1)})`);
+  console.log(`arreglos del ayudante   ${average(results.map((r) => r.report.stats.helperRepairs)).toFixed(1)}`);
   console.log(`cumplimiento prom.      ${(average(results.map((r) => r.report.totals.compliance)) * 100).toFixed(1)}%`);
   console.log(`puntaje prom.           ${Math.round(average(results.map((r) => r.report.score)))}`);
   console.log(`rangos                  ${JSON.stringify(ranks)}`);
@@ -239,15 +246,17 @@ function simulateRun(modeId, botName, runIndex, maxDays, classId = classOrder[ru
   const ranks = [];
   let tech = createTech({ name: `Bot ${runIndex}`, classId });
   let oficioEarned = 0;
+  let helperDays = 0;
   for (let day = 1; day <= maxDays; day++) {
     const { report } = simulateShift(`RUN${runIndex}D${day}`, modeId, botName, day, tech);
     ranks.push(report.rank.id);
     assert(report.oficio.pool >= 0 && report.oficio.lost >= 0, 'oficio negativo');
     oficioEarned += report.oficio.earned;
-    if (report.rank.id === 'F') return { days: day, fired: true, ranks, classId, level: totalLevel(tech), perks: tech.perks.length, oficioEarned };
+    if (tech.perks.includes('medioOficial')) helperDays = (helperDays ?? 0) + 1;
+    if (report.rank.id === 'F') return { days: day, fired: true, ranks, classId, level: totalLevel(tech), perks: tech.perks.length, oficioEarned, helperDays: helperDays ?? 0 };
     tech = spendGreedy({ ...tech, oficio: report.oficio.pool + progressionBalance.oficio.rankBonus[report.rank.id] }, classPriorities[classId]);
   }
-  return { days: maxDays, fired: false, ranks, classId, level: totalLevel(tech), perks: tech.perks.length, oficioEarned };
+  return { days: maxDays, fired: false, ranks, classId, level: totalLevel(tech), perks: tech.perks.length, oficioEarned, helperDays: helperDays ?? 0 };
 }
 
 function summarizeRuns(modeId, botName, runCount, maxDays = 14) {
@@ -258,6 +267,7 @@ function summarizeRuns(modeId, botName, runCount, maxDays = 14) {
   console.log(`días aguantados prom.   ${average(days).toFixed(1)} (mín ${Math.min(...days)}, máx ${Math.max(...days)})`);
   console.log(`llegaron al tope        ${runs.filter((run) => !run.fired).length}`);
   console.log(`ejemplo de rangos       ${runs.slice(0, 3).map((run) => run.ranks.join('')).join(' | ')}`);
+  console.log(`días con ayudante      ${average(runs.map((run) => run.helperDays)).toFixed(1)} por partida`);
   for (const classId of classOrder) {
     const ofClass = runs.filter((run) => run.classId === classId);
     if (!ofClass.length) continue;

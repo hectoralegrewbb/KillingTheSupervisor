@@ -13,6 +13,7 @@ import {
   gameMinutesPerRealSecond,
   dayDifficulty,
   progressionBalance,
+  helperBalance,
 } from '../config/balance.js';
 import { generatePlant, describeMachine } from './plantGenerator.js';
 import { FailureDirector } from './failureDirector.js';
@@ -20,6 +21,7 @@ import { IncidentSystem } from './incidentSystem.js';
 import { ProductionSystem } from './productionSystem.js';
 import { buildShiftReport } from './scoreSystem.js';
 import { createTech, deriveStats } from './techProfile.js';
+import { HelperSystem } from './helperSystem.js';
 
 const regenActivities = new Set(['planta', 'caminando']);
 
@@ -62,6 +64,7 @@ export class ShiftSession {
       fights: 0,
       minigames: 0,
       minigamesPerfect: 0,
+      helperRepairs: 0,
       interceptions: 0,
       interceptionsWon: 0,
       enemiesConvinced: 0,
@@ -72,6 +75,9 @@ export class ShiftSession {
     };
     this.lastInterceptAt = -Infinity;
     this.shiftOverEmitted = false;
+    // Falla hacia la que va el técnico (el medio oficial no la toma).
+    this.playerTargetId = null;
+    this.helper = this.techStats.hasHelper ? new HelperSystem(this) : null;
   }
 
   get now() {
@@ -117,6 +123,7 @@ export class ShiftSession {
       remaining -= step;
       this.spawnDueFailures(result);
       this.updateCrowds(result);
+      this.helper?.update(step);
     }
     if (this.isOver && !this.shiftOverEmitted) {
       this.shiftOverEmitted = true;
@@ -161,11 +168,14 @@ export class ShiftSession {
     }
   }
 
-  resolveIncident(incident, { patched = false } = {}) {
+  resolveIncident(incident, { patched = false, byHelper = false } = {}) {
     this.incidents.resolve(incident, this.now, { patched });
     this.stats.repairs++;
+    if (byHelper) this.stats.helperRepairs++;
+    if (this.playerTargetId === incident.id) this.playerTargetId = null;
     const reward = progressionBalance.oficio;
-    this.earnOficio(reward.repairBase + reward.repairPerDifficulty * (incident.difficulty ?? 1) + (patched ? 0 : reward.cleanBonus), 'reparación');
+    const oficio = reward.repairBase + reward.repairPerDifficulty * (incident.difficulty ?? 1) + (patched ? 0 : reward.cleanBonus);
+    this.earnOficio(Math.round(oficio * (byHelper ? helperBalance.oficioShare : 1)), byHelper ? 'medio oficial' : 'reparación');
     if (patched) {
       this.stats.patches++;
       if (this.miscRng.chance(failureBalance.patchRecurrenceChance)) {

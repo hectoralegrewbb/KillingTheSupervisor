@@ -23,6 +23,7 @@ import { Walker } from './walker.js';
 import { CameraController } from './cameraController.js';
 import { MinimapView } from './minimapView.js';
 import { computePlantScreen } from './plantScreenLayout.js';
+import { HelperView } from './helperView.js';
 
 const wandererSpeedFactor = 0.55;
 const chatterEverySeconds = [5, 9];
@@ -50,6 +51,7 @@ export class PlantScene extends Phaser.Scene {
     this.cameraController.setViewport(this.screenLayout.map);
     this.hud = new HudView(this, session, this.screenLayout, {
       onAlarmSelected: (incident) => this.sendTechTo(incident),
+      onHelperSelected: (incident) => this.sendHelperTo(incident),
       onPause: () => this.setPaused(true),
     });
     const techSpeed = techBalance.speedPxPerGameMinute * session.minutesPerRealSecond;
@@ -58,6 +60,7 @@ export class PlantScene extends Phaser.Scene {
     this.wanderPoints = listWanderPoints(this.layout);
     this.wanderers = this.createWanderers(techSpeed * wandererSpeedFactor);
     this.minimap = new MinimapView(this, session, this.layout, this.cameraController, this.screenLayout.minimap);
+    this.helperView = session.helper ? new HelperView(this, session.helper) : null;
 
     this.targetIncidentId = null;
     this.chatterTimer = 3;
@@ -72,6 +75,10 @@ export class PlantScene extends Phaser.Scene {
       session.events.on('incidentSpawned', (incident) => this.onIncidentSpawned(incident)),
       session.events.on('incidentEscalated', (incident) => this.onIncidentEscalated(incident)),
       session.events.on('oficioEarned', ({ amount }) => this.onOficioEarned(amount)),
+      session.events.on('helperAssigned', (incident) => this.onHelperEvent('assigned', { incident })),
+      session.events.on('helperWorking', (payload) => this.onHelperEvent('working', payload)),
+      session.events.on('helperDone', (payload) => this.onHelperEvent('done', payload)),
+      session.events.on('helperReleased', (payload) => this.onHelperEvent('released', payload)),
     ];
     const onHidden = () => {
       if (this.started && !this.inCombat && !this.ended) this.setPaused(true);
@@ -209,7 +216,8 @@ export class PlantScene extends Phaser.Scene {
   update(time, delta) {
     const seconds = Math.min(delta, 100) / 1000;
     this.cameraController.update(seconds);
-    this.minimap.update(seconds, { tech: this.tech, wanderers: this.wanderers });
+    this.minimap.update(seconds, { tech: this.tech, wanderers: this.wanderers, helper: this.session.helper });
+    this.helperView?.sync(seconds);
     if (!this.started) {
       this.plantView.update(seconds);
       return;
@@ -229,6 +237,26 @@ export class PlantScene extends Phaser.Scene {
     this.checkOficioStain();
     if (arrived) this.onTechArrived();
     else this.checkInterception();
+  }
+
+  // ---------- Medio oficial ----------
+
+  onHelperEvent(kind, { incident, crowd = 0, patched = false, reason = '' }) {
+    if (!this.started || this.ended || !incident) return;
+    const where = this.session.describeIncident(incident);
+    if (kind === 'assigned') this.hud.toast(`Medio oficial → ${where}: ${incident.name}.`, palette.blue, 2200);
+    else if (kind === 'working' && crowd > 0) this.hud.toast(`Al medio oficial lo retienen charlando (${crowd}). Va a tardar más.`, palette.blue, 2400);
+    else if (kind === 'done') this.hud.toast(`El medio oficial arregló ${where}${patched ? ' (con cinta aisladora)' : ''}. Se va a tomar unos mates.`, palette.green, 2600);
+    else if (kind === 'released' && reason === 'broken') this.hud.toast(`${where} se rompió más: el medio oficial te la deja a vos.`, palette.purple, 2600);
+  }
+
+  sendHelperTo(incident) {
+    const helper = this.session.helper;
+    if (!helper || !this.started || this.ended) return;
+    if (!helper.assign(incident)) {
+      this.hud.toast(incident.id === this.session.playerTargetId ? 'Ya vas vos para ahí.' : 'Esa es mucho para el medio oficial.', palette.amber, 1800);
+      sfx.play('deny');
+    }
   }
 
   // ---------- Oficio ----------
@@ -327,6 +355,9 @@ export class PlantScene extends Phaser.Scene {
     const servicePoint = incidentServicePoint(this.layout, incident);
     const route = planRoute(this.tech.position, servicePoint, this.layout);
     this.targetIncidentId = incident.id;
+    // Si el medio oficial estaba en esa, te la deja.
+    this.session.playerTargetId = incident.id;
+    this.session.helper?.release(incident.id);
     this.plantView.showTargetMarker(servicePoint);
     this.cameraController.follow(this.tech.sprite);
     if (!route.length) {
@@ -359,6 +390,7 @@ export class PlantScene extends Phaser.Scene {
 
   onCombatComplete(result) {
     this.inCombat = false;
+    this.session.playerTargetId = null;
     this.cameraController.locked = false;
     if (result.outcome === 'collapsed') {
       // El oficio sin gastar queda tirado donde caíste: hay que volver a buscarlo.
