@@ -131,7 +131,16 @@ export function createTextLink(scene, { x, y, text, originX = 0, originY = 0, ki
   label.setInteractive({ useHandCursor: true });
   label.on('pointerover', () => label.setColor(css(hover)));
   label.on('pointerout', () => label.setColor(css(color)));
-  label.on('pointerup', () => {
+  let press = null;
+  label.on('pointerdown', pointer => { press = { id: pointer.id, x: pointer.x, y: pointer.y }; });
+  label.on('pointerout', () => { press = null; });
+  label.on('pointermove', pointer => {
+    if (press && Math.hypot(pointer.x - press.x, pointer.y - press.y) > 7) press = null;
+  });
+  label.on('pointerup', pointer => {
+    const start = press;
+    press = null;
+    if (!start || pointer.id !== start.id || Math.hypot(pointer.x - start.x, pointer.y - start.y) > 7) return;
     sfx.play('click');
     onClick?.(label);
   });

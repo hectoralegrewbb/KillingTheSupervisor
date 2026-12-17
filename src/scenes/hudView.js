@@ -20,12 +20,13 @@ const truncate = (text, max) => (text.length > max ? `${text.slice(0, Math.max(1
 const modeLabels = { completo: 'COMPLETO', expres: 'EXPRÉS' };
 
 export class HudView {
-  constructor(scene, session, screenLayout, { onAlarmSelected, onHelperSelected, onPause }) {
+  constructor(scene, session, screenLayout, { onAlarmSelected, onHelperSelected, onQuiet, onPause }) {
     this.scene = scene;
     this.session = session;
     this.onAlarmSelected = onAlarmSelected;
     this.onHelperSelected = onHelperSelected;
     this.onPause = onPause;
+    this.onQuiet = onQuiet;
     this.refreshTimer = 0;
     this.blink = false;
     this.objects = [];
@@ -148,7 +149,11 @@ export class HudView {
       this.entries.push(entry);
     }
     this.moreText = this.fixed(scene.add.text(rect.x + 8, rect.y + listTop + maxEntries * entryHeight, '', textStyle('label', { color: css(palette.red) })).setDepth(85));
-    this.emptyText = this.fixed(scene.add.text(rect.x + 8, rect.y + listTop + 6, 'Sin alarmas.\nTodo andando.\nSospechoso.', textStyle('body', { color: css(palette.dim), lineSpacing: -2 })).setDepth(85));
+    this.emptyText = this.keep(new PixelButton(scene, {
+      x: rect.x + 5, y: rect.y + listTop + 3, width: rect.width - 10, height: 48,
+      label: 'ACTIVIDADES', sublabel: 'Revisar · Radio · Mate', depth: 88, fixed: true,
+      accent: palette.green, onClick: () => this.onQuiet?.(),
+    }));
   }
 
   drawTechBlock() {

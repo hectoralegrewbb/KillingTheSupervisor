@@ -40,6 +40,7 @@ export function levelCost(tech) {
 
 export function levelUpState(tech, attributeId) {
   const cost = levelCost(tech);
+  if (!attributeOrder.includes(attributeId)) return { enabled: false, cost, reason: 'Atributo inválido.' };
   if ((tech.attributes[attributeId] ?? 0) >= pb.maxAttribute) return { enabled: false, cost, reason: 'Ya está al máximo.' };
   if (tech.oficio < cost) return { enabled: false, cost, reason: `Te faltan ${cost - tech.oficio} de oficio.` };
   return { enabled: true, cost, reason: '' };

@@ -1,5 +1,4 @@
-// Sonidos 8-bit generados con WebAudio (sin archivos) + vibración en Android.
-// Placeholder hasta tener SFX reales.
+import { mixer } from './mixer.js';
 
 const storageKey = 'kts.muted';
 let audioContext = null;
@@ -17,7 +16,12 @@ function ensureContext() {
   if (audioContext) return audioContext;
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return null;
-  audioContext = new AudioContextClass();
+  try {
+    audioContext = new AudioContextClass();
+    mixer.init(audioContext, muted);
+  } catch {
+    audioContext = null;
+  }
   return audioContext;
 }
 
@@ -32,7 +36,7 @@ function tone({ frequency, endFrequency = frequency, duration = 0.1, type = 'squ
   oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), start + duration);
   gain.gain.setValueAtTime(volume, start);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-  oscillator.connect(gain).connect(context.destination);
+  oscillator.connect(gain).connect(mixer.output());
   oscillator.start(start);
   oscillator.stop(start + duration + 0.02);
 }
@@ -49,11 +53,18 @@ function noise({ duration = 0.08, volume = 0.04, delay = 0 }) {
   source.buffer = buffer;
   gain.gain.setValueAtTime(volume, start);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-  source.connect(gain).connect(context.destination);
+  source.connect(gain).connect(mixer.output());
   source.start(start);
 }
 
 const presets = {
+  step: () => noise({ volume: 0.009, duration: 0.05 }),
+  air: () => noise({ volume: 0.03, duration: 0.36 }),
+  pour: () => {
+    noise({ volume: 0.012, duration: 0.42 });
+    for (let i = 0; i < 6; i++) tone({ frequency: 350 + i * 54, endFrequency: 510 + i * 54, volume: 0.02, duration: 0.068, delay: i * 0.065, type: 'sine' });
+  },
+  reverse: () => [0, 0.3].forEach(delay => tone({ frequency: 790, duration: 0.12, volume: 0.015, type: 'sine', delay })),
   click: () => tone({ frequency: 660, duration: 0.04, volume: 0.04 }),
   deny: () => tone({ frequency: 180, endFrequency: 120, duration: 0.12, type: 'sawtooth', volume: 0.04 }),
   alarm: () => {
@@ -92,10 +103,12 @@ const presets = {
 export const sfx = {
   unlock() {
     const context = ensureContext();
-    if (context?.state === 'suspended') context.resume();
+    if (context?.state === 'suspended') context.resume().catch(() => {});
+    mixer.preload();
   },
   play(name) {
     try {
+      mixer.effect(name);
       presets[name]?.();
     } catch {
       // El audio nunca debe romper el juego.
@@ -106,6 +119,7 @@ export const sfx = {
   },
   setMuted(value) {
     muted = value;
+    mixer.mute(value);
     try {
       localStorage.setItem(storageKey, value ? '1' : '0');
     } catch {

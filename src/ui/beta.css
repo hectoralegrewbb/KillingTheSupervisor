@@ -25,3 +25,11 @@
   .kts[open],.kts .new { animation:kts-in .2s ease-out }
   @keyframes kts-in { from { opacity:0;  } }
 }
+.kts input[type=range] { display:block; width:100%; min-height:40px; accent-color:#ffcf44; touch-action:none }
+.kts .thermal { display:grid; grid-template-columns:repeat(4,1fr); gap:5px }
+.kts .thermal button { min-height:54px; margin:0; padding:4px }
+.kts .signals button { display:flex; align-items:center; gap:14px; white-space:pre; justify-content:center }
+.kts .signals span { display:flex; gap:2px; align-items:center; flex:1; height:34px }
+.kts .signals i { background:#6ce9a8; flex:1 }
+.kts .meter { position:relative; margin:24px 6px; height:24px; background:linear-gradient(to right,#853946 51%,#319961 51% 81%,#853946 81%); border:2px solid #707b94 }
+.kts .meter i { position:absolute; top:-6px; height:36px; width:4px; background:white; box-shadow:0 0 0 1px black }

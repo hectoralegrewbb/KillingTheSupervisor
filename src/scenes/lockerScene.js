@@ -21,6 +21,7 @@ export class LockerScene extends Phaser.Scene {
 
   init(data) {
     this.run = data.run;
+    this.changed = null;
     this.message = data.message ?? 'Gastá tu oficio. Los niveles se pierden si te despiden.';
     this.messageColor = data.messageColor ?? palette.muted;
     this.starting = false;
@@ -94,27 +95,33 @@ export class LockerScene extends Phaser.Scene {
   drawAttributeRows(rect) {
     const { portrait } = this.screen;
     const tech = this.run.tech;
-    const rowHeight = portrait ? 50 : 34;
+    const rowHeight = portrait ? 62 : 52;
     attributeOrder.forEach((id, index) => {
       const y = rect.y + index * rowHeight;
       const attribute = attributes[id];
       const level = tech.attributes[id];
+      const active = this.changed === id;
+      if (active) this.keep(this.add.rectangle(rect.x - 4, y - 5, rect.width + 8, rowHeight - 2, 0x183929).setOrigin(0));
+      const gauge = this.keep(this.add.graphics());
+      for (let n = 0; n < 20; n++) {
+        gauge.fillStyle(n < level ? attribute.color : palette.border).fillRect(rect.x + 8 * n, y + 12, 6, 3);
+      }
       const state = levelUpState(tech, id);
       this.keep(this.add.text(rect.x, y, attribute.label.toUpperCase(), textStyle('label', { color: css(attribute.color) })));
-      this.keep(this.add.text(rect.x + 124, y, String(level), textStyle('label', { color: css(palette.text) })));
-      const effectX = portrait ? rect.x : rect.x + 146;
-      const effectY = portrait ? y + 12 : y - 3;
+      this.keep(this.add.text(rect.x + 124, y, String(level) + (active ? ' +1' : ''), textStyle('label', { color: css(active ? palette.green : palette.text) })));
+      const effectX = rect.x;
+      const effectY = y + 16;
       this.keep(this.add.text(effectX, effectY, attributeEffectText(tech, id), textStyle('body', { color: css(palette.muted) })));
       this.keep(createTextLink(this, {
         x: rect.x + rect.width,
         y: y - 6,
         originX: 1,
-        text: `SUBIR ${state.cost}`,
+        text: '+ SUBIR',
         color: state.enabled ? palette.green : palette.dim,
         hover: state.enabled ? palette.yellow : palette.dim,
         onClick: () => this.tryLevelUp(id),
       }));
-      const chipY = portrait ? y + 28 : y + 13;
+      const chipY = y + 34;
       (perksByBranch[id] ?? []).forEach((perk, perkIndex) => this.drawPerkChip(perk, rect.x + perkIndex * Math.round(rect.width / 2), chipY));
     });
     const helperY = rect.y + attributeOrder.length * rowHeight + 2;
@@ -194,11 +201,13 @@ export class LockerScene extends Phaser.Scene {
   }
 
   tryLevelUp(attributeId) {
+    this.changed = null;
     const state = levelUpState(this.run.tech, attributeId);
     if (!state.enabled) {
       sfx.play('deny');
       this.setMessage(state.reason, palette.amber);
     } else {
+      this.changed = attributeId;
       this.run.tech = levelUp(this.run.tech, attributeId);
       saveRun(this.run);
       sfx.play('heal');
@@ -208,6 +217,7 @@ export class LockerScene extends Phaser.Scene {
   }
 
   tryBuyPerk(perk) {
+    this.changed = null;
     const state = perkState(this.run.tech, perk.id);
     if (!state.enabled) {
       sfx.play('deny');

@@ -14,6 +14,9 @@ const definitions = [
   ['supervisors', '¿Ya está?', 'Convencé a 20 supervisores.', 20, true],
   ['mate', 'El mate es mi combustible', 'Agotá los mates del turno.', 1, true],
   ['early', 'No era mi turno', 'Colapsá antes del minuto 30.', 1, true],
+  ['prev', 'Antes de que pare', 'Completá tu primera inspección.'],
+  ['team', 'Buena onda', 'Ganá la confianza de tres sectores en un turno.'],
+  ['share', 'De mano en mano', 'Compartí un mate en el taller.'],
   ['fired', 'RR. HH. quiere hablar con vos', 'Conseguí tu primer despido.', 1, true],
 ];
 
@@ -51,6 +54,7 @@ export class MedalBook {
       changed = true;
     }
     const conditions = {
+      prev: this.session.quiet.protectedUntil.size > 0, team: this.session.quiet.trust.size >= 3, share: this.session.quiet.shared,
       shift: !!report, running: !!report && report.totals.running === report.lines.length,
       tape: !!report && tech.items.cinta === this.initialTape,
       first: this.data.pallets > 0, plan: report?.totals.compliance > 1.05,
@@ -75,7 +79,7 @@ export class MedalBook {
   reset() {
     this.data = { dates: {}, pallets: 0, clean: 0, supervisors: 0 };
     this.earned = [];
-    this.ignored = { early: this.session.stats.earlyCollapse, mate: this.session.tech.items.mate === 0 };
+    this.ignored = { prev: this.session.quiet.protectedUntil.size > 0, team: this.session.quiet.trust.size >= 3, share: this.session.quiet.shared, early: this.session.stats.earlyCollapse, mate: this.session.tech.items.mate === 0 };
     this.save();
   }
 

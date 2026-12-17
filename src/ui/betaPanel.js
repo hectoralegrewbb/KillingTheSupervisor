@@ -1,8 +1,8 @@
 import { readJson, writeJson } from '../core/storage.js';
-export const version = '0.2.0';
+export const version = '0.3.0';
 const tutorialKey = 'kts.guide.v1';
 
-function element(parent, tag, text, style = '') {
+export function element(parent, tag, text, style = '') {
   const node = document.createElement(tag);
   node.className = style;
   node.textContent = text;
@@ -10,7 +10,7 @@ function element(parent, tag, text, style = '') {
   return node;
 }
 
-function panel(scene, title, closeText, onClose) {
+export function panel(scene, title, closeText, onClose) {
   const dialog = element(document.body, 'dialog', '', 'kts');
   dialog.setAttribute('aria-label', title);
   // Evitar que Phaser procese el mismo gesto y vuelva a enfocar el canvas.
@@ -42,7 +42,7 @@ export function guide(scene, start) {
     start();
   });
   for (const [label, text] of [
-    ['01  ·  Elegí una alarma', 'Tocá una falla para caminar hasta la máquina. Arrastrá el mapa para explorar.'],
+    ['01  ·  Elegí una alarma', 'Tocá una falla para caminar hasta la máquina. Sin alarmas, tocá ACTIVIDADES para revisar equipos, hablar o cebar mate.'],
     ['02  ·  Recuperá la línea', 'Repará, convencé a quienes te frenan o resolvé el minijuego. Cuidá la paciencia y el foco.'],
     ['03  ·  Cumplí el plan', 'Cada 6 cajas sale un pallet. El retiro muestra puntos de producción. En pausa podés ver objetivos y medallas.'],
   ]) {

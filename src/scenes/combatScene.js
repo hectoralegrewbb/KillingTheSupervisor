@@ -1,3 +1,4 @@
+import { mixer } from '../ui/mixer.js';
 // Escena de combate (overlay sobre la planta pausada). Conecta CombatSystem
 // (lógica) con CombatView (animaciones) y CombatMenu (input). Mientras dura, el
 // cambio de tamaño de pantalla queda en espera (se aplica al volver a la planta).
@@ -24,6 +25,7 @@ export class CombatScene extends Phaser.Scene {
   }
 
   create() {
+    mixer.setState('combat');
     holdResize(this);
     const incident = this.incidentId ? this.session.incidents.byId(this.incidentId) : null;
     const layout = computeCombatLayout(this.scale.width, this.scale.height);

@@ -1,3 +1,4 @@
+import { mixer } from '../ui/mixer.js';
 // Menú principal estilo retro, sin recuadros: CONTINUAR la partida en curso (pasa
 // por el vestuario) o PARTIDA NUEVA eligiendo la duración del turno y armando el
 // técnico (la planta es sorpresa: se genera al fichar). Si cambia el tamaño de
@@ -37,6 +38,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    mixer.setState('menu');
     this.screen = screenInfo(this);
     this.metrics = this.screen.portrait ? this.portraitMetrics(this.screen.height) : { titleY: 22, beltY: 100, charY: 92, charX: 56, subtitleKind: 'bodyLarge', menuTop: 118 };
     this.items = [];

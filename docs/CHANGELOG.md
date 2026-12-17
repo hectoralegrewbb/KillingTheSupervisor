@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 0.3.0 · Turno de guardia · 2026-12-17
+
+- Vestuario con costo global visible una sola vez, indicador del atributo mejorado y cancelación de toques al arrastrar.
+- Música dinámica, ambiente industrial y efectos. La mezcla baja durante las alarmas. El navegador carga los siete MP3 locales al habilitar audio. Fuentes y licencia en assets/audio/CREDITS.md.
+- Actividades con la planta en marcha. Hasta cuatro inspecciones de +10 oficio por turno. Durante 90 minutos del juego el equipo tiene un peso relativo de 0,45 al sortear fallas. Se mantiene el calendario de incidentes.
+- Radio, confianza y hasta dos mates de taller por turno, descontados del inventario al tomar o compartir. Una alarma cierra el panel. Estado en memoria de la sesión hasta terminar el turno. El oficio usa el guardado habitual de partida.
+- La mezcla se lee de kts.mix.v1 en localStorage y se restablece desde Audio. Tres medallas guardan su fecha en kts.medals.v1 hasta reiniciarlas. Borrar los datos del sitio elimina ambos registros. Sin envío al servidor.
+
 ## 0.2.0 · Beta pública · 2026-12-17
 
 - La planta muestra ocho productos según etapa, con envoltorios y cajas identificables. Seis cajas de 40 paquetes forman un pallet de 24 puntos de producción. Los retiros acumulados durante un combate se agrupan. El parte incluye también el remanente y conserva la fórmula anterior.

@@ -1,3 +1,5 @@
+import { mixer } from '../ui/mixer.js';
+import { openQuiet, closeQuiet, openAudio } from '../ui/quietPanel.js';
 import { MedalBook } from '../systems/medals.js';
 import { guide, openBook, version } from '../ui/betaPanel.js';
 // Escena principal del día: presentación de la planta sorpresa, reloj del turno,
@@ -46,6 +48,9 @@ export class PlantScene extends Phaser.Scene {
   create() {
     const session = this.session;
     generatePlayerTexture(this, session.techProfile.appearance, appearanceOptions);
+    this.quietDialog = null;
+    this.soundTimer = 0;
+    this.stepTimer = 0;
     this.book = new MedalBook(session);
     this.medalTimer = 0;
     this.layout = computeLayout(session.plant);
@@ -58,6 +63,7 @@ export class PlantScene extends Phaser.Scene {
       onAlarmSelected: (incident) => this.sendTechTo(incident),
       onHelperSelected: (incident) => this.sendHelperTo(incident),
       onPause: () => this.setPaused(true),
+      onQuiet: () => openQuiet(this),
     });
     const techSpeed = techBalance.speedPxPerGameMinute * session.minutesPerRealSecond;
     this.tech = new Walker(this, { textureKey: playerTextureKey, position: this.layout.taller.servicePoint, speedPxPerSecond: techSpeed * session.techStats.walkMult });
@@ -65,6 +71,14 @@ export class PlantScene extends Phaser.Scene {
     this.wanderPoints = listWanderPoints(this.layout);
     this.wanderers = this.createWanderers(techSpeed * wandererSpeedFactor);
     this.minimap = new MinimapView(this, session, this.layout, this.cameraController, this.screenLayout.minimap);
+    const workshop = this.layout.taller;
+    this.add.zone(workshop.x, workshop.y, workshop.width, workshop.height).setOrigin(0).setDepth(7)
+      .setInteractive({ useHandCursor: true }).on('pointerup', () => openQuiet(this, null, 'mate'));
+    for (const person of this.wanderers) {
+      person.walker.sprite.setInteractive({ useHandCursor: true }).on('pointerup', () => {
+        if (session.quiet.available) openQuiet(this, null, person.archetypeId);
+      });
+    }
     this.helperView = session.helper ? new HelperView(this, session.helper) : null;
 
     this.plantView.onStainClick = () => {
@@ -181,6 +195,7 @@ export class PlantScene extends Phaser.Scene {
       buttons: [
         { label: 'SEGUIR', accent: palette.green, onClick: () => this.setPaused(false) },
         { label: 'OBJETIVOS Y MEDALLAS', onClick: () => openBook(this, this.book) },
+        { label: 'AUDIO', onClick: () => openAudio(this) },
         { label: 'REPORTAR ERROR', onClick: () => openBook(this, this.book, null, 'feedback') },
         { label: 'SALIR AL MENÚ', accent: palette.red, onClick: () => this.exitToMenu() },
       ],
@@ -222,6 +237,7 @@ export class PlantScene extends Phaser.Scene {
   startShift() {
     this.clearOverlay();
     this.started = true;
+    mixer.setState('plant', 1);
     this.cameraController.locked = false;
     sfx.unlock();
     this.hud.toast(this.wanderRng.pick(shiftStartLines), palette.yellow, 2600);
@@ -245,6 +261,17 @@ export class PlantScene extends Phaser.Scene {
       this.endShift();
       return;
     }
+    this.soundTimer -= seconds;
+    if (this.soundTimer <= 0) {
+      this.soundTimer = 0.25;
+      const rect = this.cameraController.visibleWorldRect;
+      const rows = this.layout.rows.filter(row => row.beltY > rect.y && row.beltY < rect.y + rect.height && row.endX > rect.x);
+      const running = rows.filter(row => session.lineState(row.lineId) === 'running').length;
+      const count = session.incidents.active.length;
+      mixer.setState(count >= 3 ? 'crisis' : count ? 'fail' : 'plant', running / Math.max(1, rows.length));
+    }
+    this.stepTimer -= seconds;
+    if (this.tech.isMoving && this.stepTimer <= 0) { this.stepTimer = 0.31; sfx.play('step'); }
     const arrived = this.tech.update(seconds);
     this.updateWanderers(seconds);
     this.updateChatter(seconds);
@@ -368,6 +395,7 @@ export class PlantScene extends Phaser.Scene {
     if (!this.canCommand()) return;
     const incident = this.session.incidents.byMachine(machineId);
     if (incident) this.sendTechTo(incident);
+    else if (this.session.quiet.available) openQuiet(this, this.session.plant.machineById.get(machineId));
     else this.plantView.showMachineInfo(machineId);
   }
 
@@ -397,6 +425,7 @@ export class PlantScene extends Phaser.Scene {
 
   // Las averías por desgaste se resuelven con minijuego; el resto, peleando.
   startCombat({ incident = null, interceptArchetypeId = null }) {
+    closeQuiet(this);
     this.inCombat = true;
     this.cameraController.locked = true;
     const minigame = resolutionFor(incident) === 'minigame';
@@ -434,6 +463,7 @@ export class PlantScene extends Phaser.Scene {
   }
 
   onIncidentSpawned(incident) {
+    closeQuiet(this);
     if (!this.started || this.inCombat || this.ended) return;
     const where = this.session.describeIncident(incident);
     const color = incident.lineIds.length > 1 ? palette.red : palette.amber;
@@ -473,6 +503,8 @@ export class PlantScene extends Phaser.Scene {
   setPaused(paused) {
     if (this.ended || !this.started) return;
     this.paused = paused;
+    if (paused) { closeQuiet(this); mixer.setState('pause'); }
+    this.soundTimer = 0;
     this.cameraController.locked = paused;
     if (paused) { this.updateMedals(); this.showOverlay('pause'); }
     else this.clearOverlay();
@@ -484,7 +516,9 @@ export class PlantScene extends Phaser.Scene {
 
   endShift() {
     if (this.ended) return;
+    closeQuiet(this);
     this.ended = true;
+    mixer.setState('pause');
     this.plantView.dispatch.update(0, true);
     this.cameraController.locked = true;
     sfx.play('siren');

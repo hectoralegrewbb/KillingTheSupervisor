@@ -1,3 +1,4 @@
+import { mixer } from '../ui/mixer.js';
 import { openBook } from '../ui/betaPanel.js';
 // Parte de turno: estado por línea, resumen, desglose de puntaje y rango. Cierra el
 // día de la partida: con F te despiden (fin de la partida); si no, sigue el día
@@ -35,6 +36,7 @@ export class ReportScene extends Phaser.Scene {
   }
 
   create() {
+    mixer.setState('menu');
     const report = this.report;
     const firstTime = !this.applied;
     if (firstTime) {

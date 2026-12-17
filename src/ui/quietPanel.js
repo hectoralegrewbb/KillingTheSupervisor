@@ -1,0 +1,243 @@
+import { panel, element } from './betaPanel.js';
+import { mixer } from './mixer.js';
+import { sfx } from './sfx.js';
+import { inspections } from '../systems/quietShift.js';
+import { enemyArchetypes } from '../data/enemies.js';
+
+const lines = {
+  operario: ['¿Escuchás ese golpeteo? Cuando viene el jefe se calla.', '¿Dónde lo escuchaste?', 'Arranca del lado de la transmisión. Mirá la vibración.'],
+  calidad: ['Tengo un paquete con más aire que galletitas.', '¿Guardaste una muestra?', 'Sí, y marqué el lote. Revisemos los sensores.'],
+  supervisor: ['¿Ya terminaste lo que todavía no te pedí?', 'Pasame la prioridad del turno.', 'Primero empaque. Y después vemos lo de ayer.'],
+  seguridad: ['Quiero que vuelvas a casa con todos los dedos.', 'Hacemos la inspección desde el monitor.', 'Así sí. Nada de meter mano en marcha.'],
+  pasante: ['¿El PLC también se arregla apagando y prendiendo?', 'Primero miremos el diagnóstico.', '¡Mirá! Hay una entrada que no cambia nunca.'],
+  jefe: ['¿Para qué pagamos mantenimiento si no se rompe nada?', 'Justamente para eso.', 'Bueno, anotá que fue idea mía.'],
+  helper: ['¿Me dejás una para revisar?', 'Dame una mano con la ronda.', 'Te marqué un equipo pendiente. Lo miramos juntos.'],
+};
+const name = role => enemyArchetypes[role]?.name ?? 'Medio oficial';
+const button = (root, title, fn) => {
+  const item = element(root, 'button', title);
+  item.type = 'button';
+  item.onclick = fn;
+  return item;
+};
+
+export function openAudio(scene) {
+  const root = panel(scene, 'SONIDO', 'Volver');
+  function show() {
+    root.replaceChildren();
+    button(root, sfx.isMuted() ? 'Activar sonido' : 'Silenciar todo', () => {
+      sfx.unlock();
+      sfx.setMuted(!sfx.isMuted());
+      show();
+    });
+    for (const [id, title] of Object.entries({ music: 'Música', ambience: 'Ambiente', effects: 'Efectos y alarmas' })) {
+      const label = element(root, 'label', '');
+      const range = element(root, 'input', '');
+      range.type = 'range';
+      range.id = 'vol-' + id;
+      label.htmlFor = range.id;
+      range.value = mixer.levels()[id];
+      const refresh = () => { label.textContent = title + ' · ' + range.value + '%'; };
+      refresh();
+      range.oninput = () => { mixer.set(id, range.valueAsNumber); refresh(); };
+      range.onchange = () => sfx.play('tick');
+    }
+    button(root, 'Restablecer volúmenes', () => { mixer.reset(); show(); });
+    element(root, 'small', 'Empacotatron · Fupi / Factory Ambiance · yd / Mechanical Sounds · Brian MacIntosh · CC0');
+  }
+  show();
+}
+
+export function closeQuiet(scene) {
+  const dialog = scene.quietDialog;
+  if (dialog?.open) dialog.close();
+  scene.quietDialog = null;
+}
+
+// El panel no pausa la planta. Los eventos de la sesión pueden cerrarlo sin consumir recursos.
+export function openQuiet(scene, selected = null, role = null) {
+  const session = scene.session;
+  const q = session.quiet;
+  if (!scene.canCommand() || !q.available || scene.quietDialog) return;
+  const root = panel(scene, 'EN PLANTA', 'Volver', () => {
+    if (scene.quietDialog === dialog) scene.quietDialog = null;
+  });
+  const dialog = root.closest('dialog');
+  scene.quietDialog = dialog;
+  const roles = Object.keys(lines).filter(id => id !== 'helper' || session.helper);
+  const machines = session.plant.machines;
+  const valid = () => dialog.open && q.available && !scene.paused && !scene.inCombat;
+  const page = title => {
+    root.replaceChildren();
+    dialog.scrollTop = 0;
+    element(root, 'h3', title);
+  };
+  const done = (text, success = true) => {
+    closeQuiet(scene);
+    scene.hud.toast(text, success ? 0x66db92 : 0xffc665, 2300);
+    sfx.play(success ? 'ready' : 'deny');
+    scene.updateMedals();
+  };
+  const back = () => button(root, '← Actividades', home);
+  function home() {
+    page('SIN ALARMAS');
+    element(root, 'small', 'El reloj sigue corriendo. Una alarma corta la actividad sin consumir recursos.');
+    button(root, 'Inspección preventiva · ' + q.protectedUntil.size + '/4', list);
+    button(root, 'Hablar por radio · ' + q.trust.size + ' de confianza', radio);
+    button(root, 'Cebar mate · ' + session.tech.items.mate + ' disponibles', mate);
+  }
+  function list() {
+    page('ELEGÍ UNA INSPECCIÓN');
+    if (q.protectedUntil.size >= 4) element(root, 'p', 'Ronda completa. Mañana seguimos.');
+    for (const [type, title] of Object.entries(inspections)) {
+      const machine = machines.find(m => q.type(m) === type && q.canInspect(m));
+      if (machine) button(root, title + ' · ' + (machine.lineId ?? 'Silos') + ' / ' + machine.label, () => inspect(machine));
+    }
+    back();
+  }
+  function radio() {
+    page('RADIO · PERSONAL');
+    element(root, 'small', 'La confianza reduce en un punto el daño que causa ese compañero durante el turno.');
+    for (const id of roles) button(root, name(id) + (q.trust.has(id) ? ' · ✓' : ''), () => talk(id));
+    back();
+  }
+  function talk(id) {
+    if (!roles.includes(id)) return;
+    sfx.play('radio');
+    page(name(id).toUpperCase());
+    const [prompt, reply, answer] = lines[id];
+    element(root, 'p', prompt, 'row');
+    button(root, reply, () => {
+      if (!valid()) return;
+      const first = q.talk(id);
+      page(name(id).toUpperCase());
+      element(root, 'p', answer, 'row');
+      element(root, 'p', first ? '+1 confianza · Hasta la sirena' : 'Ya confía en vos', 'row done');
+      const suggested = { operario: 'vibracion', calidad: 'sensores', pasante: 'sensores' }[id];
+      const machine = machines.filter(m => q.canInspect(m) && (!suggested || q.type(m) === suggested)
+        && (id !== 'supervisor' || m.stage === 'empaque')).sort((a, b) => b.modules - a.modules)[0];
+      if (machine) button(root, 'Revisar ' + (machine.lineId ?? 'silos') + ' · ' + machine.label, () => inspect(machine));
+      back();
+    });
+    button(root, 'Ahora no, después te llamo.', home);
+  }
+
+  function inspect(machine) {
+    const type = q.type(machine);
+    page((machine.lineId ?? 'SILOS') + ' · ' + machine.name);
+    if (machine.lineId) {
+      const line = session.plant.lineById.get(machine.lineId);
+      element(root, 'small', line.productName + ' · ' + line.rate + ' paq/min · ' + machine.modules + ' módulos');
+    }
+    if (q.canInspect(machine)) {
+      element(root, 'p', 'Acierto · +10 oficio y menor riesgo por 90 min de turno.');
+      button(root, 'Iniciar · ' + inspections[type], () => challenge(machine, type));
+    } else {
+      const left = Math.ceil((q.protectedUntil.get(machine.id) ?? 0) - session.now);
+      element(root, 'p', left > 0 ? 'Riesgo reducido · ' + left + ' min' : q.protectedUntil.has(machine.id) ? 'Inspección ya completada.' : 'Ronda completa por hoy.');
+    }
+    back();
+  }
+  function meter(label, callback) {
+    const area = element(root, 'div', '', 'meter');
+    const cursor = element(area, 'i', '');
+    let value = 0;
+    const start = performance.now();
+    function tick(now) {
+      if (!dialog.open || !cursor.isConnected) return;
+      value = Math.abs(((now - start) / 1800 + 1) % 2 - 1);
+      cursor.style.left = value * 100 + '%';
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+    button(root, label, () => {
+      if (valid()) callback(value >= 0.51 && value <= 0.81);
+    });
+  }
+
+  function challenge(machine, type) {
+    if (!valid() || !q.canInspect(machine)) return;
+    page(inspections[type].toUpperCase());
+    const finish = ok => {
+      if (!valid()) return;
+      if (q.inspect(machine, ok)) {
+        sfx.play(type === 'lubricacion' ? 'air' : 'tool');
+        done('Inspección OK · +10 oficio · Menor riesgo 90 min');
+      } else done('Lectura incorrecta. Podés volver a intentar.', false);
+    };
+    if (type === 'lubricacion') {
+      element(root, 'p', 'Lubricador automático · Detené la dosis en la zona verde.');
+      meter('Cortar dosificación', finish);
+      return;
+    }
+    const hint = {
+      termografia: 'Tocá el punto más caliente de la imagen térmica.',
+      vibracion: 'Identificá el rodamiento con un pico de vibración.',
+      sensores: 'En esta secuencia alternada un sensor repite una señal. ¿Cuál?',
+    };
+    element(root, 'p', hint[type]);
+    const heat = type === 'termografia';
+    const count = heat ? 12 : 4;
+    const fault = q.rng.int(0, count - 1);
+    const grid = element(root, 'div', '', heat ? 'thermal' : 'signals');
+    for (let i = 0; i < count; i++) {
+      const bad = i === fault;
+      const level = bad ? q.rng.int(78, 91) : q.rng.int(32, 57);
+      const cell = button(grid, '', () => finish(bad));
+      if (heat) {
+        cell.textContent = level + '°';
+        cell.style.background = 'hsl(' + Math.max(0, 310 - 3.7 * level) + ' 72% 34%)';
+      } else if (type === 'sensores') {
+        const at = q.rng.int(2, 6);
+        cell.textContent = 'S' + (i + 1) + '   ' + Array.from({ length: 9 }, (_, k) => (k + i + Number(bad && k >= at)) % 2).join(' ');
+      } else {
+        cell.textContent = 'R' + (i + 1);
+        const wave = element(cell, 'span', '');
+        const spike = q.rng.int(7, 17);
+        for (let j = 0; j < 24; j++) {
+          const bar = element(wave, 'i', '');
+          bar.style.height = (bad && j === spike ? 34 : q.rng.int(3, 15)) + 'px';
+        }
+        cell.setAttribute('aria-label', cell.textContent + (bad ? ' pico alto' : ' estable'));
+      }
+    }
+  }
+
+  function mate() {
+    page('TALLER · EL TERMO');
+    if (q.mates >= 2 || !session.tech.items.mate) {
+      element(root, 'p', 'Sin rondas disponibles. Máximo dos mates de taller por turno.');
+      back();
+      return;
+    }
+    element(root, 'p', 'Prepará la yerba y frená el agua en verde. Perfecto +25 de paciencia, lavado +7. Gasta un mate al tomar o compartir.');
+    button(root, 'Preparar la yerba', () => {
+      page('CEBANDO · FRENÁ EN VERDE');
+      sfx.play('pour');
+      meter('Dejar de cebar', good => {
+        page(good ? 'MATE PERFECTO' : 'MATE LAVADO');
+        const drink = person => {
+          if (!valid()) return;
+          const result = q.drink(good, person);
+          if (!result) return;
+          const message = '+' + result.healed + ' paciencia' + (person ? ' · Confianza con ' + name(person) : '');
+          if (!result.visit) return done(message);
+          page('SUPERVISOR');
+          element(root, 'p', '—¿Otra vez tomando mate?');
+          button(root, 'Estoy esperando el diagnóstico.', () => done(message));
+          button(root, 'Te guardé uno para después.', () => { q.talk('supervisor'); done(message + ' · Buena onda'); });
+        };
+        button(root, 'Tomar mate', () => drink(null));
+        button(root, 'Compartir con un compañero', () => {
+          page('¿A QUIÉN LE PASÁS EL MATE?');
+          for (const id of roles) button(root, name(id) + (q.trust.has(id) ? ' · ✓' : ''), () => drink(id));
+        });
+      });
+    });
+    back();
+  }
+  if (selected) inspect(selected);
+  else if (role === 'mate') mate();
+  else if (role) talk(role);
+  else home();
+}
