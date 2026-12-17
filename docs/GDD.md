@@ -175,7 +175,7 @@ Dos ventajas por atributo: con 7, una técnica de combate (menú TÉCNICAS) o un
 ## 10. Minijuegos (v0.3)
 
 - **Regla:** las averías por **desgaste** no tienen culpable → minijuego (vos contra la máquina). Negligencia, sabotaje, presión y papeles → pelea.
-- **Por dominio:** eléctrica → bornera (código de colores L1 marrón, L2 negro, L3 gris, N celeste, PE verde-amarillo) o tester (borne flojo por tensión); mecánica → ajuste fino (frenar la aguja en la zona verde, estilo Undertale); fluidos → cañerías (girar caños del compresor al cilindro); automatización → secuencia de rearme (repetir el HMI en la botonera) o tester.
+- **Por dominio:** eléctrica → bornera (código de colores argentino AEA: L1 marrón, L2 negro, L3 rojo, N celeste, PE verde-amarillo) o tester (borne flojo por tensión); mecánica → ajuste fino (frenar la aguja en la zona verde, estilo Undertale); fluidos → cañerías (girar caños del compresor al cilindro); automatización → secuencia de rearme (repetir el HMI en la botonera) o tester.
 - **Presión tipo Undertale:** cada persona que se juntó, salvo el operario de la línea, suma una fase de 4,5 s: hay que esquivar sus frases ("¿CUÁNTO FALTA?", "HISOPADO", "REUNIÓN") arrastrando el casco. Cada golpe baja paciencia según quién sea.
 - **Resultado:** puntaje 0–1 → minutos de reparación (16/22/30 según dificultad, hasta +80% si sale mal, ×1,4 si estaba rota). Con menos de 35% queda **emparchada**; con 90% o más, +15 de oficio.
 

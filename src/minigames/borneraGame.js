@@ -1,5 +1,5 @@
 // Bornera (eléctrica): conectar cada cable a su borne con el código de colores
-// (marrón L1, negro L2, gris L3, celeste N, verde-amarillo PE). Se toca el cable
+// argentino (AEA): marrón L1/R, negro L2/S, rojo L3/T, celeste N, verde-amarillo PE. Se toca el cable
 // y después el borne. Un error tira chispas, descuenta tiempo y suma un error.
 import { palette, textStyle, css } from '../ui/theme.js';
 import { sfx } from '../ui/sfx.js';
@@ -8,7 +8,7 @@ import { MinigameBase, clamp, shuffle } from './minigameKit.js';
 const wireDefs = [
   { id: 'L1', color: 0x8b5a2b },
   { id: 'L2', color: 0x2c2c3a },
-  { id: 'L3', color: 0x9aa3b8 },
+  { id: 'L3', color: 0xc63a3a },
   { id: 'N', color: 0x6ed3ff },
   { id: 'PE', color: 0x3ecf6e, stripe: 0xf2c230 },
 ];
@@ -40,7 +40,7 @@ export class BorneraGame extends MinigameBase {
     this.cables = this.keep(scene.add.graphics().setDepth(8));
     this.wireViews = this.wires.map((wire, index) => this.drawWire(wire, top + index * this.rowGap + this.rowGap / 2));
     this.terminalViews = this.terminals.map((wire, index) => this.drawTerminal(wire, top + index * this.rowGap + this.rowGap / 2));
-    this.label(area.x + area.width / 2, area.y + area.height - 14, 'marrón L1 · negro L2 · gris L3 · celeste N · verde-amarillo PE', 'body', palette.muted);
+    this.label(area.x + area.width / 2, area.y + area.height - 14, 'marrón L1 · negro L2 · rojo L3 · celeste N · verde-amarillo PE', 'body', palette.muted);
   }
 
   drawWire(wire, y) {
