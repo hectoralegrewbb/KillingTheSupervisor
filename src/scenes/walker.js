@@ -1,7 +1,8 @@
 // Personaje que camina por una ruta de pasillos (técnico y los que deambulan).
 // Los tramos son siempre horizontales o verticales.
 
-const frameSeconds = 0.16;
+import { reducedMotion } from '../ui/screen.js';
+const stride = [0, 3, 1, 4];
 
 export class Walker {
   constructor(scene, { textureKey, position, speedPxPerSecond }) {
@@ -24,6 +25,8 @@ export class Walker {
   }
 
   setRoute(points) {
+    this.frameTimer = this.frame = 0;
+    this.sprite.setFrame(0);
     this.route = points.map((point) => ({ x: point.x, y: point.y }));
   }
 
@@ -36,7 +39,10 @@ export class Walker {
 
   // Devuelve true si llegó al final de la ruta en este frame.
   update(seconds) {
-    if (!this.route.length) return false;
+    if (!this.route.length) {
+      this.sprite.setFrame(!reducedMotion() && this.scene.time.now % 3200 < 130 ? 2 : 0);
+      return false;
+    }
     let distance = this.speed * seconds;
     while (distance > 0 && this.route.length) {
       const target = this.route[0];
@@ -55,11 +61,12 @@ export class Walker {
         distance = 0;
       }
     }
+    const frameSeconds = Math.min(0.19, Math.max(0.075, 8 / this.speed));
     this.frameTimer += seconds;
     if (this.frameTimer >= frameSeconds) {
-      this.frameTimer = 0;
-      this.frame = 1 - this.frame;
-      this.sprite.setFrame(this.frame);
+      this.frame = (this.frame + Math.floor(this.frameTimer / frameSeconds)) % stride.length;
+      this.frameTimer %= frameSeconds;
+      this.sprite.setFrame(stride[this.frame]);
     }
     this.syncSprite();
     if (!this.route.length) {

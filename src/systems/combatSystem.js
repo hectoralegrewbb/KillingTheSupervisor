@@ -132,7 +132,7 @@ export class CombatSystem {
     if (this.checkOutcome(events)) return events;
 
     this.player.focus = Math.min(this.stats.maxFocus, this.player.focus + this.stats.focusPerRound);
-    events.push({ type: 'focus', value: this.player.focus });
+    events.push({ type: 'focus', statuses: Object.keys(this.player.statuses), value: this.player.focus });
     if (this.round >= combatBalance.maxRounds) {
       for (const enemy of this.activeEnemies()) {
         enemy.gone = true;
@@ -162,6 +162,7 @@ export class CombatSystem {
     const events = [{
       type: 'playerAction',
       actionId,
+      focus: this.player.focus,
       label: action.fullName,
       text: this.rng.pick(action.lines),
       targetSlot: target ? target.slot : null,
@@ -194,7 +195,7 @@ export class CombatSystem {
       if (!move) continue;
       enemy.useCount[move.id] = (enemy.useCount[move.id] ?? 0) + 1;
       if (move.once) enemy.usedOnce.add(move.id);
-      events.push({ type: 'enemyMove', slot: enemy.slot, name: move.name, quote: this.rng.pick(move.quotes) });
+      events.push({ type: 'enemyMove', intent: move.effects[0]?.stat ?? move.effects[0]?.type, actor: enemy.archetype.name, archetypeId: enemy.archetypeId, slot: enemy.slot, name: move.name, quote: this.rng.pick(move.quotes) });
       for (const effect of move.effects) {
         const handler = enemyEffectHandlers[effect.type];
         if (handler) events.push(...handler(this, effect, enemy, move));
@@ -283,7 +284,7 @@ export class CombatSystem {
     const before = this.incident.progress;
     this.incident.progress = Math.max(0, Math.min(this.incident.required, before + amount));
     return {
-      type: 'repair',
+      type: 'repair', broken: this.incident.broken,
       amount: this.incident.progress - before,
       progress: this.incident.progress,
       required: this.incident.required,
@@ -311,6 +312,7 @@ export class CombatSystem {
   hurtPlayer(stat, amount) {
     if (stat === 'patience') {
       const tech = this.session.tech;
+      const before = tech.patience;
       tech.patience = Math.max(0, tech.patience - amount);
       // Segundo aire (árbol, Aguante 10): una vez por turno no colapsás.
       if (tech.patience <= 0 && this.stats.secondWind && !tech.secondWindUsed) {
@@ -318,8 +320,9 @@ export class CombatSystem {
         tech.patience = 1;
         this.pendingSecondWind = true;
       }
-      return { type: 'playerHurt', stat, amount, value: tech.patience };
+      return { type: 'playerHurt', stat, amount: before - tech.patience, value: tech.patience };
     }
+    amount = Math.min(amount, this.player.focus);
     this.player.focus = Math.max(0, this.player.focus - amount);
     return { type: 'playerHurt', stat: 'focus', amount, value: this.player.focus };
   }
@@ -384,7 +387,7 @@ export class CombatSystem {
       usedOnce: new Set(),
     };
     const quotes = intercept ? archetype.interceptLines : archetype.introLines;
-    return { type: 'enemyJoined', slot, archetypeId, quote: this.rng.pick(quotes), text: `Llegó: ${archetype.title}.` };
+    return { type: 'enemyJoined', hp: maxHp, slot, archetypeId, quote: this.rng.pick(quotes), text: `Llegó: ${archetype.title}.` };
   }
 
   syncCrowd() {

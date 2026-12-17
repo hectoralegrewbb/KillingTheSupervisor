@@ -26,6 +26,29 @@ export class CombatMenu {
     this.onInfo = onInfo;
     this.view = view;
     this.buttons = [];
+    const keyboard = scene.input.keyboard;
+    const handled = new WeakSet();
+    const handle = event => {
+      if (handled.has(event)) return;
+      handled.add(event);
+      if (event.repeat || !this.buttons.length || scene.playing || scene.finished) return;
+      const key = event.key;
+      if (key === 'Escape') { this.show(); return; }
+      const entries = this.targets ?? this.buttons;
+      const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: this.targets ? -1 : -2, ArrowDown: this.targets ? 1 : 2 }[key];
+      if (typeof delta === 'number') {
+        this.cursor = (this.cursor + delta + entries.length * 2) % entries.length;
+        if (this.targets) this.targets.forEach((enemy, i) => this.view.enemyViews[enemy.slot].sprite.setTint(i === this.cursor ? 0xffcc44 : 0xffffff));
+        else this.buttons.forEach((btn, i) => btn.setSelected(i === this.cursor));
+      } else if (key === 'Enter' || key === ' ') {
+        if (this.targets) return this.pickTarget(entries[this.cursor].slot);
+        const btn = entries[this.cursor];
+        if (btn.enabled) btn.onClick();
+        else btn.onDisabledClick?.();
+      }
+    };
+    keyboard?.on('keydown', handle);
+    scene.events.once('shutdown', () => keyboard?.off('keydown', handle));
     createPanel(scene, area.x, area.y, area.width, area.height, { fill: palette.bgDeep });
     this.caption = scene.add.text(area.x + 8, area.y + 5, '', textStyle('label', { color: css(palette.muted) }));
     // En una interceptación no hay nada que reparar: EXPLICAR ocupa ese lugar.
@@ -36,6 +59,8 @@ export class CombatMenu {
   }
 
   clear() {
+    this.targets = null;
+    this.cursor = 0;
     this.buttons.forEach((button) => button.destroy());
     this.buttons = [];
     this.view.disableTargeting();
@@ -121,9 +146,19 @@ export class CombatMenu {
       accent: palette.muted,
       onClick: () => this.render('main'),
     }));
-    this.view.enableTargeting(present.map((enemy) => enemy.slot), (slot) => {
+    this.targets = present;
+    this.pickTarget = (slot) => {
       this.hide();
       this.onAction(actionId, slot);
+    };
+    this.view.enableTargeting(present.map(enemy => enemy.slot), this.pickTarget);
+    const effect = playerActions[actionId].effects.find(e => e.vs || e.chanceBy);
+    present.forEach(({ slot, archetypeId }, i) => {
+      const view = this.view.enemyViews[slot];
+      view.sprite.setTint(i ? 0xffffff : 0xffcc44);
+      if (!effect) return;
+      view.previousStatus = view.status.text;
+      view.status.setText(effect.vs ? '×' + (effect.vs[archetypeId] ?? 1) : Math.round(100 * (effect.chanceBy[archetypeId] ?? 0.5)) + '%');
     });
   }
 

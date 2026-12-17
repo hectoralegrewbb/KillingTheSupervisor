@@ -37,13 +37,17 @@ export class CombatScene extends Phaser.Scene {
     });
     this.playing = false;
     this.fastForward = false;
+    this.time.timeScale = this.tweens.timeScale = 1 / this.speedFactor();
     this.finished = false;
     this.alive = true;
     this.events.once('shutdown', () => {
       this.alive = false;
     });
     this.input.on('pointerdown', () => {
-      if (this.playing) this.fastForward = true;
+      if (this.playing) {
+        this.fastForward = true;
+        this.time.timeScale = this.tweens.timeScale = 1 / this.speedFactor();
+      }
     });
     this.runEvents(this.combat.begin());
   }
@@ -59,11 +63,12 @@ export class CombatScene extends Phaser.Scene {
     for (const event of events) {
       // Ojo: durante create() la escena todavía no está "activa", por eso se usa un flag propio.
       if (!this.alive) return;
-      await this.view.playEvent(event, this.speedFactor());
+      await this.view.playEvent(event, 1);
     }
     if (!this.alive) return;
     this.playing = false;
     this.fastForward = false;
+    this.time.timeScale = this.tweens.timeScale = 1 / this.speedFactor();
     if (this.combat.outcome) this.finish();
     else this.menu.show();
   }

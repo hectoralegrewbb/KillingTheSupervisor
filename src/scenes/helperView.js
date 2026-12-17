@@ -35,7 +35,7 @@ export class HelperView {
         this.sprite.setFrame(this.frame);
       }
     } else {
-      this.sprite.setFrame(0);
+      this.sprite.setFrame(state === 'break' ? 9 : state === 'working' && this.scene.time.now % 600 < 350 ? 5 : 0);
     }
     this.bar.clear();
     if (state === 'working') {

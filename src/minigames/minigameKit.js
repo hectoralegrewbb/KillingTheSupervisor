@@ -1,5 +1,6 @@
 // Piezas comunes de los minijuegos: registro de objetos para destruir todo junto,
 // barra de tiempo, cartel de acierto y entrada por toque/clic o teclado.
+import { createRng } from '../core/rng.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { PixelBar, floatText } from '../ui/uiKit.js';
 
@@ -17,6 +18,7 @@ export function shuffle(list) {
 export class MinigameBase {
   constructor(scene, { area, difficulty, skill, round, onDone }) {
     this.scene = scene;
+    this.rng = createRng([scene.session.seed, scene.incidentId, scene.gameId, scene.stepIndex, round].join(':'));
     this.area = area;
     this.difficulty = difficulty;
     this.skill = skill;
@@ -81,7 +83,7 @@ export class MinigameBase {
   destroy() {
     this.listeners.forEach(([emitter, eventName, handler]) => emitter.off(eventName, handler));
     this.listeners = [];
-    this.objects.forEach((object) => object.destroy());
+    this.objects.forEach((object) => { this.scene.tweens.killTweensOf(object); object.destroy(); });
     this.objects = [];
   }
 }

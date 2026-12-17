@@ -66,6 +66,10 @@ const presets = {
     tone({ frequency: 220, endFrequency: 80, duration: 0.12, volume: 0.05 });
   },
   hurt: () => tone({ frequency: 320, endFrequency: 110, duration: 0.16, type: 'sawtooth', volume: 0.05 }),
+  restart: () => {
+    noise({ volume: 0.018, duration: 0.16 });
+    tone({ frequency: 65, endFrequency: 175, type: 'triangle', volume: 0.04, duration: 0.34 });
+  },
   repair: () => tone({ frequency: 420, endFrequency: 840, duration: 0.12, type: 'triangle', volume: 0.07 }),
   heal: () => tone({ frequency: 520, endFrequency: 780, duration: 0.2, type: 'sine', volume: 0.07 }),
   radio: () => {

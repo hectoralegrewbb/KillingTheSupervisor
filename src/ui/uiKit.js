@@ -1,3 +1,4 @@
+import { reducedMotion } from './screen.js';
 // Componentes de UI pixel: panel, botón, barra, texto flotante, globo de diálogo,
 // toasts y tarjeta centrada (intro, pausa, avisos).
 import { palette, textStyle, css } from './theme.js';
@@ -73,6 +74,7 @@ export class PixelButton {
         this.onDisabledClick?.();
       }
     });
+    for (const text of [this.labelText, this.subText]) text.setScale(Math.min(1, (width - 8) / Math.max(1, text.width)));
     this.redraw();
   }
 
@@ -153,6 +155,8 @@ export class PixelBar {
   setValue(value, max, { animate = true, color } = {}) {
     const target = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
     if (color !== undefined) this.color = color;
+    if (!animate && this.ratio === target && this.lastColor === this.color && !this.scene.tweens.isTweening(this)) return this;
+    this.lastColor = this.color;
     this.scene.tweens.killTweensOf(this);
     if (animate) {
       this.scene.tweens.add({ targets: this, ratio: target, duration: 260, ease: 'Quad.easeOut', onUpdate: () => this.redraw() });
@@ -207,7 +211,7 @@ export function floatText(scene, x, y, text, color = palette.text, { kind = 'lab
   label.setShadow(1, 1, '#000000', 0, false, true);
   scene.tweens.add({
     targets: label,
-    y: y - rise,
+    y: reducedMotion() ? y : y - rise,
     alpha: { from: 1, to: 0 },
     duration,
     ease: 'Cubic.easeOut',
@@ -238,6 +242,7 @@ export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 150
   container.setAlpha(0);
   scene.tweens.add({ targets: container, alpha: 1, y: container.y - 2, duration: 120 });
   scene.time.delayedCall(duration, () => {
+    if (!container.active) return;
     scene.tweens.add({ targets: container, alpha: 0, duration: 200, onComplete: () => container.destroy() });
   });
   return container;

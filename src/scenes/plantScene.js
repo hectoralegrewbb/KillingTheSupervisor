@@ -11,6 +11,7 @@ import { appearanceOptions } from '../data/techClasses.js';
 import { wandererPool } from '../data/enemies.js';
 import { shiftStartLines, shiftEndLines } from '../data/flavor.js';
 import { plantChatter, techIdleLines } from '../data/dialogues.js';
+import { reducedMotion } from '../ui/screen.js';
 import { palette } from '../ui/theme.js';
 import { createCardOverlay, floatText, speechBubble } from '../ui/uiKit.js';
 import { generatePlayerTexture, playerTextureKey } from '../ui/pixelArt.js';
@@ -62,6 +63,15 @@ export class PlantScene extends Phaser.Scene {
     this.minimap = new MinimapView(this, session, this.layout, this.cameraController, this.screenLayout.minimap);
     this.helperView = session.helper ? new HelperView(this, session.helper) : null;
 
+    this.plantView.onStainClick = () => {
+      const stain = session.oficio.stain;
+      if (!stain || !this.canCommand()) return;
+      session.playerTargetId = this.targetIncidentId = null;
+      this.tech.setRoute(planRoute(this.tech.position, stain, this.layout));
+      this.cameraController.follow(this.tech.sprite);
+      this.plantView.showTargetMarker(stain);
+      this.checkOficioStain();
+    };
     this.targetIncidentId = null;
     this.chatterTimer = 3;
     this.started = false;
@@ -188,7 +198,7 @@ export class PlantScene extends Phaser.Scene {
   showIntro() {
     this.cameraController.locked = true;
     this.showOverlay('intro');
-    if (!this.cameraController.enabled) return;
+    if (!this.cameraController.enabled || reducedMotion()) return;
     // Paneo de revelación: arranca en la otra punta y vuelve al taller cuando se
     // termina la pantalla de carga (si no, se haría a escondidas debajo).
     this.cameraController.jumpToFarEnd();
@@ -252,7 +262,7 @@ export class PlantScene extends Phaser.Scene {
 
   sendHelperTo(incident) {
     const helper = this.session.helper;
-    if (!helper || !this.started || this.ended) return;
+    if (!helper || !this.canCommand()) return;
     if (!helper.assign(incident)) {
       this.hud.toast(incident.id === this.session.playerTargetId ? 'Ya vas vos para ahí.' : 'Esa es mucho para el medio oficial.', palette.amber, 1800);
       sfx.play('deny');
@@ -360,17 +370,18 @@ export class PlantScene extends Phaser.Scene {
     this.session.helper?.release(incident.id);
     this.plantView.showTargetMarker(servicePoint);
     this.cameraController.follow(this.tech.sprite);
+    this.tech.setRoute(route);
     if (!route.length) {
       this.onTechArrived();
       return;
     }
-    this.tech.setRoute(route);
   }
 
   onTechArrived() {
     const incident = this.targetIncidentId ? this.session.incidents.byId(this.targetIncidentId) : null;
     this.targetIncidentId = null;
     if (incident) this.startCombat({ incident });
+    else this.session.playerTargetId = null;
   }
 
   // Las averías por desgaste se resuelven con minijuego; el resto, peleando.
@@ -390,7 +401,8 @@ export class PlantScene extends Phaser.Scene {
 
   onCombatComplete(result) {
     this.inCombat = false;
-    this.session.playerTargetId = null;
+    const resumeRoute = result.intercept && result.outcome !== 'collapsed' && !this.session.isOver;
+    this.session.playerTargetId = resumeRoute ? this.targetIncidentId : null;
     this.cameraController.locked = false;
     if (result.outcome === 'collapsed') {
       // El oficio sin gastar queda tirado donde caíste: hay que volver a buscarlo.
@@ -417,7 +429,7 @@ export class PlantScene extends Phaser.Scene {
     this.hud.toast(`¡FALLA! ${where}: ${incident.name}\n${incident.causeText}`, color, 3000);
     sfx.play('alarm');
     haptic([60, 40, 60]);
-    this.cameras.main.shake(120, 0.002);
+    if (!reducedMotion()) this.cameras.main.shake(120, 0.002);
   }
 
   onIncidentEscalated(incident) {

@@ -1,3 +1,4 @@
+import { reducedMotion } from '../ui/screen.js';
 // Cañerías (fluidos): girar los caños (toque = 90°) hasta llevar el aire del
 // compresor al cilindro. El camino se genera al azar y el resto de las piezas
 // confunde. Cuando conecta, el aire corre por el circuito.
@@ -21,7 +22,7 @@ const rotateMask = (mask, times = 1) => {
   for (let index = 0; index < times % 4; index++) result = ((result << 1) | (result >> 3)) & 15;
   return result;
 };
-const randomPiece = () => (Math.random() < 0.5 ? N | S : N | E);
+const randomPiece = (rng) => (rng.next() < 0.5 ? N | S : N | E);
 
 export class CaneriasGame extends MinigameBase {
   static id = 'canerias';
@@ -56,12 +57,12 @@ export class CaneriasGame extends MinigameBase {
   // Camino al azar de izquierda a derecha y piezas con rotación aleatoria.
   buildPuzzle() {
     const { cols, rows } = this;
-    this.sourceRow = Math.floor(Math.random() * rows);
-    this.targetRow = Math.floor(Math.random() * rows);
+    this.sourceRow = Math.floor(this.rng.next() * rows);
+    this.targetRow = Math.floor(this.rng.next() * rows);
     const path = [];
     let row = this.sourceRow;
     for (let col = 0; col < cols; col++) {
-      const goal = col === cols - 1 ? this.targetRow : Math.floor(Math.random() * rows);
+      const goal = col === cols - 1 ? this.targetRow : Math.floor(this.rng.next() * rows);
       path.push({ col, row });
       while (row !== goal) {
         row += goal > row ? 1 : -1;
@@ -70,7 +71,7 @@ export class CaneriasGame extends MinigameBase {
     }
     this.pathLength = path.length;
     this.path = path;
-    this.masks = Array.from({ length: rows }, () => Array.from({ length: cols }, randomPiece));
+    this.masks = Array.from({ length: rows }, () => Array.from({ length: cols }, () => randomPiece(this.rng)));
     path.forEach((cell, index) => {
       const previous = path[index - 1];
       const next = path[index + 1];
@@ -80,7 +81,7 @@ export class CaneriasGame extends MinigameBase {
       cell.solution = from | to;
     });
     do {
-      this.masks = this.masks.map((line) => line.map((mask) => rotateMask(mask, Math.floor(Math.random() * 4))));
+      this.masks = this.masks.map((line) => line.map((mask) => rotateMask(mask, Math.floor(this.rng.next() * 4))));
     } while (this.connectedCells().solved);
   }
 
@@ -166,6 +167,17 @@ export class CaneriasGame extends MinigameBase {
     const { solved, reached } = this.connectedCells();
     this.redraw(solved ? reached : null);
     if (solved) {
+      const cells = [...reached];
+      const flow = this.keep(this.scene.add.graphics().setDepth(11));
+      cells.forEach((key, i) => {
+        const [cx, cy] = key.split(',').map(Number);
+        this.scene.time.delayedCall(reducedMotion() ? 0 : 600 * i / cells.length, () => {
+          if (flow.active) flow.fillStyle(0xc4f2ff).fillCircle(this.left + (cx + 0.5) * this.cell, this.top + (cy + 0.5) * this.cell, 3);
+        });
+      });
+      const rod = this.keep(this.scene.add.rectangle(this.left + this.cols * this.cell + 38, this.top + (this.targetRow + 0.5) * this.cell, 4, 5, palette.green).setOrigin(0, 0.5).setDepth(12));
+      if (reducedMotion()) rod.setScale(4, 1);
+      else this.scene.tweens.add({ targets: rod, scaleX: 4, delay: 590, duration: 210 });
       sfx.play('win');
       this.pop(this.left + (this.cols * this.cell) / 2, this.top - 6, '¡LLEGA EL AIRE!', palette.green);
       this.complete(0.5 + 0.5 * this.timeFraction(), 0, 900);
@@ -174,7 +186,7 @@ export class CaneriasGame extends MinigameBase {
 
   update(seconds) {
     if (this.tickTimer(seconds) > 0 || this.finished) return;
-    this.pop(this.left + (this.cols * this.cell) / 2, this.top - 6, 'A LO BRUTO: CAMBIASTE LAS VÁLVULAS', palette.amber);
+    this.pop(this.left + (this.cols * this.cell) / 2, this.top - 6, 'CAMBIO DE VÁLVULAS', palette.amber);
     this.complete(0.3, 1, 1000);
   }
 }

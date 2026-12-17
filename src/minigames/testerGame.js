@@ -21,7 +21,7 @@ export class TesterGame extends MinigameBase {
     const { area, difficulty, skill } = this;
     this.cols = 5;
     this.rows = difficulty >= 3 ? 4 : 3;
-    this.fault = { col: Math.floor(Math.random() * this.cols), row: Math.floor(Math.random() * this.rows) };
+    this.fault = { col: Math.floor(this.rng.next() * this.cols), row: Math.floor(this.rng.next() * this.rows) };
     this.probes = clamp(Math.round(3 + 2 * skill) - (difficulty - 1), 3, 7);
     this.used = 0;
     const cellWidth = Math.min(64, Math.floor((area.width - 40) / this.cols));
@@ -30,6 +30,8 @@ export class TesterGame extends MinigameBase {
     const left = area.x + (area.width - gridWidth) / 2;
     const top = Math.round(area.y + 24 + (area.height - 24 - cellHeight * this.rows) / 2);
     this.probesText = this.label(area.x + area.width - 12, area.y + 18, '', 'label', palette.yellow, [1, 0]);
+    this.meter = this.label(area.x + 18, area.y + 20, 'DC  -- V', 'label', palette.green, [0, 0.5]);
+    this.probe = this.keep(scene.add.graphics().setDepth(15));
     this.points = [];
     for (let row = 0; row < this.rows; row++) {
       for (let col = 0; col < this.cols; col++) {
@@ -50,7 +52,7 @@ export class TesterGame extends MinigameBase {
     graphics.fillCircle(x, y, 7);
     graphics.fillStyle(palette.bgDeep, 1);
     graphics.fillRect(x - 4, y - 1, 8, 2);
-    this.keep(scene.add.text(x, y + 12, `X${number}`, textStyle('body', { color: css(palette.dim) })).setOrigin(0.5, 0).setDepth(10));
+    this.keep(scene.add.text(x, y + 9, `X${number}`, textStyle('label', { color: css(palette.muted) })).setOrigin(0.5, 0).setDepth(10));
     const zone = this.keep(scene.add.zone(x - 18, y - 18, 36, 36).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(12));
     const point = { col, row, x, y, measured: false };
     zone.on('pointerup', () => this.measure(point));
@@ -68,7 +70,11 @@ export class TesterGame extends MinigameBase {
     this.refreshProbes();
     const distance = Math.abs(point.col - this.fault.col) + Math.abs(point.row - this.fault.row);
     const volts = Math.min(24, distance * 6);
-    this.label(point.x, point.y - 16, `${volts}V`, 'label', readingColors[Math.min(4, distance)]);
+    this.meter.setText('DC  ' + volts + ' V').setColor(css(readingColors[Math.min(4, distance)]));
+    this.probe.clear().lineStyle(2, palette.red).lineBetween(point.x, point.y, point.x + 12, point.y - 12);
+    this.probe.lineStyle(3, palette.text).lineBetween(point.x, point.y, point.x + 4, point.y - 4);
+    const value = this.label(point.x, point.y - 14, `${volts}V`, 'label', readingColors[Math.min(4, distance)]);
+    this.scene.tweens.add({ targets: value, alpha: { from: 0.3, to: 1 }, duration: 180 });
     if (distance === 0) {
       sfx.play('win');
       this.pop(point.x, point.y - 30, '¡AHÍ ESTÁ!', palette.green);

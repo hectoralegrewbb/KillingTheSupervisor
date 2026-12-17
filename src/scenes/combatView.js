@@ -1,6 +1,7 @@
 // Vista del combate: escenario, técnico, máquina, enemigos, barras y log.
 // Cada evento de CombatSystem tiene su animación; playEvent devuelve una promesa.
 // Todas las posiciones salen de combatLayout (horizontal o vertical).
+import { reducedMotion } from '../ui/screen.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { PixelBar, createPanel, floatText, speechBubble, wait, drawPanel } from '../ui/uiKit.js';
 import { sfx, haptic } from '../ui/sfx.js';
@@ -40,8 +41,12 @@ export class CombatView {
     this.drawPlayer();
     this.drawMachine();
     this.drawLogBox();
+    this.displayStats = { patience: this.session.tech.patience, focus: combat.player.focus, statuses: [] };
     this.refreshPlayerStats(false);
 
+    this.scene.time.addEvent({ delay: 3000, loop: true, callback: () => {
+      if (!this.scene.playing && !this.scene.finished && !reducedMotion()) this.pose(this.techSprite, 2, 120);
+    } });
     this.handlers = {
       enemyJoined: this.playEnemyJoined,
       playerAction: this.playPlayerAction,
@@ -63,6 +68,14 @@ export class CombatView {
       end: this.playEnd,
       invalid: this.playInvalid,
     };
+  }
+
+  pose(sprite, frame, duration) {
+    sprite.poseTimer?.remove();
+    sprite.setFrame(frame);
+    sprite.poseTimer = this.scene.time.delayedCall(duration, () => {
+      if (sprite.active) sprite.setFrame(0);
+    });
   }
 
   async playEvent(event, speed) {
@@ -153,7 +166,7 @@ export class CombatView {
       const shown = this.machineImages.length;
       const failingIndex = machine.modules <= 1 ? 0 : Math.round(((this.incident.moduleIndex ?? 0) / (machine.modules - 1)) * (shown - 1));
       const failing = this.machineImages[failingIndex];
-      this.scene.tweens.add({ targets: failing, alpha: 0.55, duration: 260, yoyo: true, repeat: -1 });
+      if (!reducedMotion()) this.scene.tweens.add({ targets: failing, alpha: 0.55, duration: 260, yoyo: true, repeat: -1 });
     }
     this.machineGroup.add(this.machineImages);
     if (this.incident.broken) this.tintMachine(0xc58cff);
@@ -219,25 +232,24 @@ export class CombatView {
   }
 
   refreshPlayerStats(animate = true) {
-    const patience = Math.round(this.session.tech.patience);
-    const focus = Math.round(this.combat.player.focus);
+    const patience = Math.round(this.displayStats.patience);
+    const focus = Math.round(this.displayStats.focus);
     const patienceColor = patience > 60 ? palette.green : patience > 30 ? palette.amber : palette.red;
     this.patienceLabel.setText(`PACIENCIA ${patience}`);
     this.patienceBar.setValue(patience, this.session.tech.maxPatience, { animate, color: patienceColor });
     this.focusLabel.setText(`FOCO ${focus}`);
     this.focusBar.setValue(focus, this.combat.stats.maxFocus, { animate });
-    const statuses = Object.keys(this.combat.player.statuses)
-      .filter((status) => this.combat.hasPlayerStatus(status))
+    const statuses = this.displayStats.statuses
       .map((status) => statusInfo[status]?.label ?? status);
     this.statusText.setText(statuses.join(' · '));
   }
 
   updateRepair(progress, required, animate = true) {
     if (!this.incident) return;
-    const broken = this.incident.broken;
+    const broken = this.displayBroken ?? this.incident.broken;
     this.repairBar.setValue(progress, required, { animate, color: broken ? palette.purple : palette.green });
     this.repairText.setText(`${Math.round(progress)}/${required}`);
-    this.repairLabel.setText(broken ? 'REPARACIÓN·ROTA' : 'REPARACIÓN').setColor(css(broken ? palette.purple : palette.green));
+    this.repairLabel.setText(broken ? 'ROTA' : 'REPARACIÓN').setColor(css(broken ? palette.purple : palette.green));
   }
 
   setClock(text) {
@@ -253,7 +265,7 @@ export class CombatView {
       const marker = this.scene.add.graphics().setDepth(20);
       marker.fillStyle(palette.yellow, 1);
       marker.fillTriangle(x - 6, y - 112, x + 6, y - 112, x, y - 104);
-      this.scene.tweens.add({ targets: marker, y: 3, duration: 260, yoyo: true, repeat: -1 });
+      if (!reducedMotion()) this.scene.tweens.add({ targets: marker, y: 3, duration: 260, yoyo: true, repeat: -1 });
       this.targetMarkers.push(marker);
       view.sprite.setTint(0xfff3a0);
       view.zone.setInteractive({ useHandCursor: true });
@@ -265,10 +277,14 @@ export class CombatView {
   }
 
   disableTargeting() {
-    this.targetMarkers.forEach((marker) => marker.destroy());
+    this.targetMarkers.forEach((marker) => { this.scene.tweens.killTweensOf(marker); marker.destroy(); });
     this.targetMarkers = [];
     for (const view of this.enemyViews) {
       if (!view) continue;
+      if (view.previousStatus !== undefined) {
+        view.status.setText(view.previousStatus);
+        delete view.previousStatus;
+      }
       view.sprite.clearTint();
       view.zone.removeAllListeners('pointerup');
       if (view.zone.input) view.zone.disableInteractive();
@@ -298,10 +314,9 @@ export class CombatView {
     this.enemyViews[event.slot]?.destroy();
     const view = this.createEnemyView(event.slot, event.archetypeId);
     this.enemyViews[event.slot] = view;
-    const enemy = this.combat.slots[event.slot];
-    view.bar.setValue(enemy ? enemy.hp : 1, enemy ? enemy.maxHp : 1, { animate: false });
+    view.bar.setValue(event.hp, event.hp, { animate: false });
     const { x: targetX, y } = this.slot(event.slot);
-    view.sprite.x = this.layout.width + 40;
+    view.sprite.x = reducedMotion() ? targetX : this.layout.width + 40;
     this.scene.tweens.add({ targets: view.sprite, x: targetX, duration: 380 * speed, ease: 'Quad.easeOut' });
     this.say(targetX, event.quote, 1300 * Math.max(speed, 0.5), y);
     this.addLog(event.text, palette.muted);
@@ -309,26 +324,32 @@ export class CombatView {
   }
 
   async playPlayerAction(event, speed) {
+    this.displayStats.focus = event.focus;
+    this.refreshPlayerStats(false);
     this.addLog(`${event.label}: ${event.text}`, palette.text);
-    this.scene.tweens.add({ targets: this.techSprite, x: this.layout.techPosition.x + 16, duration: 140 * speed, yoyo: true });
+    const action = event.actionId;
+    const pose = action === 'mate' ? 9 : ['reparar', 'cinta', 'golpecito', 'purgar', 'puentear', 'candadoLoto'].includes(action) ? 5 : action === 'mandarMail' ? 11 : 6;
+    this.pose(this.techSprite, pose, 460);
+    if (!reducedMotion()) this.scene.tweens.add({ targets: this.techSprite, x: this.layout.techPosition.x + 16, duration: 140 * speed, yoyo: true });
     await wait(this.scene, 520 * speed);
   }
 
   async playRepair(event, speed) {
+    this.displayBroken = event.type === 'escalated' || event.broken;
     this.updateRepair(event.progress, event.required, true);
     const { machinePosition, groundY } = this.layout;
     const x = machinePosition.x;
     const y = this.machineGroup ? this.machineTopY : groundY - 60;
     if (event.amount > 0) {
       floatText(this.scene, x, y, `+${Math.round(event.amount)}`, palette.green, { kind: 'title' });
-      for (let index = 0; index < 6; index++) {
+      if (!reducedMotion()) for (let index = 0; index < 6; index++) {
         const spark = this.scene.add.image(x + Phaser.Math.Between(-30, 30), groundY - Phaser.Math.Between(10, 50), 'spark').setDepth(30).setScale(2);
         this.scene.tweens.add({ targets: spark, y: spark.y - Phaser.Math.Between(8, 22), alpha: 0, duration: 400, onComplete: () => spark.destroy() });
       }
       sfx.play('repair');
     } else if (event.amount < 0) {
       floatText(this.scene, x, y, `${Math.round(event.amount)}`, palette.red, { kind: 'title' });
-      if (this.machineGroup) this.scene.tweens.add({ targets: this.machineGroup, x: x + 4, duration: 50, yoyo: true, repeat: 3 });
+      if (this.machineGroup && !reducedMotion()) this.scene.tweens.add({ targets: this.machineGroup, x: x + 4, duration: 50, yoyo: true, repeat: 3 });
       sfx.play('hurt');
     }
     await wait(this.scene, 450 * speed);
@@ -340,8 +361,8 @@ export class CombatView {
     const { x } = this.slot(event.slot);
     view.sprite.setTintFill(0xffffff);
     this.scene.time.delayedCall(90, () => view.sprite.active && view.sprite.clearTint());
-    this.scene.tweens.add({ targets: view.sprite, x: x + 4, duration: 45, yoyo: true, repeat: 2 });
-    floatText(this.scene, x, this.spriteTop(view.sprite) - 6, `-${event.amount}`, event.effective ? palette.yellow : palette.text, { kind: 'title' });
+    if (!reducedMotion()) this.scene.tweens.add({ targets: view.sprite, x: x + 4, duration: 45, yoyo: true, repeat: 2 });
+    floatText(this.scene, x, this.spriteTop(view.sprite) - 6, `-${Math.round(event.amount)}`, event.effective ? palette.yellow : palette.text, { kind: 'title' });
     if (event.effective) floatText(this.scene, x, this.spriteTop(view.sprite) + 12, '¡EFECTIVO!', palette.yellow);
     view.bar.setValue(event.hp, event.maxHp);
     sfx.play('hit');
@@ -359,7 +380,7 @@ export class CombatView {
       view.bar.setVisible(false);
       view.status.setVisible(false);
       view.sprite.setFlipX(false);
-      this.scene.tweens.add({ targets: view.sprite, x: this.layout.width + 60, alpha: 0.2, duration: 650 * Math.max(speed, 0.5), onComplete: () => view.destroy() });
+      this.scene.tweens.add({ targets: view.sprite, x: reducedMotion() ? x : this.layout.width + 60, alpha: 0.2, duration: 650 * Math.max(speed, 0.5), onComplete: () => view.destroy() });
     }
     await wait(this.scene, 650 * speed);
   }
@@ -397,24 +418,33 @@ export class CombatView {
 
   async playEnemyMove(event, speed) {
     const view = this.enemyViews[event.slot];
-    const enemy = this.combat.slots[event.slot];
     if (view) {
       const { x, y } = this.slot(event.slot);
-      this.scene.tweens.add({ targets: view.sprite, x: x - 18, duration: 140 * speed, yoyo: true });
+      const cue = { patience: 'PAC', focus: 'FOCO', repairDelta: 'REP', playerStatus: 'ESTADO' };
+      view.status.setText(cue[event.intent] ?? '¡OJO!').setColor(css(palette.red));
+      sfx.play('tick');
+      await wait(this.scene, 210);
+      if (!view.sprite.active) return;
+      view.status.setText('').setColor(css(palette.amber));
+      const pose = { supervisor: 11, calidad: 11, seguridad: 6, jefe: 6, operario: 5, pasante: 11 };
+      this.pose(view.sprite, pose[event.archetypeId] ?? 6, 580);
+      if (!reducedMotion()) this.scene.tweens.add({ targets: view.sprite, x: x - 18, duration: 140 * speed, yoyo: true });
       this.say(x, event.quote, 1300 * Math.max(speed, 0.5), y);
     }
-    this.addLog(`${enemy?.archetype.name ?? '???'}: ${event.name}`, palette.amber);
+    this.addLog(`${event.actor}: ${event.name}`, palette.amber);
     await wait(this.scene, 750 * speed);
   }
 
   async playPlayerHurt(event, speed) {
     const { techPosition } = this.layout;
+    this.pose(this.techSprite, 7, 270);
     this.techSprite.setTintFill(0xff5050);
     this.scene.time.delayedCall(110, () => this.techSprite.active && this.techSprite.clearTint());
-    this.scene.tweens.add({ targets: this.techSprite, x: techPosition.x - 4, duration: 45, yoyo: true, repeat: 2 });
+    if (!reducedMotion()) this.scene.tweens.add({ targets: this.techSprite, x: techPosition.x - 4, duration: 45, yoyo: true, repeat: 2 });
     const color = event.stat === 'patience' ? palette.red : palette.blue;
     const suffix = event.stat === 'patience' ? '' : ' FOCO';
-    floatText(this.scene, techPosition.x, this.spriteTop(this.techSprite) - 4, `-${event.amount}${suffix}`, color, { kind: 'title' });
+    floatText(this.scene, techPosition.x, this.spriteTop(this.techSprite) - 4, `-${Math.round(event.amount)}${suffix}`, color, { kind: 'title' });
+    this.displayStats[event.stat] = event.value;
     this.refreshPlayerStats(true);
     sfx.play('hurt');
     if (event.stat === 'patience') haptic(25);
@@ -424,13 +454,15 @@ export class CombatView {
   async playPlayerHealed(event, speed) {
     const color = event.stat === 'patience' ? palette.green : palette.blue;
     const suffix = event.stat === 'patience' ? '' : ' FOCO';
-    floatText(this.scene, this.layout.techPosition.x, this.spriteTop(this.techSprite) - 4, `+${event.amount}${suffix}`, color, { kind: 'title' });
+    floatText(this.scene, this.layout.techPosition.x, this.spriteTop(this.techSprite) - 4, `+${Math.round(event.amount)}${suffix}`, color, { kind: 'title' });
+    this.displayStats[event.stat] = event.value;
     this.refreshPlayerStats(true);
     sfx.play('heal');
     await wait(this.scene, 400 * speed);
   }
 
   async playPlayerStatus(event, speed) {
+    if (event.status !== 'segundoAire' && !this.displayStats.statuses.includes(event.status)) this.displayStats.statuses.push(event.status);
     floatText(this.scene, this.layout.techPosition.x, this.spriteTop(this.techSprite) - 4, statusInfo[event.status]?.label ?? '', palette.amber);
     this.addLog(event.text, palette.amber);
     this.refreshPlayerStats(false);
@@ -466,16 +498,19 @@ export class CombatView {
   }
 
   async playEscalated(event, speed) {
+    this.displayBroken = event.type === 'escalated' || event.broken;
     this.updateRepair(event.progress, event.required, true);
     this.tintMachine(0xc58cff);
-    this.scene.cameras.main.shake(220, 0.006);
+    if (!reducedMotion()) this.scene.cameras.main.shake(220, 0.006);
     floatText(this.scene, this.layout.machinePosition.x, this.layout.groundY - 80, '¡ROTA!', palette.purple, { kind: 'title', duration: 1200 });
     this.addLog(event.text, palette.purple);
     sfx.play('alarm');
     await wait(this.scene, 900 * speed);
   }
 
-  async playFocus() {
+  async playFocus(event) {
+    this.displayStats.focus = event.value;
+    this.displayStats.statuses = event.statuses;
     this.refreshPlayerStats(true);
   }
 
@@ -488,7 +523,11 @@ export class CombatView {
       this.scene.tweens.killTweensOf(this.machineImages);
       this.machineImages.forEach((image) => image.setAlpha(1));
     }
-    if (event.outcome === 'collapsed') this.techSprite.setAngle(90).setY(groundY - 10);
+    this.activeBubble?.destroy();
+    if (event.outcome === 'collapsed') {
+      this.techSprite.setFrame(10);
+      if (!reducedMotion()) this.scene.tweens.add({ targets: this.techSprite, angle: -65, duration: 280, ease: 'Quad.easeIn' });
+    } else if (['repaired', 'won'].includes(event.outcome)) this.techSprite.setFrame(8);
     const panelWidth = Math.min(340, width - 16);
     createPanel(this.scene, width / 2 - panelWidth / 2, stageTop + 42, panelWidth, 74, { fill: palette.bgDeep, border: style.color, depth: 60 });
     const title = this.scene.add.text(width / 2, stageTop + 64, style.title, textStyle('huge', { color: css(style.color) })).setOrigin(0.5).setDepth(61);

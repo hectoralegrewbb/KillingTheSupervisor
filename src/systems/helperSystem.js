@@ -36,7 +36,7 @@ export class HelperSystem {
   }
 
   canTake(incident) {
-    return this.isEligible(incident) && incident.id !== this.session.playerTargetId && incident.id !== this.incidentId;
+    return this.state !== 'break' && this.isEligible(incident) && incident.id !== this.session.playerTargetId && incident.id !== this.incidentId;
   }
 
   // El jugador lo manda a una falla puntual (botón AYU de la alarma).
@@ -81,7 +81,7 @@ export class HelperSystem {
         this.incidentId = null;
         this.state = 'idle';
         this.route = [];
-      } else if (incident.broken && this.state === 'walking') {
+      } else if (incident.broken) {
         this.release(incident.id, 'broken');
       }
     }

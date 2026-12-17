@@ -1,9 +1,10 @@
 // Bornera (eléctrica): conectar cada cable a su borne con el código de colores
 // argentino (AEA): marrón L1/R, negro L2/S, rojo L3/T, celeste N, verde-amarillo PE. Se toca el cable
 // y después el borne. Un error tira chispas, descuenta tiempo y suma un error.
+import { reducedMotion } from '../ui/screen.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { sfx } from '../ui/sfx.js';
-import { MinigameBase, clamp, shuffle } from './minigameKit.js';
+import { MinigameBase, clamp } from './minigameKit.js';
 
 const wireDefs = [
   { id: 'L1', color: 0x8b5a2b },
@@ -26,8 +27,8 @@ export class BorneraGame extends MinigameBase {
     super(scene, options);
     const { area, difficulty, skill } = this;
     const count = clamp(2 + difficulty, 3, 5);
-    this.wires = shuffle(wireDefs).slice(0, count);
-    this.terminals = shuffle(this.wires);
+    this.wires = this.rng.shuffle(wireDefs).slice(0, count);
+    this.terminals = this.rng.shuffle(this.wires);
     this.connected = 0;
     this.mistakes = 0;
     this.selected = null;
@@ -40,7 +41,7 @@ export class BorneraGame extends MinigameBase {
     this.cables = this.keep(scene.add.graphics().setDepth(8));
     this.wireViews = this.wires.map((wire, index) => this.drawWire(wire, top + index * this.rowGap + this.rowGap / 2));
     this.terminalViews = this.terminals.map((wire, index) => this.drawTerminal(wire, top + index * this.rowGap + this.rowGap / 2));
-    this.label(area.x + area.width / 2, area.y + area.height - 14, 'marrón L1 · negro L2 · rojo L3 · celeste N · verde-amarillo PE', 'body', palette.muted);
+    this.label(area.x + area.width / 2, area.y + area.height - 22, 'L1 marrón · L2 negro · L3 rojo\nN celeste · PE verde-amarillo', 'body', palette.muted);
   }
 
   drawWire(wire, y) {
@@ -98,10 +99,15 @@ export class BorneraGame extends MinigameBase {
       this.mistakes += 1;
       this.penalize(2);
       sfx.play('hurt');
-      this.scene.cameras.main.shake(90, 0.004);
+      if (!reducedMotion()) this.scene.cameras.main.shake(90, 0.004);
+      if (!reducedMotion()) for (let i = -2; i <= 2; i++) {
+        const spark = this.keep(this.scene.add.image(terminal.x, terminal.y, 'spark').setDepth(21));
+        this.scene.tweens.add({ targets: spark, x: terminal.x + i * 9, y: terminal.y - 22 + i * i * 3, alpha: 0, duration: 230, onComplete: () => spark.setVisible(false) });
+      }
       this.pop(terminal.x + 10, terminal.y - 18, '¡CHISPAZO!', palette.red);
       return;
     }
+    this.keep(this.scene.add.circle(terminal.x + 44, terminal.y, 3, palette.green).setDepth(12));
     wire.done = true;
     terminal.done = true;
     wire.highlight.setVisible(false);

@@ -8,7 +8,7 @@
 // La acción (cambio de escena) corre con la pantalla tapada.
 import { palette, textStyle, css } from '../ui/theme.js';
 import { PixelBar } from '../ui/uiKit.js';
-import { onScreenResize } from '../ui/screen.js';
+import { reducedMotion, onScreenResize } from '../ui/screen.js';
 import { createLoaderFigure, loaderFigureIds } from '../ui/loaderArt.js';
 import { loadingTips } from '../data/flavor.js';
 import { sfx } from '../ui/sfx.js';
@@ -52,7 +52,8 @@ export class TransitionScene extends Phaser.Scene {
     this.isCovering = true;
     this.scene.bringToTop();
     this.blocker.setSize(this.scale.width, this.scale.height).setInteractive();
-    if (kind === 'loader') this.playLoader({ title, action, durationMs: durationMs ?? loaderTiming.durationMs, instant });
+    if (reducedMotion()) this.playFade({ action });
+    else if (kind === 'loader') this.playLoader({ title, action, durationMs: durationMs ?? loaderTiming.durationMs, instant });
     else if (kind === 'wipe') this.playWipe({ title, action });
     else this.playFade({ action });
   }

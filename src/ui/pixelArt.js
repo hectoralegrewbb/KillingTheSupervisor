@@ -1,6 +1,6 @@
 // Texturas pixel art generadas por código (placeholder reemplazable por sprites
 // finales manteniendo las mismas keys). Personajes: template 12x16 con paletas
-// por rol, 2 frames de caminata y contorno automático.
+// por rol, poses por estado y contorno automático.
 
 const outlineColor = [22, 22, 29];
 
@@ -59,10 +59,49 @@ function buildCharacterGrid(definition, frameIndex) {
     ...headShapes[definition.head],
     ...faceRows[definition.face],
     ...torsoRows,
-    ...legFrames[frameIndex],
+    ...legFrames[frameIndex === 1 ? 1 : 0],
   ].map((row) => row.split(''));
   for (const [col, row, key] of bodyStyles[definition.body]) rows[row][col] = key;
   for (const [col, row, key] of accessories[definition.accessory]) rows[row][col] = key;
+  // Las poses reutilizan la ropa, la cara y los accesorios elegidos.
+  if (frameIndex === 2) rows[4] = [...'...SSSSSS...'];
+  if (frameIndex === 3 || frameIndex === 4) {
+    rows[14] = [...(frameIndex === 3 ? '..BB...PP...' : '...PP...BB..')];
+    rows[15] = [...(frameIndex === 3 ? '......BBB...' : '..BBB.......')];
+    rows[9][frameIndex === 3 ? 0 : 2] = 'S';
+  }
+  if (frameIndex >= 5) {
+    for (let y = 6; y <= 10; y++) rows[y][11] = '.';
+    if (frameIndex === 5) { // herramienta en contacto
+      rows[8][10] = rows[8][11] = 'S';
+      for (let y = 5; y <= 9; y++) rows[y][11] = 'A';
+      rows[5][10] = 'A';
+      rows.splice(12, 2);
+      rows.unshift([... '............'], [... '............']);
+    } else if (frameIndex === 6) { // señalar
+      rows[7][10] = rows[7][11] = 'S';
+      rows[6][11] = 'S';
+      rows[6][5] = 'M';
+    } else if (frameIndex === 7) { // retroceso
+      rows[4] = [...'...SEESSES..'];
+      rows[6] = [...'....SMMS....'];
+      for (let y = 0; y < 8; y++) { rows[y].shift(); rows[y].push('.'); }
+    } else if (frameIndex === 8) { // celebración
+      for (let y = 4; y < 9; y++) rows[y][1] = rows[y][10] = 'S';
+      rows[6] = [...'.S..SMMS..S.'];
+    } else if (frameIndex === 9) { // mate
+      rows[7][8] = rows[7][9] = rows[8][9] = 'B';
+      rows[6][7] = 'W';
+      rows[9][9] = 'S';
+    } else if (frameIndex === 10) { // cansancio
+      rows[4] = [...'...SSSSSS...'];
+      rows.splice(10, 4);
+      for (let i = 0; i < 4; i++) rows.unshift([... '............']);
+    } else if (frameIndex === 11) { // consultar planilla o teléfono
+      for (let y = 7; y < 10; y++) rows[y][8] = rows[y][9] = 'W';
+      rows[9][7] = rows[9][10] = 'S';
+    }
+  }
   return rows;
 }
 
@@ -74,7 +113,7 @@ function paintGrid(imageData, grid, colors, offsetX, offsetY) {
   const { data, width } = imageData;
   grid.forEach((row, y) => {
     row.forEach((key, x) => {
-      const color = colors[key];
+      const color = colors[key] ?? ({ A: 0xc4cbd4, W: 0xf4f4f4, M: 0x713c30 })[key];
       if (key === '.' || color === undefined) return;
       const [r, g, b] = hexToRgb(color);
       const index = ((offsetY + y) * width + offsetX + x) * 4;
@@ -112,19 +151,18 @@ function createCanvasTexture(scene, key, width, height) {
   return scene.textures.createCanvas(key, width, height);
 }
 
-// Textura de personaje de 2 frames (caminata) a partir de una definición.
+// Textura de personaje con poses a partir de una definición.
 export function generateCharacterTexture(scene, key, definition) {
   const { width, height } = characterSize;
-  const texture = createCanvasTexture(scene, key, width * 2, height);
+  const texture = createCanvasTexture(scene, key, width * 12, height);
   const context = texture.getContext();
-  const imageData = context.createImageData(width * 2, height);
-  for (let frame = 0; frame < 2; frame++) {
+  const imageData = context.createImageData(width * 12, height);
+  for (let frame = 0; frame < 12; frame++) {
     paintGrid(imageData, buildCharacterGrid(definition, frame), definition.colors, frame * width + 1, 1);
     addOutline(imageData, frame * width, 0, width, height);
   }
   context.putImageData(imageData, 0, 0);
-  texture.add(0, 0, 0, 0, width, height);
-  texture.add(1, 0, width, 0, width, height);
+  for (let frame = 0; frame < 12; frame++) texture.add(frame, 0, frame * width, 0, width, height);
   texture.refresh();
 }
 

@@ -1,6 +1,8 @@
 // Dibuja la planta modular (piso, pasillos, silos, líneas, cintas, máquinas por
 // módulos, taller) y refleja el estado: el módulo en falla titila, alarma encima,
 // humo si está rota, cintas paradas y la gente amontonada alrededor.
+import { reducedMotion } from '../ui/screen.js';
+import { sfx } from '../ui/sfx.js';
 import { palette, textStyle, css, stateLabels, stateColors } from '../ui/theme.js';
 import { drawPanel } from '../ui/uiKit.js';
 import { machinePartsFor } from '../ui/pixelArt.js';
@@ -35,6 +37,13 @@ export class PlantView {
     this.drawTaller();
     this.drawSilos();
     this.drawLines();
+    this.effects = scene.add.graphics().setDepth(6);
+    this.puffs = [];
+    this.phase = 0;
+    this.dirty = true;
+    const off = ['incidentSpawned', 'incidentEscalated', 'incidentResolved'].map(name =>
+      session.events.on(name, () => { this.dirty = true; }));
+    scene.events.once('shutdown', () => off.forEach(remove => remove()));
   }
 
   // El piso sigue más allá del mundo: si la planta no llena el mapa (queda
@@ -182,7 +191,7 @@ export class PlantView {
 
   createAlarmIcon(x, y) {
     const alarm = this.scene.add.image(x, y, 'alarmIcon').setDepth(depth.alarm).setVisible(false);
-    this.scene.tweens.add({ targets: alarm, y: y - 3, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
     return alarm;
   }
 
@@ -192,39 +201,103 @@ export class PlantView {
       this.blinkTimer = 0;
       this.blinkOn = !this.blinkOn;
     }
-    this.updateMachines();
+    if (this.dirty) {
+      this.updateMachines();
+      this.dirty = false;
+    }
+    this.phase += seconds;
+    if (this.phase >= 0.1) {
+      this.phase %= 0.1;
+      this.drawMotion();
+      this.updateCrowds();
+    }
     this.updateBelts(seconds);
-    this.updateCrowds();
     this.smokeTimer += seconds;
     if (this.smokeTimer >= 0.45) {
       this.smokeTimer = 0;
-      for (const incident of this.session.incidents.active) if (incident.broken) this.emitSmoke(incident);
+      for (const incident of this.session.incidents.active) if (incident.broken && !reducedMotion()) this.emitSmoke(incident);
     }
   }
 
   updateMachines() {
     for (const [machineId, view] of this.machineViews) {
       const incident = this.session.incidents.byMachine(machineId);
+      const previous = view.incident;
+      view.incident = incident;
+      if (previous && !incident) {
+        view.restart = this.scene.time.now;
+        sfx.play('restart');
+      }
       view.alarm.setVisible(Boolean(incident));
       if (view.graphics) {
-        view.graphics.setAlpha(incident && this.blinkOn ? 0.75 : 1);
+        view.graphics.setAlpha(incident ? 0.75 : 1);
         continue;
       }
       const failingIndex = incident ? Math.min(incident.moduleIndex ?? 0, view.images.length - 1) : -1;
       if (incident) view.alarm.x = view.images[failingIndex].x + tileSize / 2;
       view.images.forEach((image, index) => {
-        if (index === failingIndex && this.blinkOn) image.setTint(incident.broken ? brokenTint : failTint);
+        if (index === failingIndex) image.setTint(incident.broken ? brokenTint : failTint);
         else image.clearTint();
       });
     }
   }
 
+  drawMotion() {
+    const g = this.effects.clear();
+    const now = this.scene.time.now;
+    const still = reducedMotion();
+    const tick = still ? 0 : Math.floor(now / 100);
+    for (const [id, view] of this.machineViews) {
+      const machine = this.plant.machineById.get(id);
+      const incident = view.incident;
+      if (incident) {
+        const x = view.alarm.x;
+        const y = view.alarmBaseY + 12;
+        view.alarm.y = view.alarmBaseY - (!still && this.blinkOn ? 2 : 0);
+        const frame = tick % 4;
+        if (incident.domain === 'electrica') {
+          g.lineStyle(2, palette.yellow).beginPath().moveTo(x + frame, y - 7).lineTo(x - 3, y).lineTo(x + 3, y).lineTo(x - frame, y + 6).strokePath();
+        } else if (incident.domain === 'fluidos') {
+          for (let i = 0; i < 3; i++) g.fillStyle(0xbbeeff, 0.8).fillCircle(x + i * 3, y - (frame + i) % 4 * 3, 1 + i);
+        } else if (incident.domain === 'mecanica') {
+          for (const sign of [-1, 1]) g.fillStyle(palette.amber).fillRect(x + sign * (5 + frame), y, 2, 5);
+        } else g.fillStyle(frame % 2 ? palette.red : palette.yellow).fillRect(x - 3, y, 6, 3);
+        continue;
+      }
+      if (!view.images.length || !this.lineBelts.get(machine.lineId)?.running) continue;
+      const first = view.images[0];
+      const x = first.x + 8;
+      const y = first.y + 2;
+      if (view.restart != null && now - view.restart < 700) {
+        g.lineStyle(1, palette.green).strokeRect(first.x, first.y - 12, view.images.length * tileSize, 24);
+      }
+      if (machine.stage === 'horno') {
+        for (const [i, image] of view.images.entries()) {
+          g.fillStyle(0xffbd48, 0.18 + (tick + i) % 4 * 0.1).fillRect(image.x + 3, image.y - 2, 10, 5);
+          g.fillStyle(0xffebaf, 0.85).fillRect(image.x + 3 + (tick + i) % 8, image.y, 2, 1);
+        }
+      } else if (machine.stage === 'enfriado' || machine.stage === 'amasado') {
+        const a = tick * Math.PI / 4;
+        g.fillStyle(0x263346).fillCircle(x, y, 4);
+        for (let i = 0; i < 3; i++) {
+          const angle = a + i * Math.PI * 2 / 3;
+          g.fillStyle(0xd4e4ee).fillRect(x + Math.round(2 * Math.cos(angle)) - 1, y + Math.round(2 * Math.sin(angle)) - 1, 2, 2);
+        }
+      } else {
+        g.fillStyle(0xe1e7ef).fillRect(x - 3, y - 4 + Math.abs(tick % 8 - 4), 6, 2);
+      }
+    }
+  }
+
   updateBelts(seconds) {
     for (const line of this.plant.lines) {
-      if (this.session.lineState(line.id) !== 'running') continue;
-      const { belt, cookies } = this.lineBelts.get(line.id);
-      belt.tilePositionX -= beltSpeed * seconds;
-      cookies.tilePositionX -= beltSpeed * seconds;
+      const state = this.lineBelts.get(line.id);
+      state.running = this.session.lineState(line.id) === 'running';
+      state.speed = state.running ? Math.min(1, (state.speed ?? 1) + seconds * 1.8) : 0;
+      if (state.running && !reducedMotion()) {
+        state.belt.tilePositionX -= beltSpeed * state.speed * seconds;
+        state.cookies.tilePositionX = state.belt.tilePositionX;
+      }
     }
   }
 
@@ -232,7 +305,7 @@ export class PlantView {
     const activeIds = new Set();
     for (const incident of this.session.incidents.active) {
       activeIds.add(incident.id);
-      const members = incident.crowd.filter((id) => !incident.convinced.includes(id)).slice(0, 3);
+      const members = this.session.incidents.fightRoster(incident);
       const signature = members.join(',');
       const current = this.crowdViews.get(incident.id);
       if (current && current.signature === signature) continue;
@@ -253,7 +326,7 @@ export class PlantView {
       const offset = offsets[index];
       const sprite = this.scene.add.sprite(servicePoint.x + offset.x, servicePoint.y + offset.y, `char_${archetypeId}`, 0).setOrigin(0.5, 1);
       sprite.setFlipX(offset.x > 0).setDepth(10 + sprite.y / 1000);
-      this.scene.tweens.add({ targets: sprite, y: sprite.y - 1, duration: 260 + index * 40, yoyo: true, repeat: -1 });
+      sprite.setFrame(({ supervisor: 11, calidad: 11, seguridad: 6, jefe: 6, pasante: 11 })[archetypeId] ?? 0);
       return sprite;
     });
   }
@@ -262,14 +335,24 @@ export class PlantView {
     const point = incidentServicePoint(this.layout, incident);
     const position = this.layout.machines.get(incident.machineId);
     const y = position.isSilo ? position.y - 10 : position.y - 6;
-    const puff = this.scene.add.image(point.x + Phaser.Math.Between(-6, 6), y, 'puff').setDepth(depth.alarm - 1).setAlpha(0.8);
-    this.scene.tweens.add({ targets: puff, y: puff.y - 16, alpha: 0, scale: 1.8, duration: 900, onComplete: () => puff.destroy() });
+    let puff = this.puffs.find(item => !item.visible);
+    if (!puff) {
+      if (this.puffs.length >= 24) return;
+      puff = this.scene.add.image(0, 0, 'puff').setDepth(depth.alarm - 1);
+      this.puffs.push(puff);
+    }
+    puff.setPosition(point.x + Phaser.Math.Between(-6, 6), y).setVisible(true).setScale(1).setAlpha(0.8);
+    this.scene.tweens.add({ targets: puff, y: puff.y - 16, alpha: 0, scale: 1.8, duration: 900, onComplete: () => puff.setVisible(false) });
   }
 
   showTargetMarker(point) {
-    this.targetMarker?.destroy();
+    if (this.targetMarker?.active) {
+      this.scene.tweens.killTweensOf(this.targetMarker);
+      this.targetMarker.destroy();
+    }
     const marker = this.scene.add.rectangle(point.x, point.y, 6, 6, palette.yellow).setDepth(depth.alarm).setAngle(45);
-    this.scene.tweens.add({ targets: marker, alpha: 0.2, duration: 300, yoyo: true, repeat: 3, onComplete: () => marker.destroy() });
+    if (reducedMotion()) this.scene.time.delayedCall(1200, () => marker.active && marker.destroy());
+    else this.scene.tweens.add({ targets: marker, alpha: 0.2, duration: 300, yoyo: true, repeat: 3, onComplete: () => marker.destroy() });
     this.targetMarker = marker;
   }
 
@@ -280,9 +363,11 @@ export class PlantView {
     const glow = this.scene.add.ellipse(stain.x, stain.y, 22, 10, palette.yellow, 0.35).setDepth(depth.alarm - 2);
     const helmet = this.scene.add.image(stain.x, stain.y - 2, 'oficioStain').setDepth(depth.alarm - 1);
     const label = this.scene.add.text(stain.x, stain.y - 16, `${stain.amount}`, textStyle('label', { color: css(palette.yellow) })).setOrigin(0.5).setDepth(depth.alarm);
-    this.scene.tweens.add({ targets: glow, scaleX: 1.6, scaleY: 1.6, alpha: 0.1, duration: 600, yoyo: true, repeat: -1 });
-    this.scene.tweens.add({ targets: label, y: label.y - 3, duration: 500, yoyo: true, repeat: -1 });
-    this.stainViews = [glow, helmet, label];
+    if (!reducedMotion()) this.scene.tweens.add({ targets: glow, scaleX: 1.6, scaleY: 1.6, alpha: 0.1, duration: 600, yoyo: true, repeat: -1 });
+    if (!reducedMotion()) this.scene.tweens.add({ targets: label, y: label.y - 3, duration: 500, yoyo: true, repeat: -1 });
+    const zone = this.scene.add.zone(stain.x, stain.y - 6, 38, 34).setDepth(depth.alarm + 1).setInteractive({ useHandCursor: true });
+    zone.on('pointerup', () => this.onStainClick?.());
+    this.stainViews = [glow, helmet, label, zone];
   }
 
   hideOficioStain() {

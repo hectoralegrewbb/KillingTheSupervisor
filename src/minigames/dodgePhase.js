@@ -1,6 +1,7 @@
 // Fase de presión (tipo Undertale): la gente que se juntó te tira sus frases y
 // hay que esquivarlas moviendo el casco dentro del recuadro. En pantalla táctil
 // se arrastra (como un trackpad, el dedo no tapa el casco); en PC, flechas o WASD.
+import { reducedMotion } from '../ui/screen.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { enemyArchetypes } from '../data/enemies.js';
 import { pressureBullets } from '../data/dialogues.js';
@@ -38,7 +39,7 @@ export class DodgePhase extends MinigameBase {
     const { scene, box } = this;
     const archetype = enemyArchetypes[this.archetypeId];
     const speaker = this.keep(scene.add.sprite(box.x + box.width / 2, box.y - 22, `char_${this.archetypeId}`, 0).setOrigin(0.5, 1).setScale(3).setDepth(20));
-    scene.tweens.add({ targets: speaker, y: speaker.y - 3, duration: 180, yoyo: true, repeat: -1 });
+    if (!reducedMotion()) scene.tweens.add({ targets: speaker, y: speaker.y - 3, duration: 180, yoyo: true, repeat: -1 });
     this.label(box.x + box.width / 2, box.y - 12, `${archetype.shortName} PRESIONA`, 'label', palette.red);
     const frame = this.keep(scene.add.graphics().setDepth(18));
     frame.fillStyle(0x000000, 1);
@@ -80,18 +81,23 @@ export class DodgePhase extends MinigameBase {
 
   spawnBullet() {
     const { box, config } = this;
-    const text = this.scene.add.text(0, 0, Phaser.Utils.Array.GetRandom(config.lines), textStyle('label', { color: css(config.color) })).setOrigin(0.5);
-    const horizontal = Math.random() < 0.7;
-    const speed = config.speed * (0.85 + Math.random() * 0.3);
+    const text = this.scene.add.text(0, 0, this.rng.pick(config.lines), textStyle('label', { color: css(config.color) })).setOrigin(0.5);
+    const horizontal = this.rng.next() < ({ supervisor: 0.9, seguridad: 0.35, calidad: 0.5, jefe: 0.6 }[this.archetypeId] ?? 0.7);
+    const speed = config.speed * (0.85 + this.rng.next() * 0.3);
     if (horizontal) {
-      const fromLeft = Math.random() < 0.5;
-      text.setPosition(fromLeft ? box.x - text.width / 2 : box.x + box.width + text.width / 2, box.y + 10 + Math.random() * (box.height - 20));
+      const fromLeft = this.rng.next() < 0.5;
+      text.setPosition(fromLeft ? box.x - text.width / 2 : box.x + box.width + text.width / 2, box.y + 10 + this.rng.next() * (box.height - 20));
       this.bullets.push({ text, vx: fromLeft ? speed : -speed, vy: 0 });
     } else {
-      text.setPosition(box.x + 20 + Math.random() * (box.width - 40), box.y - 8);
-      this.bullets.push({ text, vx: (Math.random() - 0.5) * 30, vy: speed * 0.8 });
+      text.setPosition(box.x + 20 + this.rng.next() * (box.width - 40), box.y - 8);
+      this.bullets.push({ text, vx: (this.rng.next() - 0.5) * 30, vy: speed * 0.8 });
     }
     this.bulletLayer.add(text);
+    const bullet = this.bullets.at(-1);
+    bullet.warning = 0.24;
+    const x = horizontal ? (bullet.vx > 0 ? box.x + 4 : box.x + box.width - 4) : text.x;
+    bullet.marker = this.scene.add.rectangle(x, horizontal ? text.y : box.y + 4, horizontal ? 3 : 9, horizontal ? 9 : 3, config.color);
+    this.bulletLayer.add(bullet.marker);
   }
 
   update(seconds) {
@@ -103,7 +109,8 @@ export class DodgePhase extends MinigameBase {
       const k = this.keys;
       const dx = (k.RIGHT.isDown || k.D.isDown ? 1 : 0) - (k.LEFT.isDown || k.A.isDown ? 1 : 0);
       const dy = (k.DOWN.isDown || k.S.isDown ? 1 : 0) - (k.UP.isDown || k.W.isDown ? 1 : 0);
-      if (dx || dy) this.moveSoulTo(this.soul.x + dx * soulSpeed * seconds, this.soul.y + dy * soulSpeed * seconds);
+      const step = soulSpeed * seconds / (Math.hypot(dx, dy) || 1);
+      if (dx || dy) this.moveSoulTo(this.soul.x + dx * step, this.soul.y + dy * step);
     }
     this.spawnTimer -= seconds;
     if (this.spawnTimer <= 0 && this.elapsed < minigameBalance.dodgeSeconds - 0.6) {
@@ -112,6 +119,11 @@ export class DodgePhase extends MinigameBase {
     }
     const { box } = this;
     for (const bullet of [...this.bullets]) {
+      if (bullet.warning > 0) {
+        bullet.warning -= seconds;
+        if (bullet.warning > 0) continue;
+        bullet.marker.destroy();
+      }
       bullet.text.x += bullet.vx * seconds;
       bullet.text.y += bullet.vy * seconds;
       const halfWidth = bullet.text.width * 0.42;
@@ -134,7 +146,7 @@ export class DodgePhase extends MinigameBase {
     this.removeBullet(bullet);
     sfx.play('hurt');
     haptic(25);
-    this.scene.cameras.main.shake(100, 0.004);
+    if (!reducedMotion()) this.scene.cameras.main.shake(100, 0.004);
     this.pop(this.soul.x, this.soul.y - 14, `-${this.damage}`, palette.red);
     const collapsed = this.onHit?.(this.damage);
     if (collapsed) this.complete(0, this.hits, 300);
