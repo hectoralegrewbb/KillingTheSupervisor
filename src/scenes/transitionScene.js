@@ -1,8 +1,8 @@
 // Capa de transiciones, siempre arriba de todo. Tres tipos:
-// - loader: pantalla de carga de duración fija (2–3 s). La barra hace el 70 %
+// - loader: pantalla de carga de duración según la frase. La barra hace el 70 %
 //   rápido y el 30 % restante lento; figuras animadas que se alternan y una frase
 //   de planta. Se usa al abrir el juego, al fichar y al cerrar el turno.
-// - wipe: barrido en persianas de menos de 1 s para entrar y salir de un combate
+// - wipe: barrido en persianas con título breve para entrar y salir de un combate
 //   (hay unos 10 por turno: una espera larga cada vez mataría el ritmo).
 // - fade: fundido corto.
 // La acción (cambio de escena) corre con la pantalla tapada.
@@ -10,6 +10,7 @@ import { palette, textStyle, css } from '../ui/theme.js';
 import { PixelBar } from '../ui/uiKit.js';
 import { reducedMotion, onScreenResize } from '../ui/screen.js';
 import { createLoaderFigure, loaderFigureIds } from '../ui/loaderArt.js';
+import { readingMs } from '../ui/reading.js';
 import { loadingTips } from '../data/flavor.js';
 import { sfx } from '../ui/sfx.js';
 
@@ -125,7 +126,7 @@ export class TransitionScene extends Phaser.Scene {
     if (label) this.tweens.add({ targets: label, alpha: 1, scale: { from: 1.6, to: 1 }, duration: 160 * speed, delay: coverTotal * 0.6 });
     this.time.delayedCall(coverTotal, () => {
       this.runAction(action);
-      this.time.delayedCall((wipeTiming.holdMs + (label ? 160 : 0)) * speed, () => {
+      this.time.delayedCall((wipeTiming.holdMs + (label ? 1050 : 0)) * speed, () => {
         bands.forEach((band, index) => {
           this.tweens.add({ targets: band, scaleX: 0, duration: wipeTiming.revealMs * speed, delay: (bandCount - index) * wipeTiming.bandDelayMs * speed, ease: 'Quad.easeIn' });
         });
@@ -148,7 +149,7 @@ export class TransitionScene extends Phaser.Scene {
     const bar = new PixelBar(this, { x: 0, y: 0, width: 200, height: 8, color: palette.yellow });
     this.loader = {
       elapsed: 0,
-      durationMs: durationMs * speed,
+      durationMs: Math.max(durationMs, readingMs(tipText.text)) * speed,
       done: false,
       figureIndex: Phaser.Math.Between(0, loaderFigureIds.length - 1),
       figureTimer: 0,

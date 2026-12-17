@@ -8,13 +8,12 @@ import { buildSteps, pickMinigame, pressureRoster, applyMinigameResult } from '.
 import { domains } from '../data/failures.js';
 import { minigames, DodgePhase } from '../minigames/index.js';
 import { palette, textStyle, css } from '../ui/theme.js';
-import { PixelBar, createPanel } from '../ui/uiKit.js';
-import { holdResize } from '../ui/screen.js';
-import { transitionTo } from '../ui/transitions.js';
+import { PixelButton, PixelBar, createPanel } from '../ui/uiKit.js';
+import { reducedMotion, holdResize } from '../ui/screen.js';
+import { transitionTo, whenRevealed } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
 
-const bannerMs = 900;
-const resultMs = 1900;
+const bannerMs = 1800;
 const bodyCharWidth = 7.5;
 
 const truncate = (text, max) => (text.length > max ? `${text.slice(0, Math.max(1, max - 1))}…` : text);
@@ -52,13 +51,14 @@ export class MinigameScene extends Phaser.Scene {
     this.skill = session.techStats.repairMult[this.incident.domain] ?? 1;
     this.rounds = this.Game.rounds(this.incident.difficulty);
     this.steps = buildSteps(this.rounds, pressureRoster(session, this.incident));
+    this.introduced = new Set();
     this.stepIndex = -1;
     this.roundScores = [];
     this.mistakes = 0;
     this.current = null;
     this.ended = false;
     this.drawFrame();
-    this.time.delayedCall(250, () => this.nextStep());
+    whenRevealed(this, () => this.time.delayedCall(150, () => this.nextStep()));
   }
 
   // ---------- Marco ----------
@@ -130,20 +130,51 @@ export class MinigameScene extends Phaser.Scene {
     this.showBanner(this.Game.title, subtitle, palette.yellow, () => this.startRound(step.index));
   }
 
+  prompt(label, y, action) {
+    let accepted = false;
+    const proceed = event => {
+      if (accepted || event?.repeat) return;
+      accepted = true;
+      this.input.keyboard?.off('keydown-ENTER', proceed);
+      this.input.keyboard?.off('keydown-SPACE', proceed);
+      button.destroy();
+      // Evita que el toque de inicio también accione la herramienta.
+      this.time.delayedCall(100, action);
+    };
+    const button = new PixelButton(this, { x: this.layout.width / 2 - 95, y, width: 190, height: 44,
+      label, labelKind: 'bodyLarge', onClick: proceed, depth: 65, accent: palette.green });
+    button.setSelected(true);
+    this.input.keyboard?.on('keydown-ENTER', proceed);
+    this.input.keyboard?.on('keydown-SPACE', proceed);
+  }
+
   showBanner(title, subtitle, color, then) {
     const { area } = this.layout;
     const centerX = area.x + area.width / 2;
     const centerY = area.y + area.height / 2;
-    const titleText = this.add.text(centerX, centerY - 10, title, textStyle('title', { color: css(color) })).setOrigin(0.5).setDepth(30).setScale(1.6).setAlpha(0);
-    const subtitleText = this.add.text(centerX, centerY + 14, subtitle, textStyle('body', { color: css(palette.muted) })).setOrigin(0.5).setDepth(30).setAlpha(0);
-    this.tweens.add({ targets: titleText, scale: 1, alpha: 1, duration: 180, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: subtitleText, alpha: 1, duration: 180 });
+    const first = !this.introduced.has(title);
+    this.introduced.add(title);
+    const heading = centerY - (first ? 78 : 10);
+    const titleText = this.add.text(centerX, heading, title, textStyle('title', { color: css(color) })).setOrigin(0.5).setDepth(30).setAlpha(0);
+    const subtitleText = this.add.text(centerX, heading + 24, subtitle, textStyle('body', { color: css(palette.muted) })).setOrigin(0.5).setDepth(30).setAlpha(0);
+    titleText.setScale(Math.min(1, (area.width - 24) / titleText.width));
+    this.tweens.add({ targets: [titleText, subtitleText], alpha: 1, duration: reducedMotion() ? 0 : 180 });
     sfx.play('whoosh');
-    this.time.delayedCall(bannerMs, () => {
+    const hint = first ? this.add.text(centerX, centerY - 2, this.instructionText.text,
+      textStyle('bodyLarge', { align: 'center', wordWrap: { width: Math.min(410, area.width - 32) } })).setOrigin(0.5).setDepth(30) : null;
+    const start = () => {
       titleText.destroy();
       subtitleText.destroy();
+      hint?.destroy();
       if (!this.ended) then();
-    });
+    };
+    if (first) {
+      this.instructionText.setText('Leé a tu ritmo. Tocá EMPEZAR o pulsá Enter.');
+      this.prompt('EMPEZAR', centerY + 48, () => {
+        this.instructionText.setText(hint.text);
+        start();
+      });
+    } else this.time.delayedCall(bannerMs, start);
   }
 
   startRound(index) {
@@ -219,7 +250,7 @@ export class MinigameScene extends Phaser.Scene {
     const { area } = this.layout;
     const panelWidth = Math.min(380, area.width - 16);
     const centerX = area.x + area.width / 2;
-    const centerY = area.y + area.height / 2;
+    const centerY = area.y + area.height / 2 - 30;
     createPanel(this, centerX - panelWidth / 2, centerY - 44, panelWidth, 88, { fill: palette.bgDeep, border: color, depth: 60 });
     const titleText = this.add.text(centerX, centerY - 16, title, textStyle('huge', { color: css(color) })).setOrigin(0.5).setDepth(61);
     titleText.setScale(Math.min(1, (panelWidth - 20) / titleText.width) * 0.6);
@@ -227,7 +258,8 @@ export class MinigameScene extends Phaser.Scene {
     this.add.text(centerX, centerY + 20, text, textStyle('body', { align: 'center', wordWrap: { width: panelWidth - 20 } })).setOrigin(0.5).setDepth(61);
     sfx.play(sound);
     this.refreshPatience();
-    this.time.delayedCall(resultMs, () => {
+    this.instructionText.setText('Tocá CONTINUAR o pulsá Enter para salir.');
+    this.prompt('CONTINUAR', centerY + 56, () => {
       transitionTo(this, () => {
         this.onComplete?.({ outcome, incidentId: this.incidentId, intercept: false });
         this.scene.resume('plant');

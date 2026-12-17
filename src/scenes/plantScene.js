@@ -1,3 +1,4 @@
+import { readingMs } from '../ui/reading.js';
 import { mixer } from '../ui/mixer.js';
 import { openQuiet, closeQuiet, openAudio } from '../ui/quietPanel.js';
 import { MedalBook } from '../systems/medals.js';
@@ -33,7 +34,6 @@ import { HelperView } from './helperView.js';
 const wandererSpeedFactor = 0.55;
 const chatterEverySeconds = [5, 9];
 const revealPanMs = 2600;
-const endShiftHoldMs = 2000;
 
 export class PlantScene extends Phaser.Scene {
   constructor() {
@@ -194,7 +194,7 @@ export class PlantScene extends Phaser.Scene {
       ],
       buttons: [
         { label: 'SEGUIR', accent: palette.green, onClick: () => this.setPaused(false) },
-        { label: 'OBJETIVOS Y MEDALLAS', onClick: () => openBook(this, this.book) },
+        { label: 'OBJETIVOS Y MENSAJES', onClick: () => openBook(this, this.book) },
         { label: 'AUDIO', onClick: () => openAudio(this) },
         { label: 'REPORTAR ERROR', onClick: () => openBook(this, this.book, null, 'feedback') },
         { label: 'SALIR AL MENÚ', accent: palette.red, onClick: () => this.exitToMenu() },
@@ -525,7 +525,7 @@ export class PlantScene extends Phaser.Scene {
     haptic([100, 60, 100]);
     this.endLine = this.wanderRng.pick(shiftEndLines);
     this.showOverlay('end');
-    this.time.delayedCall(endShiftHoldMs, () => {
+    this.time.delayedCall(readingMs(this.endLine), () => {
       transitionTo(this, () => this.scene.start('report', { report: this.session.buildReport(), run: this.run, book: this.book }), { kind: 'loader', title: 'CERRANDO EL TURNO' });
     });
   }
