@@ -7,10 +7,10 @@ import { drawFromPool } from '../core/rotation.js';
 import { failureBalance, minigameBalance, progressionBalance } from '../config/balance.js';
 
 export const minigamesByDomain = {
-  electrica: ['bornera', 'tester', 'masa', 'rele'],
-  mecanica: ['ajuste', 'poleas', 'eje', 'reductora'],
-  fluidos: ['canerias', 'caudal', 'aire', 'acumulador'],
-  automatizacion: ['rearme', 'entrada', 'encoder', 'enclavamiento'],
+  electrica: ['bornera', 'tester', 'masa', 'rele', 'cargas', 'bobinado', 'corte', 'plano', 'caliente', 'reserva'],
+  mecanica: ['ajuste', 'poleas', 'eje', 'reductora', 'rodamiento', 'correa', 'formato', 'desbalance', 'trabado', 'leva'],
+  fluidos: ['canerias', 'caudal', 'aire', 'acumulador', 'pistones', 'tanque', 'filtro', 'mezclador', 'burbuja', 'derivacion'],
+  automatizacion: ['rearme', 'entrada', 'encoder', 'enclavamiento', 'rechazo', 'vision', 'bus', 'receta', 'rebote', 'cuello'],
 };
 
 export function resolutionFor(incident) {

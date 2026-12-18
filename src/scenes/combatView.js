@@ -1,3 +1,4 @@
+import { message as tr } from '../data/messages.js';
 import { readingMs, recordMessage } from '../ui/reading.js';
 // Vista del combate: escenario, técnico, máquina, enemigos, barras y log.
 // Cada evento de CombatSystem tiene su animación; playEvent devuelve una promesa.
@@ -123,13 +124,13 @@ export class CombatView {
       const barX = portrait ? 108 : repairX;
       const barY = portrait ? 42 : 25;
       const barWidth = portrait ? width - 108 - 64 : 136;
-      this.repairLabel = scene.add.text(repairX, repairY, 'REPARACIÓN', textStyle('label', { color: css(palette.green) }));
+      this.repairLabel = scene.add.text(repairX, repairY, tr('combatView.repair'), textStyle('label', { color: css(palette.green) }));
       this.repairBar = new PixelBar(scene, { x: barX, y: barY, width: barWidth, height: 8, color: palette.green });
       this.repairText = scene.add.text(width - 14, portrait ? 38 : 21, '', textStyle('body')).setOrigin(1, 0);
       this.updateRepair(this.incident.progress, this.incident.required, false);
     } else {
-      scene.add.text(16, 10, '¡TE INTERCEPTARON!', textStyle('label', { color: css(palette.red) }));
-      scene.add.text(16, 22, 'Sacátelo de encima o escapá. Acá no hay nada que reparar.', textStyle('body', { color: css(palette.muted), wordWrap: { width: header.width - 20 } }));
+      scene.add.text(16, 10, tr('combatView.intercepted'), textStyle('label', { color: css(palette.red) }));
+      scene.add.text(16, 22, tr('combatView.escapeHint'), textStyle('body', { color: css(palette.muted), wordWrap: { width: header.width - 20 } }));
     }
     this.clockText = scene.add.text(width - 14, 10, this.session.timeText, textStyle('label')).setOrigin(1, 0);
   }
@@ -238,9 +239,9 @@ export class CombatView {
     const patience = Math.round(this.displayStats.patience);
     const focus = Math.round(this.displayStats.focus);
     const patienceColor = patience > 60 ? palette.green : patience > 30 ? palette.amber : palette.red;
-    this.patienceLabel.setText(`PACIENCIA ${patience}`);
+    this.patienceLabel.setText(`${tr('combatView.patience')} ${patience}`);
     this.patienceBar.setValue(patience, this.session.tech.maxPatience, { animate, color: patienceColor });
-    this.focusLabel.setText(`FOCO ${focus}`);
+    this.focusLabel.setText(`${tr('combatView.focus')} ${focus}`);
     this.focusBar.setValue(focus, this.combat.stats.maxFocus, { animate });
     const statuses = this.displayStats.statuses
       .map((status) => statusInfo[status]?.label ?? status);
@@ -252,7 +253,7 @@ export class CombatView {
     const broken = this.displayBroken ?? this.incident.broken;
     this.repairBar.setValue(progress, required, { animate, color: broken ? palette.purple : palette.green });
     this.repairText.setText(`${Math.round(progress)}/${required}`);
-    this.repairLabel.setText(broken ? 'ROTA' : 'REPARACIÓN').setColor(css(broken ? palette.purple : palette.green));
+    this.repairLabel.setText(broken ? tr('combatView.broken') : tr('combatView.repair')).setColor(css(broken ? palette.purple : palette.green));
   }
 
   setClock(text) {
