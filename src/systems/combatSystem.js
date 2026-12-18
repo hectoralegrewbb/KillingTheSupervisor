@@ -1,3 +1,4 @@
+import { drawLine } from '../core/rotation.js';
 // Combate "Reparar bajo presión". Lógica pura: recibe la acción del jugador y
 // devuelve una lista de eventos que la escena reproduce como animaciones.
 // Ronda = acción del jugador → acción de cada enemigo presente → fin de ronda.
@@ -164,7 +165,7 @@ export class CombatSystem {
       actionId,
       focus: this.player.focus,
       label: action.fullName,
-      text: this.rng.pick(action.lines),
+      text: drawLine(this.session, this.rng, action.lines),
       targetSlot: target ? target.slot : null,
     }];
     for (const effect of action.effects) {
@@ -182,7 +183,7 @@ export class CombatSystem {
       if (enemy.awayRounds > 0) {
         enemy.awayRounds -= 1;
         if (enemy.awayRounds === 0) {
-          events.push({ type: 'enemyReturned', slot: enemy.slot, text: `${enemy.archetype.name}: ${this.rng.pick(enemy.archetype.returnLines)}` });
+          events.push({ type: 'enemyReturned', slot: enemy.slot, text: `${enemy.archetype.name}: ${drawLine(this.session, this.rng, enemy.archetype.returnLines)}` });
         }
         continue;
       }
@@ -195,7 +196,7 @@ export class CombatSystem {
       if (!move) continue;
       enemy.useCount[move.id] = (enemy.useCount[move.id] ?? 0) + 1;
       if (move.once) enemy.usedOnce.add(move.id);
-      events.push({ type: 'enemyMove', intent: move.effects[0]?.stat ?? move.effects[0]?.type, actor: enemy.archetype.name, archetypeId: enemy.archetypeId, slot: enemy.slot, name: move.name, quote: this.rng.pick(move.quotes) });
+      events.push({ type: 'enemyMove', intent: move.effects[0]?.stat ?? move.effects[0]?.type, actor: enemy.archetype.name, archetypeId: enemy.archetypeId, slot: enemy.slot, name: move.name, quote: drawLine(this.session, this.rng, move.quotes) });
       for (const effect of move.effects) {
         const handler = enemyEffectHandlers[effect.type];
         if (handler) events.push(...handler(this, effect, enemy, move));
@@ -233,7 +234,7 @@ export class CombatSystem {
         this.oficioGained = this.session.oficio.earned - earnedBefore;
         for (const enemy of this.activeEnemies()) {
           enemy.gone = true;
-          events.push({ type: 'enemyLeft', slot: enemy.slot, quote: this.rng.pick(enemy.archetype.winLines), text: `${enemy.archetype.name} se va como si nada.`, permanent: false });
+          events.push({ type: 'enemyLeft', slot: enemy.slot, quote: drawLine(this.session, this.rng, enemy.archetype.winLines), text: `${enemy.archetype.name} se va como si nada.`, permanent: false });
         }
         const base = this.patchedThisFight ? '¡EMPARCHADO! La línea arranca... por ahora.' : '¡REPARADO! La línea arranca.';
         events.push({ type: 'end', outcome: finalOutcome, text: `${base} +${this.oficioGained} de oficio.` });
@@ -250,7 +251,7 @@ export class CombatSystem {
         break;
       case 'collapsed':
         this.session.applyCollapse();
-        events.push({ type: 'end', outcome: finalOutcome, text: this.rng.pick(collapseLines) });
+        events.push({ type: 'end', outcome: finalOutcome, text: drawLine(this.session, this.rng, collapseLines) });
         break;
       default:
         finalOutcome = 'shiftOver';
@@ -297,7 +298,7 @@ export class CombatSystem {
     enemy.hp = Math.max(0, enemy.hp - amount);
     const events = [{ type: 'enemyDamaged', slot: enemy.slot, amount, hp: enemy.hp, maxHp: enemy.maxHp, effective }];
     if (enemy.hp <= 0) {
-      events.push(...this.removeEnemy(enemy, `${enemy.archetype.name} ${lowerFirst(this.rng.pick(enemy.archetype.leaveLines))}`));
+      events.push(...this.removeEnemy(enemy, `${enemy.archetype.name} ${lowerFirst(drawLine(this.session, this.rng, enemy.archetype.leaveLines))}`));
     }
     return events;
   }
@@ -387,7 +388,7 @@ export class CombatSystem {
       usedOnce: new Set(),
     };
     const quotes = intercept ? archetype.interceptLines : archetype.introLines;
-    return { type: 'enemyJoined', hp: maxHp, slot, archetypeId, quote: this.rng.pick(quotes), text: `Llegó: ${archetype.title}.` };
+    return { type: 'enemyJoined', hp: maxHp, slot, archetypeId, quote: drawLine(this.session, this.rng, quotes), text: `Llegó: ${archetype.title}.` };
   }
 
   syncCrowd() {
@@ -416,7 +417,7 @@ export class CombatSystem {
     const events = [];
     if (announce) events.push({ type: 'time', minutes, clock: this.session.timeText });
     for (const spawned of result.spawned) {
-      events.push({ type: 'radio', text: this.rng.pick(radioLines).replace('{where}', this.session.describeIncident(spawned)) });
+      events.push({ type: 'radio', text: drawLine(this.session, this.rng, radioLines).replace('{where}', this.session.describeIncident(spawned)) });
     }
     if (this.incident && !wasBroken && this.incident.broken) {
       events.push({ type: 'escalated', required: this.incident.required, progress: this.incident.progress, text: '¡Se rompió más! Ahora está ROTA.' });

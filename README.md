@@ -1,8 +1,10 @@
-# Killing The Supervisor
+# Don’t Kill the Supervisor
 
 RPG por turnos absurdo de mantenimiento industrial. Sos el técnico de MTTO de una fábrica de galletitas generada al azar: las máquinas se rompen (solas, por negligencia o por maldad) y cada vez que vas a arreglar algo te rodean operarios, supervisores, checkers de calidad y el de Seguridad e Higiene. Tenés que reparar bajo presión y sobrevivir cada turno de 8 horas, día tras día, en una planta distinta cada vez, hasta que te despidan.
 
 **Jugar:** https://hectoralegrewbb.github.io/KillingTheSupervisor/
+
+[Practicar las once reparaciones](https://hectoralegrewbb.github.io/KillingTheSupervisor/?practica=1) · No consume recursos ni modifica la partida. Volvé a la lista con VOLVER o Esc.
 
 ## Cómo se juega
 
@@ -10,9 +12,9 @@ RPG por turnos absurdo de mantenimiento industrial. Sos el técnico de MTTO de u
 - **Cada día es otra planta sorpresa** y es más difícil que el anterior. Si terminás un día con rango F, **te despiden** y se pierde todo. Desde el menú podés CONTINUAR la partida guardada.
 - **Progresión estilo Souls:** reparando y convenciendo ganás *oficio*; en el **vestuario** entre días lo gastás en atributos (Paciencia, Aguante, Eléctrica, Mecánica, Fluidos, Automatización, Labia) y en el árbol de ventajas (técnicas nuevas de combate, pasivas y el **medio oficial**). Si colapsás, el oficio queda tirado donde caíste: volvé a buscarlo antes de la sirena.
 - Tocá una máquina en falla (o su alarma) y el técnico camina solo. En el pasillo te pueden interceptar. Arrastrá el mapa (o rueda/flechas en PC) y usá el minimapa si la planta no entra.
-- **Averías por desgaste → minijuego** (bornera, tester, ajuste fino, poleas, cañerías, caudal o secuencia de rearme, según el dominio de la falla). Si se juntó gente, hay fases tipo Undertale donde esquivás sus frases arrastrando el casco.
-- La primera consigna de cada tipo espera a que pulses **Empezar**. El resultado queda visible hasta pulsar **Continuar**. También funcionan Enter y Espacio. En Poleas y Caudal podés usar las teclas numéricas.
-- Para releer los últimos 60 mensajes, abrí **Pausa → Objetivos y mensajes → Mensajes del turno**.
+- **Averías por desgaste → minijuego** (bornera, tester, fuga a masa, ajuste fino, poleas, eje descentrado, cañerías, caudal, pérdida de aire, secuencia de rearme o entrada fantasma, según el dominio de la falla). Si se juntó gente, hay fases tipo Undertale donde esquivás sus frases arrastrando el casco.
+- La primera consigna de cada tipo espera a que pulses **Empezar**. El resultado queda visible hasta pulsar **Continuar**. También funcionan Enter y Espacio. En Poleas, Caudal y los cuatro diagnósticos nuevos podés usar las teclas numéricas. En Pérdida de aire también podés usar flechas y Enter.
+- Para releer todos los mensajes del turno, abrí **Pausa → Objetivos y mensajes → Mensajes del turno**.
 - Sin averías, las cuatro inspecciones preventivas alternan sus consignas. El reloj de planta sigue corriendo durante estas actividades.
 - **El resto → combate "Reparar bajo presión":** completás la barra de reparación mientras te interrumpen, o te sacás a todos de encima. Si la paciencia llega a 0, colapsás.
 - Cuanto más tiempo está parada una línea, más gente se amontona: el supervisor a los 18′, Calidad o Seguridad a los 40′ y, a los 80′, la falla pasa a **ROTA** y llega el Jefe de Planta.

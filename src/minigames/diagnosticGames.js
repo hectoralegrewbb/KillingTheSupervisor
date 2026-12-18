@@ -1,0 +1,275 @@
+// Panel de diagnóstico. Coordenadas relativas al área jugable de Phaser.
+// El tablero comparte botones y reloj. Cada herramienta define su propia solución.
+import { MinigameBase, clamp } from './minigameKit.js';
+import { palette, css } from '../ui/theme.js';
+import { PixelButton } from '../ui/uiKit.js';
+import { sfx } from '../ui/sfx.js';
+
+class Diagnostic extends MinigameBase {
+  static rounds() { return 1; }
+
+  constructor(scene, options) {
+    super(scene, options);
+    this.cx = this.area.x + this.area.width / 2;
+    this.cy = this.area.y + this.area.height / 2;
+    this.board = this.keep(scene.add.graphics().setDepth(10));
+    this.status = this.label(this.cx, this.cy - 92, '', 'bodyLarge');
+    this.controls = [];
+    this.mistakes = 0;
+    this.startTimer((25 + this.difficulty * 3) * Math.sqrt(this.skill));
+    if (scene.input.keyboard) this.listen(scene.input.keyboard, 'keydown', event => {
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      const i = this.controls.findIndex(button => button.keys.includes(event.key));
+      if (i >= 0 && this.controls[i].enabled) this.controls[i].onClick();
+    });
+  }
+
+  buttons(names, keysets = []) {
+    const gap = 5;
+    const step = Math.floor(Math.min(336, this.area.width - 8) / names.length);
+    names.forEach((name, i) => {
+      const button = this.keep(new PixelButton(this.scene, {
+        x: this.cx + step * (i - names.length / 2) + gap / 2, y: this.cy + 57,
+        width: step - gap, height: 46, label: name, labelKind: 'bodyLarge',
+        accent: palette.green, depth: 25,
+        onClick: () => {
+          if (this.finished || !button.enabled) return;
+          this.action(i);
+          this.draw();
+          if (this.solved()) this.finish(true);
+        },
+      }));
+      button.keys = [String(i + 1), ...(keysets[i] ?? [])];
+      this.controls.push(button);
+    });
+  }
+
+  message(text, color = palette.text) {
+    this.status.setText(text).setColor(css(color));
+    this.status.setScale(Math.min(1, (this.area.width - 16) / this.status.width));
+  }
+
+  wrong() {
+    this.mistakes++;
+    this.penalize(2);
+    sfx.play('deny');
+  }
+
+  update(seconds) {
+    if (this.tickTimer(seconds) <= 0) this.finish(false);
+  }
+
+  finish(success) {
+    if (this.finished) return;
+    this.controls.forEach(b => b.setEnabled(false));
+    this.message(success ? '¡Falla resuelta!' : 'Se acabó el tiempo', success ? palette.green : palette.red);
+    sfx.play(success ? 'ready' : 'deny');
+    this.complete(success ? Math.max(0.55, 1 - this.mistakes * 0.15) : 0.2,
+      this.mistakes + Number(!success), 900);
+  }
+}
+
+// Las tres pruebas forman una firma binaria única para cada rama del circuito.
+export class GroundGame extends Diagnostic {
+  static id = 'masa';
+  static title = 'FUGA A MASA';
+  static instruction = 'Medí A, B y C. Elegí la rama que coincida con los tres resultados.';
+
+  constructor(scene, options) {
+    super(scene, options);
+    this.signatures = this.rng.shuffle([1, 2, 3, 4, 5, 6, 7]).slice(0, 3 + this.difficulty);
+    this.target = this.rng.int(0, this.signatures.length - 1);
+    this.probes = 0;
+    this.choice = -1;
+    this.buttons(this.signatures.map((_, i) => i < 3 ? ['1 · A','2 · B','3 · C'][i] : '·'));
+    this.controls.slice(3).forEach(b => b.setEnabled(false));
+    this.rows = ['A', 'B', 'C'].map((letter, j) => {
+      const y = this.cy - 58 + 34 * j;
+      return this.label(this.cx - 125, y, letter + ' ?', 'bodyLarge');
+    });
+    this.signatures.forEach((_, i) => this.label(this.column(i), this.cy + 40, String(i + 1)));
+    this.draw();
+  }
+
+  column(i) { return this.cx - 93 + (i + 0.5) * 240 / this.signatures.length; }
+
+  action(i) {
+    if (this.probes !== 7) {
+      this.probes |= 1 << i;
+      this.controls[i].setEnabled(false);
+      sfx.play('tick');
+      if (this.probes === 7) this.controls.forEach((b, j) => b.setLabel(String(j + 1)).setEnabled(true));
+    } else {
+      this.choice = i;
+      if (!this.solved()) {
+        this.controls[i].setEnabled(false);
+        this.wrong();
+      }
+    }
+  }
+
+  solved() { return this.choice === this.target; }
+
+  draw() {
+    const g = this.board.clear();
+    this.message(this.probes !== 7 ? 'Medí los tres grupos' :
+      this.choice < 0 ? 'Buscá la columna que coincide' : 'Otra rama · −2 s');
+    this.rows.forEach((label, j) => {
+      const bit = 1 << j;
+      label.setText('ABC'[j] + ' ' + (this.probes & bit ? (this.signatures[this.target] & bit ? '+' : '−') : '?'));
+      const y = this.cy - 58 + 34 * j;
+      g.lineStyle(2, palette.border).lineBetween(this.cx - 95, y, this.cx + 150, y);
+      this.signatures.forEach((code, i) => {
+        const x = this.column(i);
+        const ink = code & bit ? palette.yellow : palette.blue;
+        g.fillStyle(palette.panelLight).fillRect(x - 13, y - 13, 26, 26);
+        g.fillStyle(ink).fillRect(x - 8, y - 2, 16, 4);
+        if (code & bit) g.fillRect(x - 2, y - 8, 4, 16);
+      });
+    });
+  }
+}
+
+export class ShaftGame extends Diagnostic {
+  static id = 'eje';
+  static title = 'EJE DESCENTRADO';
+  static instruction = 'Subí o bajá los apoyos A y B hasta alinear ambos centros con la guía.';
+
+  constructor(scene, options) {
+    super(scene, options);
+    const range = this.difficulty + 1;
+    this.offsets = [0, 1].map(() => this.rng.int(1, range) * this.rng.pick([-1, 1]));
+    this.buttons(['1 A−','2 A+','3 B−','4 B+']);
+    this.draw();
+  }
+
+  action(i) {
+    const j = Math.floor(i / 2);
+    this.offsets[j] = clamp(this.offsets[j] + (i % 2 ? 1 : -1), -4, 4);
+    sfx.play('tick');
+  }
+
+  solved() { return this.offsets.every(v => v === 0); }
+
+  draw() {
+    const g = this.board.clear();
+    const y = this.cy - 13;
+    const [a, b] = this.offsets.map(v => y - v * 10);
+    this.message('A  ' + this.offsets[0] + '     OBJETIVO 0     B  ' + this.offsets[1]);
+    g.lineStyle(14, palette.borderLight).lineBetween(this.cx - 99, a, this.cx + 99, b);
+    [a, b].forEach((py, i) => {
+      const x = this.cx + (i ? 99 : -99);
+      const color = py === y ? palette.green : palette.yellow;
+      g.fillStyle(palette.panelLight).fillCircle(x, py, 22);
+      g.lineStyle(4, color).strokeCircle(x, py, 20);
+      g.fillStyle(color).fillCircle(x, py, 6);
+      for (let k = -4; k <= 4; k++) g.fillStyle(palette.muted).fillRect(x + (i ? 29 : -39), y + k * 10, 10, 2);
+      this.controls[2 * i].setEnabled(this.offsets[i] > -4);
+      this.controls[2 * i + 1].setEnabled(this.offsets[i] < 4);
+    });
+    for (let x = this.cx - 144; x < this.cx + 144; x += 12) g.fillStyle(palette.green).fillRect(x, y - 1, 7, 2);
+  }
+}
+
+export class LeakGame extends Diagnostic {
+  static id = 'aire';
+  static title = 'PÉRDIDA DE AIRE';
+  static instruction = 'Mové la sonda con las flechas. Cuando marque 100 %, pulsá SELLAR.';
+
+  constructor(scene, options) {
+    super(scene, options);
+    this.cols = 5 + this.difficulty;
+    this.rows = 4;
+    this.x = this.y = 0;
+    this.target = this.rng.int(1, this.cols * this.rows - 1);
+    this.sealed = false;
+    this.buttons(['←','↑','↓','→','SELLAR'], [['ArrowLeft'],['ArrowUp'],['ArrowDown'],['ArrowRight'],['Enter',' ']]);
+    this.draw();
+  }
+
+  get signal() {
+    const distance = Math.abs(this.x - this.target % this.cols) + Math.abs(this.y - Math.floor(this.target / this.cols));
+    return 100 - distance * 9;
+  }
+
+  action(i) {
+    if (i === 4) {
+      this.sealed = this.signal === 100;
+      if (!this.sealed) this.wrong();
+      return;
+    }
+    this.x = clamp(this.x + [-1, 0, 0, 1][i], 0, this.cols - 1);
+    this.y = clamp(this.y + [0, -1, 1, 0][i], 0, this.rows - 1);
+    sfx.play(this.signal === 100 ? 'ready' : 'tick');
+  }
+
+  solved() { return this.sealed; }
+
+  draw() {
+    const g = this.board.clear();
+    const start = this.cx - (this.cols - 1) * 20;
+    const top = this.cy - 58;
+    const ink = this.signal === 100 ? palette.green : palette.yellow;
+    this.message(this.signal === 100 ? '100 % · ¡Sellá acá!' : 'Señal de fuga   ' + this.signal + ' %', ink);
+    for (let y = 0; y < this.rows; y++) {
+      const py = top + y * 30;
+      g.lineStyle(7, palette.border).lineBetween(start, py, start + (this.cols - 1) * 40, py);
+      for (let x = 0; x < this.cols; x++) {
+        const px = start + x * 40;
+        if (y < this.rows - 1) g.lineStyle(6, palette.border).lineBetween(px, py, px, py + 30);
+        g.fillStyle(palette.borderLight).fillRect(px - 5, py - 5, 10, 10);
+      }
+    }
+    const px = start + this.x * 40, py = top + this.y * 30;
+    g.lineStyle(3, ink).strokeCircle(px, py, 12);
+    g.fillStyle(ink).fillRect(px - 5, py - 5, 10, 10);
+    [this.x > 0, this.y > 0, this.y + 1 < this.rows, this.x + 1 < this.cols].forEach((enabled, i) => this.controls[i].setEnabled(enabled));
+  }
+}
+
+export class PulseGame extends Diagnostic {
+  static id = 'entrada';
+  static title = 'ENTRADA FANTASMA';
+  static instruction = 'Compará los pulsos con la fila REF. Marcá el único sensor distinto.';
+
+  constructor(scene, options) {
+    super(scene, options);
+    const length = 5 + this.difficulty * 3;
+    this.pattern = Array.from({ length }, () => this.rng.int(0, 1));
+    this.traces = [1, 2, 3, 4].map(() => [...this.pattern]);
+    const changed = this.rng.int(0, length - 1);
+    this.traces[this.rng.int(0, 3)][changed] ^= 1;
+    this.choice = -1;
+    this.buttons(['1','2','3','4']);
+    this.draw();
+  }
+
+  action(i) {
+    this.choice = i;
+    if (!this.solved()) {
+      this.controls[i].setEnabled(false);
+      this.wrong();
+    }
+  }
+
+  solved() {
+    return this.choice >= 0 && this.traces[this.choice].some((v, i) => v !== this.pattern[i]);
+  }
+
+  draw() {
+    const g = this.board.clear();
+    this.message(this.choice < 0 ? '¿Qué entrada difiere de REF?' : 'Ese sensor coincide · −2 s');
+    const step = Math.floor(260 / this.pattern.length);
+    [this.pattern, ...this.traces].forEach((bits, row) => {
+      const y = this.cy - 66 + row * 26;
+      if (this.choice < 0) this.label(this.cx - 139, y, row ? String(row) : 'REF');
+      const color = !row ? palette.yellow : this.controls[row - 1].enabled ? palette.blue : palette.dim;
+      bits.forEach((v, i) => {
+        const x = this.cx - 115 + i * step;
+        g.fillStyle(palette.panelLight).fillRect(x, y - 10, step - 2, 20);
+        g.fillStyle(color).fillRect(x, y + (v ? -7 : 4), step, 3);
+        if (i && bits[i - 1] !== v) g.fillRect(x, y - 7, 3, 14);
+      });
+    });
+  }
+}

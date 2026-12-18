@@ -1,6 +1,6 @@
 import { readJson, writeJson } from '../core/storage.js';
 import { recentMessages } from './reading.js';
-export const version = '0.4.0';
+export const version = '0.5.0';
 const tutorialKey = 'kts.guide.v1';
 
 export function element(parent, tag, text, style = '') {
@@ -100,7 +100,7 @@ export function openBook(scene, book, report = null, tab = 'goals') {
       }
     } else if (page === 'feedback') {
       const details = [
-        'Killing The Supervisor v' + version,
+        'Don’t Kill the Supervisor v' + version,
         'Planta #' + String(session.seed).replace(/[^a-z0-9_-]/gi, '').slice(0, 36) + ' · Día ' + session.day + ' · ' + session.mode.id,
         session.timeText + ' · Paciencia ' + Math.round(session.tech.patience) + ' · Fallas ' + session.incidents.active.length,
         shipment.pallets + ' pallets · ' + shipment.points + ' pts de producción',

@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## 0.5.0 · Primera prueba de lanzamiento · 2026-12-17
+
+- Don’t Kill the Supervisor en menú, pestaña, reporte de errores y documentación. Se mantienen la URL de Pages, los enlaces de incidencias y los guardados anteriores.
+- Cuatro diagnósticos nuevos para jugar en el turno o desde `?practica=1`. La práctica es temporal, sin guardado, puntos de carrera ni medallas. La dificultad de práctica es intermedia.
+- Once reparaciones. Tester queda en eléctrica. Cada especialidad agota sus opciones antes de repetir. Al guardar el día, `kts.run.rotation` conserva únicamente los IDs vistos por el selector. El dato desaparece al reemplazar o perder la partida. Las partidas antiguas empiezan con listas vacías.
+- Veinte frases de pasillo por rol y doce pensamientos del técnico. Rotación de diálogos de planta y combate en memoria por turno. Los globos acompañan a los personajes dentro del mapa. Las alarmas tienen prioridad y el aviso interrumpido vuelve a la cola. Se conservan los mensajes al rotar la pantalla.
+- El historial de pausa y parte conserva el turno completo, incluidos los detalles de falla, en memoria hasta salir del turno y el parte. No se envía con el reporte de errores.
+- Pruebas con `npm test`. En práctica, completar las cuatro novedades y salir de las demás con Volver o Esc. Continuar una partida anterior. En planta, rotar la pantalla mientras hay avisos y revisar el historial.
+- Pendiente para lanzamiento: 29 mecánicas, localización, pruebas de maquetación por idioma, integraciones de logros y versiones de tienda. Los encabezados cortos siguen abreviados, con el detalle disponible en el historial.
+
 ## En prueba · Mate y lubricación · 2026-12-17
 
 - La barra y el texto forman un único botón. Se evalúa la posición visible al presionar con el dedo, mouse, Espacio o Enter. Un gesto cancelado deja seguir la aguja. Se mantiene el acierto entre 51 % y 81 %.

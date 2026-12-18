@@ -1,3 +1,4 @@
+import { GroundGame, ShaftGame, LeakGame, PulseGame } from './diagnosticGames.js';
 // Registro de minijuegos por id (ver systems/minigameRules.js para cuál toca).
 import { AjusteGame } from './ajusteGame.js';
 import { BorneraGame } from './borneraGame.js';
@@ -8,6 +9,10 @@ import { RearmeGame } from './rearmeGame.js';
 import { PoleasGame, CaudalGame } from './calibrationGames.js';
 
 export const minigames = {
+  masa: GroundGame,
+  eje: ShaftGame,
+  aire: LeakGame,
+  entrada: PulseGame,
   poleas: PoleasGame,
   caudal: CaudalGame,
   ajuste: AjusteGame,

@@ -44,8 +44,11 @@ export class HudView {
   }
 
   relayout(screenLayout, techStatus) {
+    const pending = this.toasts.pending();
     this.destroy();
     this.build(screenLayout);
+    this.toasts.queue.push(...pending);
+    this.toasts.showNext();
     this.update(0, techStatus);
   }
 
@@ -240,6 +243,10 @@ export class HudView {
     const now = this.scene.time.now;
     this.credit = now < this.creditUntil ? this.credit + points : points;
     this.creditUntil = now + 950;
+  }
+
+  alarm(text, color, duration) {
+    this.toasts.alarm(text, color, duration);
   }
 
   toast(text, color, duration) {

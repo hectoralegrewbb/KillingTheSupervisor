@@ -10,7 +10,6 @@ export function recordMessage(session, source, text) {
   if (!session || !text) return;
   const entries = journals.get(session) ?? [];
   entries.unshift({ time: session.timeText, source, text });
-  entries.length = Math.min(entries.length, 60);
   journals.set(session, entries);
 }
 

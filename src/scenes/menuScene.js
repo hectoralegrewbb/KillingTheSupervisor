@@ -11,10 +11,12 @@ import { formatThousands } from '../systems/scoreSystem.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { TextMenu, createTextLink } from '../ui/textMenu.js';
 import { screenInfo, onScreenResize } from '../ui/screen.js';
-import { transitionTo } from '../ui/transitions.js';
+import { openPractice } from './practice.js';
+import { transitionTo, whenRevealed } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
+import { version } from '../ui/betaPanel.js';
 
-const gameVersion = 'v0.3';
+const gameVersion = 'v' + version;
 
 const modeBlurbs = {
   completo: '10 min reales · 6 a 12 líneas',
@@ -30,9 +32,10 @@ export class MenuScene extends Phaser.Scene {
 
   init(data) {
     const params = new URLSearchParams(window.location.search);
+    this.practice = params.get('practica') === '1' && !data?.fromGame;
     this.forcedSeed = params.get('seed')?.toUpperCase() ?? null;
     const requestedMode = params.get('mode');
-    this.autostartMode = !data?.fromGame && params.get('autostart') === '1' ? (shiftModes[requestedMode] ? requestedMode : 'completo') : null;
+    this.autostartMode = !this.practice && !data?.fromGame && params.get('autostart') === '1' ? (shiftModes[requestedMode] ? requestedMode : 'completo') : null;
     this.view = data?.view ?? 'main';
     this.starting = false;
   }
@@ -47,8 +50,9 @@ export class MenuScene extends Phaser.Scene {
     this.drawFooter();
     this.showView(this.view);
     this.input.once('pointerdown', () => sfx.unlock());
-    onScreenResize(this, () => this.scene.restart({ fromGame: true, view: this.view }));
-    if (this.autostartMode) this.time.delayedCall(50, () => this.startNewGame(this.autostartMode));
+    onScreenResize(this, () => this.scene.restart({ fromGame: !this.practice || !document.querySelector('dialog[open]'), view: this.view }));
+    if (this.practice) whenRevealed(this, () => openPractice(this));
+    else if (this.autostartMode) this.time.delayedCall(50, () => this.startNewGame(this.autostartMode));
   }
 
   // En vertical el bloque del título y el menú se reparten según el alto disponible.
@@ -76,7 +80,7 @@ export class MenuScene extends Phaser.Scene {
   drawTitle() {
     const { width, centerX } = this.screen;
     const { titleY, charX, charY, subtitleKind } = this.metrics;
-    this.add.text(centerX, titleY, 'KILLING THE', textStyle('title', { color: css(palette.red) })).setOrigin(0.5);
+    this.add.text(centerX, titleY, 'DON’T KILL THE', textStyle('title', { color: css(palette.red) })).setOrigin(0.5);
     const title = this.add.text(centerX, titleY + 30, 'SUPERVISOR', textStyle('huge')).setOrigin(0.5);
     title.setShadow(3, 3, css(palette.redDark), 0, false, true);
     this.add

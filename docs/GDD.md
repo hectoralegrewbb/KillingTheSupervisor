@@ -1,4 +1,4 @@
-# Killing The Supervisor — GDD v0.3
+# Don’t Kill the Supervisor — GDD v0.3
 
 > RPG por turnos, absurdo y laboral. Sos el técnico de mantenimiento de una fábrica de galletitas. Las máquinas se rompen solas, por negligencia o por maldad, y cada vez que llegás a arreglar algo te rodean operarios, supervisores, checkers de calidad y el de Seguridad e Higiene. Tu misión: sobrevivir cada turno de 8 horas con la planta andando, día tras día, en una planta distinta cada vez, hasta que te despidan.
 
@@ -134,7 +134,7 @@ Derrotar = convencerlo de que se vaya ("Se fue a fumar", "Se acordó de que ten�
 - Por línea: estado final (FUNCIONANDO / PARADA / ROTA), minutos de parada y disponibilidad.
 - Fallas totales, reparadas, parches, interceptaciones, colapsos, mates tomados y tiempo en cada actividad.
 - Puntaje: producción/10 + 150 por reparación (+50 si fue sin parche) + 40 por interceptación zafada + 25 por persona convencida + 100 por línea andando al final − 100 por línea parada − 250 por línea rota − 150 por colapso + 5 por mate.
-- Rango por cumplimiento: **S** ≥100% "Técnico del mes" · **A** ≥92% · **B** ≥82% · **C** ≥70% · **D** ≥55% · **F** "Killing the Supervisor… no, el supervisor te mató a vos".
+- Rango por cumplimiento: **S** ≥100% "Técnico del mes" · **A** ≥92% · **B** ≥82% · **C** ≥70% · **D** ≥55% · **F** "El supervisor sigue en planta. Vos ya no.".
 
 ## 9. El técnico (v0.3)
 

@@ -1,3 +1,4 @@
+import { drawFromPool } from '../core/rotation.js';
 // Reglas de los minijuegos (lógica pura). Las averías por desgaste no tienen
 // culpable: son vos contra la máquina y se resuelven con un minijuego técnico que
 // elige el dominio de la falla. Las demás causas (negligencia, sabotaje, presión,
@@ -6,10 +7,10 @@
 import { failureBalance, minigameBalance, progressionBalance } from '../config/balance.js';
 
 export const minigamesByDomain = {
-  electrica: ['bornera', 'tester'],
-  mecanica: ['ajuste', 'poleas'],
-  fluidos: ['canerias', 'caudal'],
-  automatizacion: ['rearme', 'tester'],
+  electrica: ['bornera', 'tester', 'masa'],
+  mecanica: ['ajuste', 'poleas', 'eje'],
+  fluidos: ['canerias', 'caudal', 'aire'],
+  automatizacion: ['rearme', 'entrada'],
 };
 
 export function resolutionFor(incident) {
@@ -20,15 +21,22 @@ export function resolutionFor(incident) {
 // Historial aislado por generador de turno. Una sola extracción conserva la secuencia de la sesión.
 const rotations = new WeakMap();
 
-export function pickMinigame(incident, rng) {
-  const history = rotations.get(rng) ?? new Map();
-  const choices = minigamesByDomain[incident.domain].filter(id => id !== history.get('last'));
-  const fresh = choices.filter(id => id !== history.get(incident.domain));
-  const game = rng.pick(fresh.length ? fresh : choices);
-  history.set(incident.domain, game);
-  history.set('last', game);
+// Valida únicamente IDs de catálogo. Las partidas antiguas empiezan con bolsas vacías.
+export function bindRotation(rng, saved) {
+  const history = {};
+  for (const [domain, pool] of Object.entries(minigamesByDomain)) {
+    const raw = saved?.[domain];
+    history[domain] = Array.isArray(raw) && raw.length <= pool.length
+      ? [...new Set(raw.filter(id => pool.includes(id)))] : [];
+  }
   rotations.set(rng, history);
-  return game;
+  return history;
+}
+
+export function pickMinigame(incident, rng) {
+  const history = rotations.get(rng) ?? bindRotation(rng);
+  const domain = incident.domain;
+  return drawFromPool(minigamesByDomain[domain], rng, history[domain]);
 }
 
 export function pressureRoster(session, incident) {
