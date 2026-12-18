@@ -1,3 +1,5 @@
+import { pressureMessage } from '../data/pressureText.js';
+import { message } from '../data/messages.js';
 // Fase de presión (tipo Undertale): la gente que se juntó te tira sus frases y
 // hay que esquivarlas moviendo el casco dentro del recuadro. En pantalla táctil
 // se arrastra (como un trackpad, el dedo no tapa el casco); en PC, flechas o WASD.
@@ -40,7 +42,7 @@ export class DodgePhase extends MinigameBase {
     const archetype = enemyArchetypes[this.archetypeId];
     const speaker = this.keep(scene.add.sprite(box.x + box.width / 2, box.y - 22, `char_${this.archetypeId}`, 0).setOrigin(0.5, 1).setScale(3).setDepth(20));
     if (!reducedMotion()) scene.tweens.add({ targets: speaker, y: speaker.y - 3, duration: 180, yoyo: true, repeat: -1 });
-    this.label(box.x + box.width / 2, box.y - 12, `${archetype.shortName} PRESIONA`, 'label', palette.red);
+    this.label(box.x + box.width / 2, box.y - 12, `${archetype.shortName} ${message('pressure.verb')}`, 'label', palette.red);
     const frame = this.keep(scene.add.graphics().setDepth(18));
     frame.fillStyle(0x000000, 1);
     frame.fillRect(box.x, box.y, box.width, box.height);
@@ -81,19 +83,26 @@ export class DodgePhase extends MinigameBase {
 
   spawnBullet() {
     const { box, config } = this;
-    const text = this.scene.add.text(0, 0, this.rng.pick(config.lines), textStyle('label', { color: css(config.color) })).setOrigin(0.5);
+    const index = this.rng.int(0, config.lines.length - 1);
+    const attack = pressureMessage(this.archetypeId, index);
+    const text = this.scene.add.text(0, 0, attack.text, textStyle('label', { color: css(config.color) })).setOrigin(0.5);
+    text.setScale(Math.min(1, attack.width / Math.max(1, text.width)), Math.min(1, attack.height / Math.max(1, text.height)));
     const horizontal = this.rng.next() < ({ supervisor: 0.9, seguridad: 0.35, calidad: 0.5, jefe: 0.6 }[this.archetypeId] ?? 0.7);
     const speed = config.speed * (0.85 + this.rng.next() * 0.3);
     if (horizontal) {
       const fromLeft = this.rng.next() < 0.5;
-      text.setPosition(fromLeft ? box.x - text.width / 2 : box.x + box.width + text.width / 2, box.y + 10 + this.rng.next() * (box.height - 20));
+      text.setPosition(fromLeft ? box.x - attack.width / 2 : box.x + box.width + attack.width / 2, box.y + 10 + this.rng.next() * (box.height - 20));
       this.bullets.push({ text, vx: fromLeft ? speed : -speed, vy: 0 });
     } else {
       text.setPosition(box.x + 20 + this.rng.next() * (box.width - 40), box.y - 8);
       this.bullets.push({ text, vx: (this.rng.next() - 0.5) * 30, vy: speed * 0.8 });
     }
-    this.bulletLayer.add(text);
     const bullet = this.bullets.at(-1);
+    bullet.halfWidth = attack.width * 0.42;
+    bullet.halfHeight = attack.height * 0.3;
+    // La línea muestra el alcance incluso con una traducción más corta.
+    bullet.line = this.scene.add.rectangle(text.x, text.y + 5, bullet.halfWidth * 2, 1, config.color, 0.75);
+    this.bulletLayer.add([bullet.line, text]);
     bullet.warning = 0.24;
     const x = horizontal ? (bullet.vx > 0 ? box.x + 4 : box.x + box.width - 4) : text.x;
     bullet.marker = this.scene.add.rectangle(x, horizontal ? text.y : box.y + 4, horizontal ? 3 : 9, horizontal ? 9 : 3, config.color);
@@ -126,8 +135,8 @@ export class DodgePhase extends MinigameBase {
       }
       bullet.text.x += bullet.vx * seconds;
       bullet.text.y += bullet.vy * seconds;
-      const halfWidth = bullet.text.width * 0.42;
-      const halfHeight = bullet.text.height * 0.3;
+      bullet.line.setPosition(bullet.text.x, bullet.text.y + 5);
+      const { halfWidth, halfHeight } = bullet;
       const out = bullet.text.x < box.x - 200 || bullet.text.x > box.x + box.width + 200 || bullet.text.y > box.y + box.height + 20;
       if (out) {
         this.removeBullet(bullet);
@@ -154,6 +163,7 @@ export class DodgePhase extends MinigameBase {
 
   removeBullet(bullet) {
     this.bullets.splice(this.bullets.indexOf(bullet), 1);
+    bullet.line.destroy();
     bullet.text.destroy();
   }
 

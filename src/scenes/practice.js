@@ -1,3 +1,6 @@
+import { locale } from '../core/i18n.js';
+import { message as tr } from '../data/messages.js';
+import { domainName, repairTitle } from '../data/localeCatalog.js';
 import { randomSeedCode } from '../core/rng.js';
 import { ShiftSession } from '../systems/shiftSession.js';
 import { minigamesByDomain } from '../systems/minigameRules.js';
@@ -8,12 +11,16 @@ import { sfx } from '../ui/sfx.js';
 
 // Entrada de pruebas por URL. Sin partida, auto-guardado ni libro de medallas.
 export function openPractice(scene) {
-  const root = panel(scene, 'PRÁCTICA', 'Menú');
-  element(root, 'p', 'Probá una reparación sin gastar tiempo ni modificar tu partida.');
+  const root = panel(scene, tr('practice.practice'), tr('practice.menu'));
+  element(root, 'p', tr('practice.help'));
+  const link = element(root, 'a', tr('practice.preview'));
+  const target = new URL(location.href);
+  target.searchParams.set('lang', locale === 'en' ? 'es-AR' : 'en');
+  link.href = target.href;
   for (const [domain, ids] of Object.entries(minigamesByDomain)) {
-    element(root, 'h3', domains[domain].label.toUpperCase());
+    element(root, 'h3', domainName(domains[domain]).toUpperCase());
     for (const id of ids) {
-      const button = element(root, 'button', minigames[id].title);
+      const button = element(root, 'button', repairTitle(minigames[id]));
       button.onclick = () => {
         if (scene.starting) return;
         scene.starting = true;

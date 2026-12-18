@@ -4,7 +4,7 @@ RPG por turnos absurdo de mantenimiento industrial. Sos el técnico de MTTO de u
 
 **Jugar:** https://hectoralegrewbb.github.io/KillingTheSupervisor/
 
-[Practicar las dieciséis reparaciones](https://hectoralegrewbb.github.io/KillingTheSupervisor/?practica=1) · No consume recursos ni modifica la partida. Volvé a la lista con VOLVER o Esc.
+[Practicar las 40 reparaciones](https://hectoralegrewbb.github.io/KillingTheSupervisor/?practica=1) · No consume recursos ni modifica la partida. Volvé a la lista con VOLVER o Esc.
 
 ## Cómo se juega
 
@@ -12,8 +12,8 @@ RPG por turnos absurdo de mantenimiento industrial. Sos el técnico de MTTO de u
 - **Cada día es otra planta sorpresa** y es más difícil que el anterior. Si terminás un día con rango F, **te despiden** y se pierde todo. Desde el menú podés CONTINUAR la partida guardada.
 - **Progresión estilo Souls:** reparando y convenciendo ganás *oficio*; en el **vestuario** entre días lo gastás en atributos (Paciencia, Aguante, Eléctrica, Mecánica, Fluidos, Automatización, Labia) y en el árbol de ventajas (técnicas nuevas de combate, pasivas y el **medio oficial**). Si colapsás, el oficio queda tirado donde caíste: volvé a buscarlo antes de la sirena.
 - Tocá una máquina en falla (o su alarma) y el técnico camina solo. En el pasillo te pueden interceptar. Arrastrá el mapa (o rueda/flechas en PC) y usá el minimapa si la planta no entra.
-- **Averías por desgaste → minijuego** (bornera, tester, fuga a masa, relé pegado, ajuste fino, poleas, eje descentrado, caja reductora, cañerías, caudal, pérdida de aire, acumulador, secuencia de rearme, entrada fantasma, encoder desfasado o enclavamiento, según el dominio de la falla). Si se juntó gente, hay fases tipo Undertale donde esquivás sus frases arrastrando el casco.
-- La primera consigna de cada tipo espera a que pulses **Empezar**. El resultado queda visible hasta pulsar **Continuar**. También funcionan Enter y Espacio. En Poleas, Caudal y los nueve diagnósticos podés usar las teclas numéricas. En Pérdida de aire, Caja reductora y Encoder desfasado también podés usar flechas y Enter.
+- **Averías por desgaste**. Hay diez reparaciones por especialidad. El selector agota las diez antes de repetir y conserva la rotación entre días. Si se junta gente, esquivá las frases moviendo el casco. La línea bajo cada frase marca el alcance horizontal.
+- La primera consigna espera a que pulses **Empezar**. El resultado permanece hasta pulsar **Continuar**. También funcionan Enter y Espacio. Los 24 tableros nuevos indican la tecla numérica debajo de cada control. En Burbuja, Desbalance y Cuello de botella, R reinicia el ajuste sin reiniciar el tiempo.
 - Para releer todos los mensajes del turno, abrí **Pausa → Objetivos y mensajes → Mensajes del turno**.
 - Si terminás una reparación justo con la sirena, cuenta en el parte. Si queda otra avería en esa línea, sigue detenida. El tiempo de parada acumulado se conserva.
 - **Armar pedido** permite memorizar y cargar una secuencia de cajas. Una alarma interrumpe la actividad. Volvé con **Retomar pedido**. Los dos primeros pedidos dan 5 de oficio cada uno y después podés practicar sin límite.
@@ -23,6 +23,20 @@ RPG por turnos absurdo de mantenimiento industrial. Sos el técnico de MTTO de u
 - Cuanto más tiempo está parada una línea, más gente se amontona: el supervisor a los 18′, Calidad o Seguridad a los 40′ y, a los 80′, la falla pasa a **ROTA** y llega el Jefe de Planta.
 - Al final, el **parte de turno** muestra producción, estado de cada línea, puntaje, rango (S a F) y oficio.
 - Se juega en **horizontal o vertical**, en PC o celular. Durante el combate, tocar la pantalla acelera las animaciones.
+
+## Taller e idiomas
+
+| Especialidad | Nuevas reparaciones de la versión 0.6.0 |
+|---|---|
+| Eléctrica | Cargas parejas, Bobinado, Corte intermitente, Plano cruzado, Punto caliente, Reserva de energía |
+| Mecánica | Rodamiento, Correa, Cambio de formato, Desbalance, Conjunto trabado, Leva |
+| Fluidos | Pistones, Tanque pulmón, Filtro saturado, Mezclador, Burbuja, Derivación |
+| Automatización | Rechazo, Visión artificial, Bus de campo, Receta equivocada, Rebote, Cuello de botella |
+
+[Probar el taller en inglés](https://hectoralegrewbb.github.io/KillingTheSupervisor/?practica=1&lang=en). La vista de prueba incluye los 40 títulos y consignas, los 24 tableros nuevos, la esquiva y parte de la interfaz. Quedan textos en español. Usá el enlace de Práctica para cambiar de idioma o quitá `lang` para volver al español argentino.
+
+El módulo `src/core/i18n.js` resuelve el idioma al abrir la página. `src/data/messages.js` contiene las claves de interfaz y las reparaciones nuevas. `src/data/localeCatalog.js` adapta los catálogos anteriores por ID. `src/data/pressureText.js` define el ancho lógico de cada ataque y sus frases. Las traducciones conservan los parámetros entre llaves y el orden de las variantes. Los tableros se crean con `workshop` y se registran en `src/minigames/index.js` y `src/systems/minigameRules.js`.
+
 
 ## Correr en local
 

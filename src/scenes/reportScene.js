@@ -1,3 +1,4 @@
+import { message as tr } from '../data/messages.js';
 import { mixer } from '../ui/mixer.js';
 import { openBook } from '../ui/betaPanel.js';
 // Parte de turno: estado por línea, resumen, desglose de puntaje y rango. Cierra el
@@ -97,7 +98,7 @@ export class ReportScene extends Phaser.Scene {
     const report = this.report;
     const height = stacked ? 58 : 44;
     createPanel(this, rect.x, rect.y, rect.width, height, { fill: palette.bgDeep });
-    this.add.text(rect.x + 8, rect.y + 6, `PARTE DE TURNO · DÍA ${report.day}`, textStyle(stacked ? 'label' : 'title'));
+    this.add.text(rect.x + 8, rect.y + 6, tr('reportScene.header', {n: report.day}), textStyle(stacked ? 'label' : 'title'));
     const companyChars = Math.floor((stacked ? rect.width - 16 : rect.width - 170) / bodyCharWidth);
     this.add.text(rect.x + 8, rect.y + (stacked ? 18 : 24), truncate(`${report.company.name} · planta ${report.sizeLabel.toLowerCase()}`, companyChars), textStyle('body', { color: css(palette.muted) }));
     if (stacked) {
@@ -129,8 +130,8 @@ export class ReportScene extends Phaser.Scene {
     const productChars = Math.max(6, Math.floor((columns.state - columns.product - 8) / bodyCharWidth));
     const top = rect.y + 6;
     this.add.text(columns.id, top, 'LÍN', headerStyle);
-    this.add.text(columns.product, top, 'PRODUCTO', headerStyle);
-    this.add.text(columns.state, top, 'ESTADO', headerStyle);
+    this.add.text(columns.product, top, tr('reportScene.product'), headerStyle);
+    this.add.text(columns.state, top, tr('reportScene.state'), headerStyle);
     this.add.text(columns.production, top, 'PLAN', headerStyle);
     this.add.text(columns.downtime, top, 'PARÓ', headerStyle);
     lines.forEach((line, index) => {
@@ -149,7 +150,7 @@ export class ReportScene extends Phaser.Scene {
     const top = rect.y + 6;
     lefts.forEach((left) => {
       this.add.text(left, top, 'LÍN', headerStyle);
-      this.add.text(left + 30, top, 'ESTADO', headerStyle);
+      this.add.text(left + 30, top, tr('reportScene.state'), headerStyle);
       this.add.text(left + 90, top, 'PLAN', headerStyle);
       this.add.text(left + 128, top, 'PARÓ', headerStyle);
     });
@@ -207,11 +208,11 @@ export class ReportScene extends Phaser.Scene {
       y += 13;
     });
     y += 8;
-    this.add.text(rect.x + 10, y + 5, 'PUNTAJE', textStyle('label', { color: css(palette.muted) })).setDepth(1);
+    this.add.text(rect.x + 10, y + 5, tr('reportScene.score'), textStyle('label', { color: css(palette.muted) })).setDepth(1);
     this.add.text(rect.x + rect.width - 10, y, formatThousands(report.score), textStyle('title')).setOrigin(1, 0).setDepth(1);
     y += 20;
     if (this.isRecord) {
-      const record = this.add.text(rect.x + 10, y, '¡RÉCORD DE UN DÍA!', textStyle('label', { color: css(palette.green) })).setDepth(1);
+      const record = this.add.text(rect.x + 10, y, tr('reportScene.record'), textStyle('label', { color: css(palette.green) })).setDepth(1);
       this.tweens.add({ targets: record, alpha: 0.35, duration: 420, yoyo: true, repeat: -1 });
       y += 13;
     }
@@ -246,7 +247,7 @@ export class ReportScene extends Phaser.Scene {
     const graphics = this.add.graphics();
     graphics.lineStyle(3, palette.red, 0.9);
     graphics.strokeRect(-104, -22, 208, 44);
-    stamp.add([graphics, this.add.text(0, 0, 'DESPEDIDO', textStyle('title', { color: css(palette.red) })).setOrigin(0.5)]);
+    stamp.add([graphics, this.add.text(0, 0, tr('reportScene.fired'), textStyle('title', { color: css(palette.red) })).setOrigin(0.5)]);
     stamp.setScale(2).setAlpha(0);
     this.tweens.add({ targets: stamp, scale: 1, alpha: 0.92, duration: 380, delay: 450, ease: 'Back.easeOut' });
   }
@@ -257,23 +258,23 @@ export class ReportScene extends Phaser.Scene {
     const report = this.report;
     const go = (sceneKey, data) => this.leave(() => this.scene.start(sceneKey, data), 'fade');
     const goToMenu = () => go('menu', { fromGame: true });
-    if (!this.dayResult) return [{ label: 'MENÚ', onClick: goToMenu }];
+    if (!this.dayResult) return [{ label: tr('reportScene.menu'), onClick: goToMenu }];
     if (this.dayResult.fired) {
       return [
-        { label: 'PARTIDA NUEVA', sublabel: 'otra empresa te contrata', accent: palette.green, onClick: () => go('creator', { modeId: report.modeId }) },
-        { label: 'MENÚ', sublabel: 'irse a llorar', onClick: goToMenu },
+        { label: tr('reportScene.newGame'), sublabel: tr('reportScene.restartHint'), accent: palette.green, onClick: () => go('creator', { modeId: report.modeId }) },
+        { label: tr('reportScene.menu'), sublabel: tr('reportScene.firedHint'), onClick: goToMenu },
       ];
     }
     return [
-      { label: 'AL VESTUARIO', sublabel: `gastar oficio · día ${this.dayResult.run.day}`, accent: palette.green, onClick: () => go('vestuario', { run: this.dayResult.run }) },
-      { label: 'MENÚ', sublabel: 'la partida queda guardada', onClick: goToMenu },
+      { label: tr('reportScene.locker'), sublabel: `gastar oficio · día ${this.dayResult.run.day}`, accent: palette.green, onClick: () => go('vestuario', { run: this.dayResult.run }) },
+      { label: tr('reportScene.menu'), sublabel: tr('reportScene.saved'), onClick: goToMenu },
     ];
   }
 
   resultsButton() {
     const { goals, earned } = this.book.snapshot();
     const count = goals.filter(g => g.done).length;
-    return { label: 'OBJETIVOS ' + count + '/3', sublabel: earned.length + (earned.length === 1 ? ' medalla' : ' medallas') + ' · feedback',
+    return { label: tr('reportScene.goals') + count + '/3', sublabel: earned.length + (earned.length === 1 ? ' medalla' : ' medallas') + ' · feedback',
       accent: palette.yellow, onClick: () => openBook(this, this.book, this.report) };
   }
 

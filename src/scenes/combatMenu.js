@@ -1,3 +1,5 @@
+import { message as tr } from '../data/messages.js';
+import { actionName, actionHint } from '../data/localeCatalog.js';
 // Menú de acciones del combate: principal, habilidades, items, selección de
 // objetivo y "perdés el turno". Solo arma botones; la lógica vive en CombatSystem.
 // El área sale de combatLayout (en vertical los botones son más altos).
@@ -10,10 +12,10 @@ const gap = 4;
 const maxButtonHeight = 106;
 
 const captions = {
-  main: 'TU TURNO',
-  skills: 'HABILIDADES',
+  main: tr('combatMenu.turn'),
+  skills: tr('combatMenu.skills'),
   items: 'ITEMS',
-  tecnicas: 'TÉCNICAS DEL OFICIO',
+  tecnicas: tr('combatMenu.techniques'),
 };
 
 export class CombatMenu {
@@ -70,7 +72,7 @@ export class CombatMenu {
 
   hide() {
     this.clear();
-    this.caption.setText('TOCÁ LA PANTALLA PARA ACELERAR >>');
+    this.caption.setText(tr('combatMenu.fast'));
   }
 
   show() {
@@ -83,7 +85,7 @@ export class CombatMenu {
     const ids = menuId === 'main' ? [...this.mainMenu] : actionMenus[menuId].filter((id) => this.combat.isActionUnlocked(id));
     if (menuId !== 'main') ids.push('volver');
     const showFocus = menuId === 'skills' || menuId === 'tecnicas';
-    const caption = showFocus ? `${captions[menuId]} · FOCO ${Math.round(this.combat.player.focus)}` : captions[menuId];
+    const caption = showFocus ? `${captions[menuId]} · ${tr('combatMenu.focus')} ${Math.round(this.combat.player.focus)}` : captions[menuId];
     this.caption.setText(caption);
     const area = this.area;
     this.columns = ids.length > 4 && area.height < 172 && area.width >= 300 ? 3 : 2;
@@ -107,17 +109,17 @@ export class CombatMenu {
 
   buttonConfig(id) {
     const items = this.session.tech.items;
-    if (id === 'skills') return { label: 'HABILIDADES', sublabel: `foco ${Math.round(this.combat.player.focus)}`, onClick: () => this.render('skills') };
-    if (id === 'tecnicas') return { label: 'TÉCNICAS', sublabel: 'del árbol', accent: palette.orange, onClick: () => this.render('tecnicas') };
-    if (id === 'items') return { label: 'ITEMS', sublabel: `mate x${items.mate} · cinta x${items.cinta}`, onClick: () => this.render('items') };
-    if (id === 'volver') return { label: 'VOLVER', sublabel: '', accent: palette.muted, onClick: () => this.render('main') };
+    if (id === 'skills') return { label: tr('combatMenu.skills'), sublabel: `${tr('combatMenu.focusLabel')} ${Math.round(this.combat.player.focus)}`, onClick: () => this.render('skills') };
+    if (id === 'tecnicas') return { label: tr('combatMenu.tech'), sublabel: tr('combatMenu.skillTree'), accent: palette.orange, onClick: () => this.render('tecnicas') };
+    if (id === 'items') return { label: 'ITEMS', sublabel: `mate x${items.mate} · ${tr('combatMenu.tape')} x${items.cinta}`, onClick: () => this.render('items') };
+    if (id === 'volver') return { label: tr('combatMenu.back'), sublabel: '', accent: palette.muted, onClick: () => this.render('main') };
     const action = playerActions[id];
     const availability = this.combat.getActionAvailability(id);
     const count = action.item ? ` x${items[action.item]}` : '';
     const cost = `${action.minutes}'${action.focusCost ? ` ${action.focusCost}F` : ''}`;
     return {
-      label: `${action.label}${count}`,
-      sublabel: `${cost} · ${action.hint}`,
+      label: `${actionName(action)}${count}`,
+      sublabel: `${cost} · ${actionHint(action)}`,
       enabled: availability.enabled,
       accent: id === 'reparar' ? palette.green : palette.yellow,
       onClick: () => this.choose(id),
@@ -127,18 +129,18 @@ export class CombatMenu {
 
   confirmEscape() {
     this.clear();
-    this.caption.setText('¿QUERÉS INTENTAR HUIR?');
+    this.caption.setText(tr('combatMenu.fleePrompt'));
     const { x, y, width, height } = this.area;
     const h = Math.min(maxButtonHeight, Math.floor((height - buttonsTop - 5 - gap) / 2));
     const common = { x: x + 8, width: width - 16, height: h, labelKind: 'bodyLarge' };
     // HUIR está en la última fila, aun con técnicas. Un segundo toque ahí cancela.
     const stay = new PixelButton(this.scene, {
-      ...common, y: y + buttonsTop + h + gap, label: 'SEGUIR', sublabel: 'Volver sin gastar turno',
+      ...common, y: y + buttonsTop + h + gap, label: tr('combatMenu.stay'), sublabel: tr('combatMenu.stayHint'),
       accent: palette.green, onClick: () => this.show(),
     });
     const attempt = new PixelButton(this.scene, {
-      ...common, y: y + buttonsTop, label: 'SÍ, HUIR',
-      sublabel: `Cuesta ${playerActions.huir.minutes} min y puede fallar`,
+      ...common, y: y + buttonsTop, label: tr('combatMenu.flee'),
+      sublabel: tr('combatMenu.fleeHint', {min: playerActions.huir.minutes}),
       accent: palette.orange, onClick: () => {
         if (!this.buttons.includes(attempt)) return;
         this.hide();
@@ -165,14 +167,14 @@ export class CombatMenu {
   startTargeting(actionId, present) {
     this.clear();
     const area = this.area;
-    this.caption.setText(`${playerActions[actionId].label}: TOCÁ A QUIÉN`);
+    this.caption.setText(`${actionName(playerActions[actionId])} · ${tr('combatMenu.pick')}`);
     this.buttons.push(new PixelButton(this.scene, {
       x: area.x + 8,
       y: area.y + area.height - 60,
       width: area.width - 16,
       height: 52,
       labelKind: 'bodyLarge',
-      label: 'VOLVER',
+      label: tr('combatMenu.back'),
       accent: palette.muted,
       onClick: () => this.render('main'),
     }));
@@ -195,14 +197,14 @@ export class CombatMenu {
   renderSkip() {
     this.clear();
     const area = this.area;
-    this.caption.setText('NO PODÉS ACTUAR');
+    this.caption.setText(tr('combatMenu.blocked'));
     this.buttons.push(new PixelButton(this.scene, {
       x: area.x + 8,
       y: area.y + buttonsTop,
       width: area.width - 16,
       height: Math.min(maxButtonHeight + 16, area.height - buttonsTop - 6),
-      label: 'CONTINUAR', labelKind: 'bodyLarge',
-      sublabel: 'Perdés el turno (2 minutos)',
+      label: tr('combatMenu.next'), labelKind: 'bodyLarge',
+      sublabel: tr('combatMenu.skipped'),
       accent: palette.amber,
       onClick: () => {
         this.hide();

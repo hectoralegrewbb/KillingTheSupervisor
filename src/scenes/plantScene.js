@@ -1,3 +1,4 @@
+import { message as tr } from '../data/messages.js';
 import { drawLine } from '../core/rotation.js';
 import { readingMs } from '../ui/reading.js';
 import { mixer } from '../ui/mixer.js';
@@ -175,14 +176,14 @@ export class PlantScene extends Phaser.Scene {
       width: 390,
       shade: 0.5,
       blocks: [
-        { text: `DÍA ${session.day} · BETA ${version}`, kind: 'title', color: palette.yellow },
+        { text: `${tr('plantScene.day')} ${session.day} · BETA ${version}`, kind: 'title', color: palette.yellow },
         { text: plant.company.name, kind: 'bodyLarge', color: palette.yellow, gap: 10 },
         { text: `"${plant.company.slogan}"`, color: palette.muted, gap: 2 },
-        { text: `PLANTA ${plant.sizeLabel} · ${plant.lines.length} LÍNEAS`, kind: 'label', color: palette.blue, gap: 10 },
+        { text: tr('plantScene.plant', {size:plant.sizeLabel,n:plant.lines.length}), kind: 'label', color: palette.blue, gap: 10 },
         { text: `${plant.shiftType.label} ${session.clock.formatRange()} · horno más largo: ${longestOven} módulos`, gap: 6 },
         { text: this.describeDifficulty(), color: session.day > 1 ? palette.amber : palette.green, gap: 4 },
       ],
-      buttons: [{ label: '¡A FICHAR!', labelKind: 'title', accent: palette.green, width: 200, onClick: () => guide(this, () => this.startShift()) }],
+      buttons: [{ label: tr('plantScene.clockIn'), labelKind: 'title', accent: palette.green, width: 200, onClick: () => guide(this, () => this.startShift()) }],
     });
   }
 
@@ -192,15 +193,15 @@ export class PlantScene extends Phaser.Scene {
       width: 310,
       shade: 0.8,
       blocks: [
-        { text: 'PAUSA', kind: 'title', color: palette.yellow },
-        { text: 'El supervisor no sabe que paraste.', color: palette.muted, gap: 8 },
+        { text: tr('plantScene.pause'), kind: 'title', color: palette.yellow },
+        { text: tr('plantScene.pauseHint'), color: palette.muted, gap: 8 },
       ],
       buttons: [
-        { label: 'SEGUIR', accent: palette.green, onClick: () => this.setPaused(false) },
-        { label: 'OBJETIVOS Y MENSAJES', onClick: () => openBook(this, this.book) },
+        { label: tr('plantScene.resume'), accent: palette.green, onClick: () => this.setPaused(false) },
+        { label: tr('plantScene.goals'), onClick: () => openBook(this, this.book) },
         { label: 'AUDIO', onClick: () => openAudio(this) },
-        { label: 'REPORTAR ERROR', onClick: () => openBook(this, this.book, null, 'feedback') },
-        { label: 'SALIR AL MENÚ', accent: palette.red, onClick: () => this.exitToMenu() },
+        { label: tr('plantScene.bug'), onClick: () => openBook(this, this.book, null, 'feedback') },
+        { label: tr('plantScene.quit'), accent: palette.red, onClick: () => this.exitToMenu() },
       ],
     });
   }
@@ -211,7 +212,7 @@ export class PlantScene extends Phaser.Scene {
       width: 420,
       shade: 0.65,
       blocks: [
-        { text: '¡FIN DEL TURNO!', kind: 'huge', color: palette.yellow },
+        { text: tr('plantScene.shiftOver'), kind: 'huge', color: palette.yellow },
         { text: this.endLine, kind: 'bodyLarge', gap: 12 },
       ],
     });
@@ -484,7 +485,7 @@ export class PlantScene extends Phaser.Scene {
     if (!this.started || this.inCombat || this.ended) return;
     const where = this.session.describeIncident(incident);
     const color = incident.lineIds.length > 1 ? palette.red : palette.amber;
-    this.hud.alarm(`¡FALLA! ${where}: ${incident.name}\n${incident.causeText}`, color, 3000);
+    this.hud.alarm(`${tr('plantScene.fault')} ${where}: ${incident.name}\n${incident.causeText}`, color, 3000);
     sfx.play('alarm');
     haptic([60, 40, 60]);
     if (!reducedMotion()) this.cameras.main.shake(120, 0.002);
@@ -545,7 +546,7 @@ export class PlantScene extends Phaser.Scene {
     this.endLine = this.wanderRng.pick(shiftEndLines);
     this.showOverlay('end');
     this.time.delayedCall(readingMs(this.endLine), () => {
-      transitionTo(this, () => this.scene.start('report', { report: this.session.buildReport(), run: this.run, book: this.book }), { kind: 'loader', title: 'CERRANDO EL TURNO' });
+      transitionTo(this, () => this.scene.start('report', { report: this.session.buildReport(), run: this.run, book: this.book }), { kind: 'loader', title: tr('plantScene.closing') });
     });
   }
 }

@@ -1,3 +1,5 @@
+import { message as tr } from '../data/messages.js';
+import { domainName, repairTitle, repairHelp } from '../data/localeCatalog.js';
 import { recordMessage } from '../ui/reading.js';
 import { mixer } from '../ui/mixer.js';
 // Minijuego técnico (overlay sobre la planta pausada). Las averías por desgaste no
@@ -74,7 +76,7 @@ export class MinigameScene extends Phaser.Scene {
     const { width, height, header, area, footer } = this.layout;
     this.add.rectangle(0, 0, width, height, palette.bgDeep, 0.95).setOrigin(0).setInteractive();
     createPanel(this, header.x, header.y, header.width, header.height, { fill: palette.bgDeep });
-    this.fullTitle = this.practice ? 'PRÁCTICA' : `${this.session.describeIncident(this.incident)} — ${this.incident.name}`.toUpperCase();
+    this.fullTitle = this.practice ? tr('minigameScene.practice') : `${this.session.describeIncident(this.incident)} — ${this.incident.name}`.toUpperCase();
     this.titleText = this.add.text(16, 10, '', textStyle('label', { color: css(palette.yellow) }));
     if (this.practice) {
       const back = () => {
@@ -84,8 +86,8 @@ export class MinigameScene extends Phaser.Scene {
       };
       this.leaving = false;
       this.input.keyboard?.once('keydown-ESC', back);
-      new PixelButton(this, { x: 16, y: 20, width: 120, height: 25, label: 'VOLVER', onClick: back });
-      this.add.text(146, 23, 'Sin guardado', textStyle('body'));
+      new PixelButton(this, { x: 16, y: 20, width: 120, height: 25, label: tr('minigameScene.back'), onClick: back });
+      this.add.text(146, 23, tr('minigameScene.noSave'), textStyle('body'));
     } else {
       const cause = this.incident.causeText;
       recordMessage(this.session, 'Reparación', this.fullTitle + '\n' + cause);
@@ -101,6 +103,13 @@ export class MinigameScene extends Phaser.Scene {
     this.instructionText = this.add.text(textX, textY, '', textStyle('body', { color: css(palette.text), wordWrap: { width: footer.x + footer.width - textX - 8 }, lineSpacing: -3 }));
     this.setStepLabel('', palette.green);
     this.refreshPatience();
+  }
+
+  // La consigna completa también se ve antes de que empiece el reloj.
+  setInstruction(text) {
+    const label = this.instructionText;
+    const bottom = this.layout.footer.y + this.layout.footer.height - 3;
+    label.setText(text).setScale(Math.min(1, (bottom - label.y) / Math.max(1, label.height)));
   }
 
   // Zona de juego centrada y de alto acotado: en vertical el área es muy alta y
@@ -121,7 +130,7 @@ export class MinigameScene extends Phaser.Scene {
   refreshPatience() {
     const tech = this.session.tech;
     const patience = Math.round(tech.patience);
-    this.patienceLabel.setText(`PACIENCIA ${patience}`);
+    this.patienceLabel.setText(tr('minigameScene.patienceValue', {n: patience}));
     this.patienceBar.setValue(patience, tech.maxPatience, { animate: false, color: patience > 60 ? palette.green : patience > 30 ? palette.amber : palette.red });
   }
 
@@ -138,17 +147,17 @@ export class MinigameScene extends Phaser.Scene {
       return;
     }
     const roundNumber = this.steps.slice(0, this.stepIndex + 1).filter((entry) => entry.type === 'round').length;
-    const domainLabel = domains[this.incident.domain]?.label ?? '';
+    const domainLabel = domainName(domains[this.incident.domain]);
     if (step.type === 'dodge') {
-      this.setStepLabel('¡PRESIÓN!', palette.red);
-      this.instructionText.setText('Esquivá las frases: arrastrá el casco con el dedo (o flechas / WASD).');
-      this.showBanner('¡TE RODEAN!', 'Esquivá lo que te dicen', palette.red, () => this.startDodge(step.archetypeId));
+      this.setStepLabel(tr('minigameScene.pressure'), palette.red);
+      this.setInstruction(tr('minigameScene.dodge'));
+      this.showBanner(tr('minigameScene.surrounded'), tr('minigameScene.hint'), palette.red, () => this.startDodge(step.archetypeId));
       return;
     }
-    this.setStepLabel(`${this.Game.title} · ${roundNumber}/${this.rounds}`, palette.green);
-    this.instructionText.setText(this.Game.instruction);
-    const subtitle = this.rounds > 1 ? `Ronda ${roundNumber} de ${this.rounds} · ${domainLabel}` : domainLabel;
-    this.showBanner(this.Game.title, subtitle, palette.yellow, () => this.startRound(step.index));
+    this.setStepLabel(`${repairTitle(this.Game)} · ${roundNumber}/${this.rounds}`, palette.green);
+    this.setInstruction(repairHelp(this.Game));
+    const subtitle = this.rounds > 1 ? `${tr('minigameScene.round')} ${roundNumber} ${tr('minigameScene.of')} ${this.rounds} · ${domainLabel}` : domainLabel;
+    this.showBanner(repairTitle(this.Game), subtitle, palette.yellow, () => this.startRound(step.index));
   }
 
   prompt(label, y, action) {
@@ -190,9 +199,9 @@ export class MinigameScene extends Phaser.Scene {
       if (!this.ended) then();
     };
     if (first) {
-      this.instructionText.setText('Leé a tu ritmo. Tocá EMPEZAR o pulsá Enter.');
-      this.prompt('EMPEZAR', centerY + 48, () => {
-        this.instructionText.setText(hint.text);
+      this.setInstruction(tr('minigameScene.read'));
+      this.prompt(tr('minigameScene.start'), centerY + 48, () => {
+        this.setInstruction(hint.text);
         start();
       });
     } else this.time.delayedCall(bannerMs, start);
@@ -231,7 +240,7 @@ export class MinigameScene extends Phaser.Scene {
     if (tech.patience <= 0 && this.session.techStats.secondWind && !tech.secondWindUsed) {
       tech.secondWindUsed = true;
       tech.patience = 1;
-      this.instructionText.setText('¡Segundo aire! Respirás hondo y seguís con 1 de paciencia.');
+      this.setInstruction('¡Segundo aire! Respirás hondo y seguís con 1 de paciencia.');
     }
     this.refreshPatience();
     return tech.patience <= 0;
@@ -248,26 +257,27 @@ export class MinigameScene extends Phaser.Scene {
     if (this.ended) return;
     const average = this.roundScores.reduce((sum, score) => sum + score, 0) / Math.max(1, this.roundScores.length);
     if (this.practice) {
-      this.showResult(average >= 0.9 ? '¡IMPECABLE!' : 'PRÁCTICA', palette.yellow,
-        'Puntaje ' + Math.round(average * 100) + '% · Sin guardado', 'win', 'practice');
+      this.showResult(average >= 0.9 ? tr('minigameScene.perfect') : tr('minigameScene.practice'), palette.yellow,
+        tr('minigameScene.score') + Math.round(average * 100) + tr('minigameScene.noSaveResult'), 'win', 'practice');
       return;
     }
     const result = applyMinigameResult(this.session, this.incident, average);
     if (result.outcome === 'repaired') {
-      const title = result.patched ? 'EMPARCHADO' : result.score >= 0.9 ? '¡IMPECABLE!' : '¡REPARADO!';
+      const title = result.patched ? tr('minigameScene.patch') : result.score >= 0.9 ? tr('minigameScene.perfect') : tr('minigameScene.repair');
       const color = result.patched ? palette.amber : palette.green;
       const other = this.incident.lineIds.some(id => this.session.lineState(id) !== 'running');
-      const extra = other ? ' · Queda otra falla en la línea' : result.patched ? ' · puede volver a fallar' : '';
-      this.showResult(title, color, `Puntaje ${Math.round(result.score * 100)}% · ${result.minutes} min · +${result.oficio} de oficio${extra}`, result.patched ? 'click' : 'win', 'repaired');
+      const extra = other ? tr('minigameScene.another') : result.patched ? tr('minigameScene.risk') : '';
+      this.showResult(title, color, tr('minigameScene.result',
+          {score: Math.round(result.score*100), minutes: result.minutes, xp: result.oficio, extra}), result.patched ? 'click' : 'win', 'repaired');
     } else {
-      this.showResult('SIRENA', palette.yellow, '¡Sonó la sirena antes de terminar!', 'siren', 'shiftOver');
+      this.showResult(tr('minigameScene.siren'), palette.yellow, tr('minigameScene.late'), 'siren', 'shiftOver');
     }
   }
 
   collapse() {
     if (this.ended) return;
     this.session.applyCollapse();
-    this.showResult('COLAPSO', palette.red, 'Te rodearon y no diste más. Te vas al vestuario.', 'lose', 'collapsed');
+    this.showResult(tr('minigameScene.collapse'), palette.red, tr('minigameScene.exhausted'), 'lose', 'collapsed');
   }
 
   showResult(title, color, text, sound, outcome) {
@@ -285,8 +295,8 @@ export class MinigameScene extends Phaser.Scene {
     this.add.text(centerX, centerY + 20, text, textStyle('body', { align: 'center', wordWrap: { width: panelWidth - 20 } })).setOrigin(0.5).setDepth(61);
     sfx.play(sound);
     this.refreshPatience();
-    this.instructionText.setText('Tocá CONTINUAR o pulsá Enter para salir.');
-    this.prompt('CONTINUAR', centerY + 56, () => {
+    this.setInstruction(tr('minigameScene.leave'));
+    this.prompt(tr('minigameScene.next'), centerY + 56, () => {
       if (this.practice) {
         this.scene.start('menu');
         return;
