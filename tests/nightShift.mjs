@@ -77,6 +77,16 @@ function exercise(id, difficulty, seed, timeout) {
     for (const j of [0, 1]) {
       for (let k = 0; k < 4 && game.offsets[j]; k++) press(j * 2 + Number(game.offsets[j] < 0));
     }
+  } else if (id === 'encoder') {
+    const shifts = game.signal.map((_, k) => k).filter(k =>
+      game.reference.every((v, i) => v === game.signal[(i + k) % game.signal.length]));
+    assert.equal(shifts.length, 1);
+    assert.ok(shifts[0] > 0);
+    press(3);
+    press(1);
+    for (let i = 0; i < shifts[0]; i++) press(0);
+    assert.equal(game.solved(), false);
+    press(2);
   } else if (id === 'entrada') {
     const different = game.traces.map(bits => bits.some((bit, i) => bit !== game.pattern[i]));
     assert.equal(different.filter(Boolean).length, 1);
@@ -98,10 +108,10 @@ function exercise(id, difficulty, seed, timeout) {
   assert.equal(results[0].score, timeout ? 0.2 : 1);
   game.destroy();
 }
-for (const id of ['masa','eje','entrada','aire']) {
+for (const id of ['masa','eje','entrada','aire','encoder']) {
   for (const difficulty of [1,2,3]) {
     exercise(id, difficulty, 'timeout', true);
     for (let seed = 0; seed < 100; seed++) exercise(id, difficulty, seed, false);
   }
 }
-console.log('OK · 132 frases, continuidad, rotación de 36 días, 1200 diagnósticos y 12 vencimientos');
+console.log('OK · 132 frases, continuidad, rotación de 36 días, 1500 diagnósticos y 15 vencimientos');

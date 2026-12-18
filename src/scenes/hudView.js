@@ -152,10 +152,17 @@ export class HudView {
       this.entries.push(entry);
     }
     this.moreText = this.fixed(scene.add.text(rect.x + 8, rect.y + listTop + maxEntries * entryHeight, '', textStyle('label', { color: css(palette.red) })).setDepth(85));
+    const height = Math.min(80, Math.floor((rect.height - listTop - 20) / 2));
+    const action = {
+      x: rect.x + 5, width: rect.width - 10, height, labelKind: 'bodyLarge', depth: 88, fixed: true,
+    };
     this.emptyText = this.keep(new PixelButton(scene, {
-      x: rect.x + 5, y: rect.y + listTop + 3, width: rect.width - 10, height: 48,
-      label: 'ACTIVIDADES', sublabel: 'Revisar · Radio · Mate', depth: 88, fixed: true,
+      ...action, y: rect.y + listTop + 3, label: 'ACTIVIDADES', sublabel: 'Revisar · Radio · Mate',
       accent: palette.green, onClick: () => this.onQuiet?.(),
+    }));
+    this.orderButton = this.keep(new PixelButton(scene, {
+      ...action, y: rect.y + listTop + height + 11, label: 'ARMAR PEDIDO', sublabel: 'Memoria · +5 oficio',
+      accent: palette.yellow, onClick: () => this.onQuiet?.('pedido'),
     }));
   }
 
@@ -194,6 +201,10 @@ export class HudView {
     }
   }
 
+  setClockVisible(visible) {
+    this.clockText.setVisible(visible);
+  }
+
   refreshAlarms() {
     const session = this.session;
     const loss = incident => incident.lineIds.reduce((sum, id) => sum + session.plant.lineById.get(id).rate, 0);
@@ -201,6 +212,13 @@ export class HudView {
       Number(b.broken) - Number(a.broken) || b.lineIds.length - a.lineIds.length || loss(b) - loss(a));
     this.alarmHeader.setText(incidents.length ? `ALARMAS (${incidents.length})` : 'ALARMAS');
     this.emptyText.setVisible(incidents.length === 0);
+    this.orderButton.setVisible(incidents.length === 0);
+    const q = session.quiet;
+    const label = q.order ? 'RETOMAR PEDIDO' : 'ARMAR PEDIDO';
+    const detail = q.orders < 2 ? 'Memoria · +5 oficio' : 'Práctica · ' + q.orders + ' OK';
+    if (this.orderButton.labelText.text !== label || this.orderButton.subText.text !== detail) {
+      this.orderButton.setLabel(label, detail);
+    }
     this.entries.forEach((entry, index) => {
       const incident = incidents[index] ?? null;
       entry.incident = incident;

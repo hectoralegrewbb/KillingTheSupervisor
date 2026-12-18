@@ -10,7 +10,7 @@ export const minigamesByDomain = {
   electrica: ['bornera', 'tester', 'masa'],
   mecanica: ['ajuste', 'poleas', 'eje'],
   fluidos: ['canerias', 'caudal', 'aire'],
-  automatizacion: ['rearme', 'entrada'],
+  automatizacion: ['rearme', 'entrada', 'encoder'],
 };
 
 export function resolutionFor(incident) {
@@ -69,14 +69,24 @@ export function minigameMinutes(incident, score) {
 // Aplica el resultado: corre el reloj lo que tardó y resuelve la falla (emparchada
 // si salió mal). Si la sirena suena antes, la falla queda pendiente.
 export function applyMinigameResult(session, incident, score) {
+  if (!incident || session.incidents.byId(incident.id) !== incident || session.isOver || !Number.isFinite(score)) {
+    return { outcome: session.isOver ? 'shiftOver' : 'invalid', minutes: 0, score: 0, patched: false, oficio: 0 };
+  }
+  return session.settleAction(() => completeRepair(session, incident, score));
+}
+
+function completeRepair(session, incident, score) {
   const clamped = Math.max(0, Math.min(1, score));
   const minutes = minigameMinutes(incident, clamped);
   const earnedBefore = session.oficio.earned;
+  const fits = session.clock.canFinish(minutes);
   session.stats.minigames++;
   session.advanceMinutes(minutes, 'combate');
-  if (session.isOver) return { outcome: 'shiftOver', minutes, score: clamped, patched: false, oficio: 0 };
+  if (!fits) return { outcome: 'shiftOver', minutes, score: clamped, patched: false, oficio: 0 };
   const patched = clamped < minigameBalance.patchBelow;
-  session.resolveIncident(incident, { patched });
+  if (!session.resolveIncident(incident, { patched })) {
+    return { outcome: 'invalid', minutes, score: clamped, patched: false, oficio: 0 };
+  }
   if (clamped >= minigameBalance.perfectFrom) {
     session.stats.minigamesPerfect++;
     session.earnOficio(progressionBalance.oficio.minigamePerfect, 'minijuego perfecto');

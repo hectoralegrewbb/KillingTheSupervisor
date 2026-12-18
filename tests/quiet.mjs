@@ -65,3 +65,34 @@ assert.equal(alarm.quiet.drink(true), null);
 assert.equal(alarm.quiet.inspect(alarm.plant.machines[0], true), false);
 assert.equal(alarm.quiet.talk('jefe'), false);
 console.log('OK · Vestuario, actividades, confianza y medallas');
+
+for (const modeId of ['expres', 'completo']) {
+  const s = new ShiftSession({ seed: 'PEDIDOS', modeId });
+  const q = s.quiet;
+  const before = s.oficio.earned;
+  for (let round = 0; round < 6; round++) {
+    const order = q.nextOrder();
+    assert.equal(order.sequence.length, Math.min(6, 3 + round));
+    assert.ok(order.choices.every(id => s.plant.lineById.has(id)));
+    assert.equal(q.loadBox(order, 'desconocida'), null);
+    const wrong = order.choices.find(id => id !== order.sequence[0]);
+    assert.equal(q.loadBox(order, wrong).correct, false);
+    assert.equal(q.loadBox(order, order.sequence[0]).done, false);
+    const machine = s.plant.machines.find(m => m.stage === 'amasado');
+    const inc = s.incidents.create(machine, s.director.buildSpec(machine), s.now);
+    assert.equal(q.nextOrder(), null);
+    assert.equal(q.loadBox(order, order.sequence[1]), null);
+    s.incidents.resolve(inc, s.now, { patched: false });
+    assert.equal(q.nextOrder(), order);
+    assert.equal(order.index, 1);
+    for (const id of order.sequence.slice(1)) assert.equal(q.loadBox(order, id).correct, true);
+    assert.equal(q.loadBox(order, order.sequence.at(-1)), null);
+    assert.equal(q.orders, round + 1);
+    assert.equal(s.oficio.earned - before, Math.min(2, round + 1) * 5);
+  }
+  assert.equal(s.now, 0);
+  assert.equal(s.production.totalProduced, 0);
+  s.clock.elapsed = s.clock.durationMinutes;
+  assert.equal(q.nextOrder(), null);
+}
+console.log('OK · Pedidos, interrupción, reanudación y tope de oficio');

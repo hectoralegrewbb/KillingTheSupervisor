@@ -45,8 +45,9 @@ export class CombatSystem {
 
   // Eventos de entrada. Si no hay nadie molestando, la reparación se resuelve sola.
   begin() {
+    if (this.outcome) return [];
     const events = [...this.introEvents];
-    if (!this.activeEnemies().length) this.checkOutcome(events);
+    if (!this.activeEnemies().length) this.session.settleAction(() => this.checkOutcome(events));
     return events;
   }
 
@@ -113,10 +114,19 @@ export class CombatSystem {
 
   takeTurn(actionId, targetSlot = null) {
     if (this.outcome) return [];
+    return this.session.settleAction(() => this.resolveTurn(actionId, targetSlot));
+  }
+
+  resolveTurn(actionId, targetSlot) {
     const skipping = this.mustSkipTurn;
     if (!skipping) {
       const availability = this.getActionAvailability(actionId);
       if (!availability.enabled) return [{ type: 'invalid', text: availability.reason }];
+    }
+    const cost = skipping ? combatBalance.skipTurnMinutes : playerActions[actionId].minutes;
+    if (this.session.isOver || (this.timeMode === 'perAction' && !this.session.clock.canFinish(cost))) {
+      const events = this.advanceTime(this.session.clock.remaining, { syncCrowd: false });
+      return events.concat(this.finish('shiftOver'));
     }
     this.round += 1;
     const events = [];
@@ -236,7 +246,9 @@ export class CombatSystem {
           enemy.gone = true;
           events.push({ type: 'enemyLeft', slot: enemy.slot, quote: drawLine(this.session, this.rng, enemy.archetype.winLines), text: `${enemy.archetype.name} se va como si nada.`, permanent: false });
         }
-        const base = this.patchedThisFight ? '¡EMPARCHADO! La línea arranca... por ahora.' : '¡REPARADO! La línea arranca.';
+        const stopped = this.incident.lineIds.some(id => this.session.lineState(id) !== 'running');
+        const base = (this.patchedThisFight ? '¡EMPARCHADO! ' : '¡REPARADO! ') +
+          (stopped ? 'Queda otra falla en la línea.' : 'Vuelve la producción.');
         events.push({ type: 'end', outcome: finalOutcome, text: `${base} +${this.oficioGained} de oficio.` });
         break;
       }
@@ -266,8 +278,9 @@ export class CombatSystem {
     const remaining = this.incident.required - this.incident.progress;
     const rounds = Math.max(1, Math.ceil(remaining / combatBalance.autoFinishRepairPerRound));
     const minutes = rounds * combatBalance.autoFinishMinutesPerRound;
+    const fits = this.session.clock.canFinish(minutes);
     events.push(...this.advanceTime(minutes, { syncCrowd: false }));
-    if (this.session.isOver) return 'shiftOver';
+    if (!fits) return 'shiftOver';
     events.push({ type: 'log', text: autoFinishLine.replace('{minutes}', String(minutes)) });
     events.push(this.changeRepair(this.incident.required, 'auto', false));
     this.autoFinished = true;
@@ -411,6 +424,7 @@ export class CombatSystem {
 
   advanceTime(minutes, { syncCrowd = true, announce = true } = {}) {
     if (minutes <= 0) return [];
+    minutes = Math.min(minutes, this.session.clock.remaining);
     const wasBroken = this.incident?.broken ?? false;
     const result = this.session.advanceMinutes(minutes, 'combate');
     this.minutesSpent += minutes;

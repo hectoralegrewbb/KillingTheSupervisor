@@ -256,7 +256,8 @@ export class MinigameScene extends Phaser.Scene {
     if (result.outcome === 'repaired') {
       const title = result.patched ? 'EMPARCHADO' : result.score >= 0.9 ? '¡IMPECABLE!' : '¡REPARADO!';
       const color = result.patched ? palette.amber : palette.green;
-      const extra = result.patched ? ' · puede volver a fallar' : '';
+      const other = this.incident.lineIds.some(id => this.session.lineState(id) !== 'running');
+      const extra = other ? ' · Queda otra falla en la línea' : result.patched ? ' · puede volver a fallar' : '';
       this.showResult(title, color, `Puntaje ${Math.round(result.score * 100)}% · ${result.minutes} min · +${result.oficio} de oficio${extra}`, result.patched ? 'click' : 'win', 'repaired');
     } else {
       this.showResult('SIRENA', palette.yellow, '¡Sonó la sirena antes de terminar!', 'siren', 'shiftOver');

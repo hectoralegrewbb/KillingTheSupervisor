@@ -10,6 +10,10 @@ export class ShiftClock {
     this.elapsed = Math.min(this.durationMinutes, this.elapsed + Math.max(0, minutes));
   }
 
+  canFinish(minutes) {
+    return !this.isOver && Number.isFinite(minutes) && minutes >= 0 && minutes <= this.remaining + 1e-9;
+  }
+
   get isOver() {
     return this.elapsed >= this.durationMinutes - 1e-9;
   }

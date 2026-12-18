@@ -64,7 +64,7 @@ export class PlantScene extends Phaser.Scene {
       onAlarmSelected: (incident) => this.sendTechTo(incident),
       onHelperSelected: (incident) => this.sendHelperTo(incident),
       onPause: () => this.setPaused(true),
-      onQuiet: () => openQuiet(this),
+      onQuiet: role => openQuiet(this, null, role),
     });
     const techSpeed = techBalance.speedPxPerGameMinute * session.minutesPerRealSecond;
     this.tech = new Walker(this, { textureKey: playerTextureKey, position: this.layout.taller.servicePoint, speedPxPerSecond: techSpeed * session.techStats.walkMult });
@@ -440,7 +440,12 @@ export class PlantScene extends Phaser.Scene {
     const onComplete = (result) => this.onCombatComplete(result);
     const launch = () => {
       if (minigame) this.scene.launch('minigame', { session: this.session, incidentId: incident.id, onComplete });
-      else this.scene.launch('combat', { session: this.session, incidentId: incident ? incident.id : null, interceptArchetypeId, onComplete });
+      else {
+        this.hud.setClockVisible(false);
+        this.combatShade = this.add.rectangle(0, 0, this.scale.width, this.scale.height, palette.bgDeep, 0.64)
+          .setOrigin(0).setScrollFactor(0).setDepth(500);
+        this.scene.launch('combat', { session: this.session, incidentId: incident ? incident.id : null, interceptArchetypeId, onComplete });
+      }
       this.scene.pause();
     };
     const title = minigame ? '¡A LAS HERRAMIENTAS!' : incident ? '¡AVERÍA!' : '¡TE CORTAN EL PASO!';
@@ -448,6 +453,9 @@ export class PlantScene extends Phaser.Scene {
   }
 
   onCombatComplete(result) {
+    if (this.combatShade) this.hud.setClockVisible(true);
+    this.combatShade?.destroy();
+    this.combatShade = null;
     this.inCombat = false;
     const resumeRoute = result.intercept && result.outcome !== 'collapsed' && !this.session.isOver;
     this.session.playerTargetId = resumeRoute ? this.targetIncidentId : null;
@@ -468,6 +476,7 @@ export class PlantScene extends Phaser.Scene {
     if (result.outcome === 'repaired') haptic([20, 40, 20]);
     this.time.delayedCall(350, () => this.flushOficioFloat());
     if (this.session.isOver) this.endShift();
+    else this.hud?.refreshAlarms();
   }
 
   onIncidentSpawned(incident) {
@@ -526,6 +535,8 @@ export class PlantScene extends Phaser.Scene {
     if (this.ended) return;
     closeQuiet(this);
     this.ended = true;
+    this.hud.update(0, this.describeTechStatus());
+    this.hud.refreshAlarms();
     mixer.setState('pause');
     this.plantView.dispatch.update(0, true);
     this.cameraController.locked = true;

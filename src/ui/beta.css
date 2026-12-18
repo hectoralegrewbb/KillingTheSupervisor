@@ -35,3 +35,27 @@
 .kts .meter i { position:absolute; top:-.375rem; left:0; transform:translateX(-50%); height:calc(100% + .75rem); width:4px; background:white; box-shadow:0 0 0 1px black }
 .kts .brew:disabled { cursor:not-allowed }
 .kts progress { width:100%; accent-color:#6ce9a8 }
+
+/* Durante una ronda siempre queda planta visible, incluso al abrir otra actividad. */
+.kts.guardia {
+  box-sizing:border-box; width:min(94vw,28rem); max-height:60dvh;
+  margin:auto auto max(3dvh,env(safe-area-inset-bottom)); overflow-wrap:anywhere;
+}
+.kts.guardia::backdrop { background:#06070b66 }
+.guardia header,.guardia section { padding:.45rem .6rem }
+.guardia header { gap:.4rem }
+.guardia h2 { font-size:clamp(.53rem,2.4vw,.68rem); text-align:center; flex:1 }
+.guardia button { min-height:3.15rem; padding:.42rem; touch-action:manipulation }
+.guardia header button { min-height:2.75rem; min-width:3.6rem }
+.guardia button[hidden] { display:none }
+.guardia .options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem }
+.guardia .options > :not(button) { grid-column:1/-1 }
+.guardia .options button { margin:0; min-height:3.6rem }
+.guardia .signals button { font-size:clamp(1rem,5.4vw,1.25rem); white-space:pre-wrap }
+.guardia .boxes { display:flex; gap:.3rem; margin:.55rem 0 }
+.guardia .boxes b { flex:1; text-align:center; background:#292f45; padding:.48rem 0; border-bottom:3px solid #ffcf44 }
+.guardia .boxes .loaded { color:#78e6a0; border-color:currentColor }
+.guardia .boxes + .options button { font-size:1.65rem }
+@media (orientation:landscape) {
+  .kts.guardia { margin:auto 3vw auto auto; width:min(62vw,28rem); max-height:78dvh }
+}

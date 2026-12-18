@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## 0.5.1 · Cierre de turno y guardias · 2026-12-17
+
+- El parte incluye los arreglos completados justo con la sirena y sus recompensas una sola vez. Los que requieren más tiempo quedan pendientes. Se respetan el paro acumulado y las demás averías activas. El resultado indica si queda otra falla en la línea.
+- Actividades y combate dejan visible parte de la planta. Botones de mayor tamaño y acceso directo a pedidos. Atrás vuelve a la lista de actividades y Cerrar vuelve al mapa.
+- Pedidos de memoria de tres a seis cajas. Se puede retomar al despejar las alarmas. La secuencia y el avance solo los usan la guardia y su interfaz en memoria hasta finalizar el turno. Los primeros dos pedidos suman cinco de oficio cada uno por la vía habitual. La actividad no altera la producción ni la programación de fallas.
+- Encoder desfasado completa tres reparaciones por especialidad. Su identificador entra en la rotación existente de la partida local y se borra con ella. En práctica no se guarda. Sin cambios de cuentas ni servicios de red.
+- Pruebas automatizadas de cierre, duplicados, alarmas, límites, rotación, solución y vencimiento. Verificar en móvil y PC la vuelta desde selección de objetivo, la carga de un pedido tras una alarma y el parte al completar una reparación con la sirena.
+- Pendiente para lanzamiento. Faltan 28 mecánicas de reparación para llegar a diez por especialidad. Siguen pendientes los idiomas y la integración nativa de logros.
+
 ## 0.5.0 · Primera prueba de lanzamiento · 2026-12-17
 
 - Don’t Kill the Supervisor en menú, pestaña, reporte de errores y documentación. Se mantienen la URL de Pages, los enlaces de incidencias y los guardados anteriores.

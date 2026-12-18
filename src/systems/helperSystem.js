@@ -99,7 +99,7 @@ export class HelperSystem {
     if (this.state === 'walking') this.walk(this.speed * minutes);
     else if (this.state === 'working') {
       this.workRemaining -= minutes;
-      if (this.workRemaining <= 0) this.finish();
+      if (this.workRemaining <= 1e-9) this.finish();
     }
   }
 
