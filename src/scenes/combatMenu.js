@@ -7,7 +7,7 @@ import { PixelButton, createPanel } from '../ui/uiKit.js';
 
 const buttonsTop = 15;
 const gap = 4;
-const maxButtonHeight = 64;
+const maxButtonHeight = 106;
 
 const captions = {
   main: 'TU TURNO',
@@ -35,7 +35,8 @@ export class CombatMenu {
       const key = event.key;
       if (key === 'Escape') { this.show(); return; }
       const entries = this.targets ?? this.buttons;
-      const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: this.targets ? -1 : -2, ArrowDown: this.targets ? 1 : 2 }[key];
+      const stride = this.targets ? 1 : this.columns;
+      const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -stride, ArrowDown: stride }[key];
       if (typeof delta === 'number') {
         this.cursor = (this.cursor + delta + entries.length * 2) % entries.length;
         if (this.targets) this.targets.forEach((enemy, i) => this.view.enemyViews[enemy.slot].sprite.setTint(i === this.cursor ? 0xffcc44 : 0xffffff));
@@ -61,6 +62,7 @@ export class CombatMenu {
   clear() {
     this.targets = null;
     this.cursor = 0;
+    this.columns = 1;
     this.buttons.forEach((button) => button.destroy());
     this.buttons = [];
     this.view.disableTargeting();
@@ -84,18 +86,20 @@ export class CombatMenu {
     const caption = showFocus ? `${captions[menuId]} · FOCO ${Math.round(this.combat.player.focus)}` : captions[menuId];
     this.caption.setText(caption);
     const area = this.area;
-    const rows = Math.ceil(ids.length / 2);
-    const width = Math.floor((area.width - 16 - gap) / 2);
+    this.columns = ids.length > 4 && area.height < 172 && area.width >= 300 ? 3 : 2;
+    const rows = Math.ceil(ids.length / this.columns);
+    const width = Math.floor((area.width - 16 - gap * (this.columns - 1)) / this.columns);
     const height = Math.min(maxButtonHeight, Math.floor((area.height - buttonsTop - 5 - gap * (rows - 1)) / rows));
     ids.forEach((id, index) => {
-      const column = index % 2;
-      const row = Math.floor(index / 2);
+      const column = index % this.columns;
+      const row = Math.floor(index / this.columns);
       const config = this.buttonConfig(id);
       this.buttons.push(new PixelButton(this.scene, {
         x: area.x + 8 + column * (width + gap),
         y: area.y + buttonsTop + row * (height + gap),
         width,
         height,
+        labelKind: 'bodyLarge',
         ...config,
       }));
     });
@@ -139,9 +143,10 @@ export class CombatMenu {
     this.caption.setText(`${playerActions[actionId].label}: TOCÁ A QUIÉN`);
     this.buttons.push(new PixelButton(this.scene, {
       x: area.x + 8,
-      y: area.y + area.height - 34,
+      y: area.y + area.height - 60,
       width: area.width - 16,
-      height: 26,
+      height: 52,
+      labelKind: 'bodyLarge',
       label: 'VOLVER',
       accent: palette.muted,
       onClick: () => this.render('main'),
@@ -171,7 +176,7 @@ export class CombatMenu {
       y: area.y + buttonsTop,
       width: area.width - 16,
       height: Math.min(maxButtonHeight + 16, area.height - buttonsTop - 6),
-      label: 'CONTINUAR',
+      label: 'CONTINUAR', labelKind: 'bodyLarge',
       sublabel: 'Perdés el turno (2 minutos)',
       accent: palette.amber,
       onClick: () => {

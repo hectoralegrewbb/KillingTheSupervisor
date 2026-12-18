@@ -8,7 +8,7 @@ import { holdResize } from '../ui/screen.js';
 import { transitionTo, whenRevealed } from '../ui/transitions.js';
 import { CombatView } from './combatView.js';
 import { CombatMenu } from './combatMenu.js';
-import { computeCombatLayout } from './combatLayout.js';
+import { combatViewport, computeCombatLayout } from './combatLayout.js';
 
 const fastForwardFactor = 0.25;
 
@@ -28,7 +28,9 @@ export class CombatScene extends Phaser.Scene {
     mixer.setState('combat');
     holdResize(this);
     const incident = this.incidentId ? this.session.incidents.byId(this.incidentId) : null;
-    const layout = computeCombatLayout(this.scale.width, this.scale.height);
+    const frame = combatViewport(this.scale.width, this.scale.height);
+    this.cameras.main.setViewport(frame.x, frame.y, frame.width, frame.height);
+    const layout = computeCombatLayout(frame.width, frame.height);
     this.combat = new CombatSystem({ session: this.session, incident, interceptArchetypeId: this.interceptArchetypeId });
     this.view = new CombatView(this, this.combat, layout);
     this.menu = new CombatMenu(this, this.combat, {

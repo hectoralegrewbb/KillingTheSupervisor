@@ -80,6 +80,7 @@ export class ShiftSession {
     };
     this.lastInterceptAt = -Infinity;
     this.shiftOverEmitted = false;
+    this.actionsInProgress = 0;
     // Falla hacia la que va el técnico (el medio oficial no la toma).
     this.playerTargetId = null;
     this.helper = this.techStats.hasHelper ? new HelperSystem(this) : null;
@@ -130,15 +131,30 @@ export class ShiftSession {
       this.updateCrowds(result);
       this.helper?.update(step);
     }
-    if (this.isOver && !this.shiftOverEmitted) {
-      this.shiftOverEmitted = true;
-      this.events.emit('shiftOver', this);
-    }
+    this.notifyShiftOver();
     return result;
   }
 
+  // El parte debe ver los efectos y premios de la acción que termina con la sirena.
+  settleAction(action) {
+    this.actionsInProgress++;
+    try {
+      return action();
+    } finally {
+      this.actionsInProgress--;
+      this.notifyShiftOver();
+    }
+  }
+
+  notifyShiftOver() {
+    if (!this.actionsInProgress && this.isOver && !this.shiftOverEmitted) {
+      this.shiftOverEmitted = true;
+      this.events.emit('shiftOver', this);
+    }
+  }
+
   spawnDueFailures(result) {
-    for (const due of this.director.collectDue(this.now)) {
+    for (const due of this.director.collectDue(this.isOver ? this.now - 1e-9 : this.now)) {
       let machine = null;
       if (due.machineId && this.incidents.isMachineFree(due.machineId)) {
         machine = this.plant.machineById.get(due.machineId);
@@ -164,7 +180,7 @@ export class ShiftSession {
 
   updateCrowds(result) {
     for (const incident of this.incidents.active) {
-      const change = this.incidents.updateCrowd(incident, this.now);
+      const change = this.incidents.updateCrowd(incident, this.isOver ? this.now - 1e-9 : this.now);
       if (change.escalated) {
         result.escalated.push(incident);
         this.events.emit('incidentEscalated', incident);
@@ -174,6 +190,7 @@ export class ShiftSession {
   }
 
   resolveIncident(incident, { patched = false, byHelper = false } = {}) {
+    if (!incident || this.incidents.byId(incident.id) !== incident || this.shiftOverEmitted) return false;
     this.incidents.resolve(incident, this.now, { patched });
     this.stats.repairs++;
     if (byHelper) this.stats.helperRepairs++;
@@ -191,6 +208,7 @@ export class ShiftSession {
       this.stats.cleanRepairs++;
     }
     this.events.emit('incidentResolved', incident);
+    return true;
   }
 
   registerConvinced(incident, archetypeId) {

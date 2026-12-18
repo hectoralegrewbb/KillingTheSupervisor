@@ -13,7 +13,7 @@ import { createRng } from '../src/core/rng.js';
 import { wandererPool } from '../src/data/enemies.js';
 import { computeGameSize } from '../src/ui/screen.js';
 import { computePlantScreen } from '../src/scenes/plantScreenLayout.js';
-import { computeCombatLayout } from '../src/scenes/combatLayout.js';
+import { combatViewport, computeCombatLayout } from '../src/scenes/combatLayout.js';
 
 const realSecondsPerRound = 4.5;
 const realSecondsPerFightOverhead = 4;
@@ -297,8 +297,10 @@ function checkScreenLayouts() {
     assert(!overlaps(plant.topBar, plant.map) && !overlaps(plant.topBar, plant.panel), `planta: barra pisa el mapa (${label})`);
     assert(plant.map.width >= 240 && plant.map.height >= 200, `planta: mapa demasiado chico (${label})`);
 
-    const combat = computeCombatLayout(size.width, size.height);
-    for (const key of ['header', 'logBox', 'menuArea']) assert(insideScreen(combat[key], size), `combate: ${key} fuera de pantalla (${label})`);
+    const frame = combatViewport(size.width, size.height);
+    assert(insideScreen(frame, size) && frame.width * frame.height < size.width * size.height, 'combate sin margen');
+    const combat = computeCombatLayout(frame.width, frame.height);
+    for (const key of ['header', 'logBox', 'menuArea']) assert(insideScreen(combat[key], frame), `combate: ${key} fuera de pantalla (${label})`);
     assert(!overlaps(combat.logBox, combat.menuArea), `combate: log y menú se pisan (${label})`);
     assert(combat.menuArea.height >= 100 && combat.menuArea.width >= 200, `combate: menú chico (${label})`);
     const half = 28;
@@ -309,7 +311,7 @@ function checkScreenLayouts() {
     ];
     spans.sort((a, b) => a[0] - b[0]);
     for (let index = 1; index < spans.length; index++) assert(spans[index][0] >= spans[index - 1][1], `combate: personajes encimados (${label})`);
-    assert(spans[0][0] >= 8 && spans[spans.length - 1][1] <= size.width - 8, `combate: personaje fuera del escenario (${label})`);
+    assert(spans[0][0] >= 8 && spans[spans.length - 1][1] <= frame.width - 8, `combate: personaje fuera del escenario (${label})`);
   }
   console.log(`Pantallas: ${sampleWindows.length} tamaños OK (planta y combate).`);
 }

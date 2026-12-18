@@ -69,18 +69,24 @@ export function openQuiet(scene, selected = null, role = null) {
   const session = scene.session;
   const q = session.quiet;
   if (!scene.canCommand() || !q.available || scene.quietDialog) return;
-  const root = panel(scene, 'EN PLANTA', 'Volver', () => {
+  const root = panel(scene, 'EN PLANTA', 'Cerrar', () => {
     if (scene.quietDialog === dialog) scene.quietDialog = null;
   });
   const dialog = root.closest('dialog');
   scene.quietDialog = dialog;
+  dialog.classList.add('guardia');
+  const heading = dialog.querySelector('h2');
+  const goBack = button(dialog.querySelector('header'), 'Atrás', home);
+  dialog.querySelector('header').prepend(goBack);
   const roles = Object.keys(lines).filter(id => id !== 'helper' || session.helper);
   const machines = session.plant.machines;
   const valid = () => dialog.open && q.available && !scene.paused && !scene.inCombat;
-  const page = title => {
+  const page = (title, isHome = false) => {
     root.replaceChildren();
     dialog.scrollTop = 0;
-    element(root, 'h3', title);
+    root.className = '';
+    goBack.hidden = isHome;
+    heading.textContent = title;
   };
   const done = (text, success = true) => {
     closeQuiet(scene);
@@ -88,10 +94,11 @@ export function openQuiet(scene, selected = null, role = null) {
     sfx.play(success ? 'ready' : 'deny');
     scene.updateMedals();
   };
-  const back = () => button(root, '← Actividades', home);
+
   function home() {
-    page('SIN ALARMAS');
-    element(root, 'small', 'El reloj sigue corriendo. Una alarma corta la actividad sin consumir recursos.');
+    page('SIN ALARMAS', true);
+    root.className = 'options';
+    element(root, 'small', 'El turno sigue. Al sonar una alarma volvés a planta.');
     button(root, 'Inspección preventiva · ' + q.protectedUntil.size + '/4', list);
     button(root, 'Hablar por radio · ' + q.trust.size + ' de confianza', radio);
     const stock = session.tech.items.mate;
@@ -100,22 +107,63 @@ export function openQuiet(scene, selected = null, role = null) {
     const brew = button(root, 'Cebar mate · ' + status, mate);
     brew.className = 'brew';
     brew.disabled = !rounds;
+    button(root, (q.order ? 'Retomar' : 'Armar') + ' pedido · ' + (q.orders < 2 ? '+5 oficio' : 'Práctica'), orderGame);
     element(root, 'small', 'Inventario de mates · ' + stock);
   }
+  function orderGame(retry = false) {
+    const order = q.nextOrder();
+    if (!order) return;
+    page('PEDIDO ' + (q.orders + 1));
+    element(root, 'p', retry === true ? 'Caja equivocada. Repasá la secuencia.' : 'Memorizá el orden de las líneas.');
+    const strip = element(root, 'div', '', 'boxes');
+    order.sequence.forEach((id, i) => element(strip, 'b', id, i < order.index ? 'loaded' : ''));
+    const start = button(root, order.index ? 'Continuar carga' : 'Ocultar y cargar', () => {
+      if (!valid() || !start.isConnected) return;
+      page('PEDIDO ' + (q.orders + 1));
+      const hint = element(root, 'small', '');
+      hint.setAttribute('aria-live', 'polite');
+      root.append(strip);
+      const render = () => {
+        hint.textContent = 'Elegí la línea de la caja ' + (order.index + 1) + ' de ' + order.sequence.length;
+        Array.from(strip.children).forEach((box, i) => {
+          box.textContent = i < order.index ? order.sequence[i] : '?';
+          box.classList.toggle('loaded', i < order.index);
+        });
+      };
+      render();
+      const grid = element(root, 'div', '', 'options');
+      for (const id of order.choices) {
+        const pick = button(grid, id, () => {
+          if (!valid() || !pick.isConnected) return;
+          const result = q.loadBox(order, id);
+          if (!result) return;
+          if (!result.correct) { sfx.play('deny'); return orderGame(true); }
+          if (!result.done) { sfx.play('tick'); return render(); }
+          sfx.play('ready');
+          page('PEDIDO LISTO');
+          element(root, 'p', q.orders + ' completados' + (result.reward ? ' · +5 de oficio' : ' · Práctica'), 'row done');
+          button(root, q.orders < 2 ? 'Otro pedido · +5 oficio' : 'Seguir practicando', orderGame);
+        });
+      }
+      grid.firstChild.focus({ preventScroll: true });
+    });
+    element(root, 'small', q.orders < 2 ? 'Los primeros dos pedidos dan +5 de oficio cada uno.' : 'Práctica libre · Sin consumir recursos.');
+  }
+
   function list() {
     page('ELEGÍ UNA INSPECCIÓN');
+    root.className = 'options';
     if (q.protectedUntil.size >= 4) element(root, 'p', 'Ronda completa. Mañana seguimos.');
     for (const [type, title] of Object.entries(inspections)) {
       const machine = machines.find(m => q.type(m) === type && q.canInspect(m));
       if (machine) button(root, title + ' · ' + (machine.lineId ?? 'Silos') + ' / ' + machine.label, () => inspect(machine));
     }
-    back();
   }
   function radio() {
     page('RADIO · PERSONAL');
+    root.className = 'options';
     element(root, 'small', 'La confianza reduce en un punto el daño que causa ese compañero durante el turno.');
     for (const id of roles) button(root, name(id) + (q.trust.has(id) ? ' · ✓' : ''), () => talk(id));
-    back();
   }
   function talk(id) {
     if (!roles.includes(id)) return;
@@ -133,7 +181,6 @@ export function openQuiet(scene, selected = null, role = null) {
       const machine = machines.filter(m => q.canInspect(m) && (!suggested || q.type(m) === suggested)
         && (id !== 'supervisor' || m.stage === 'empaque')).sort((a, b) => b.modules - a.modules)[0];
       if (machine) button(root, 'Revisar ' + (machine.lineId ?? 'silos') + ' · ' + machine.label, () => inspect(machine));
-      back();
     });
     button(root, 'Ahora no, después te llamo.', home);
   }
@@ -152,7 +199,6 @@ export function openQuiet(scene, selected = null, role = null) {
       const left = Math.ceil((q.protectedUntil.get(machine.id) ?? 0) - session.now);
       element(root, 'p', left > 0 ? 'Riesgo reducido · ' + left + ' min' : q.protectedUntil.has(machine.id) ? 'Inspección ya completada.' : 'Ronda completa por hoy.');
     }
-    back();
   }
   function meter(label, callback) {
     const stop = button(root, '', finish);
@@ -275,7 +321,6 @@ export function openQuiet(scene, selected = null, role = null) {
     page('TALLER · EL TERMO');
     if (q.mates >= 2 || !session.tech.items.mate) {
       element(root, 'p', !session.tech.items.mate ? 'No quedan mates en el inventario.' : 'Ya cebaste los dos mates de taller de este turno.');
-      back();
       return;
     }
     element(root, 'p', 'Tocá la barra cuando la aguja esté en verde. Perfecto +25 de paciencia, lavado +7. Gastás un mate al tomar o compartir.');
@@ -298,6 +343,7 @@ export function openQuiet(scene, selected = null, role = null) {
         const take = button(root, 'Tomar mate', () => drink(null));
         const share = button(root, 'Compartir con un compañero', () => {
           page('¿A QUIÉN LE PASÁS EL MATE?');
+          root.className = 'options';
           for (const id of roles) button(root, name(id) + (q.trust.has(id) ? ' · ✓' : ''), () => drink(id));
         });
         // Un doble toque al frenar no debe gastar un mate en la pantalla siguiente.
@@ -305,9 +351,9 @@ export function openQuiet(scene, selected = null, role = null) {
         setTimeout(() => { take.disabled = share.disabled = false; }, 280);
       });
     });
-    back();
   }
   if (selected) inspect(selected);
+  else if (role === 'pedido') orderGame();
   else if (role === 'mate') mate();
   else if (role) talk(role);
   else home();

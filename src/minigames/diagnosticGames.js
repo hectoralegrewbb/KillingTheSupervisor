@@ -273,3 +273,54 @@ export class PulseGame extends Diagnostic {
     });
   }
 }
+
+// Longitud prima y ambos niveles presentes: solo una fase coincide con la referencia.
+export class EncoderGame extends Diagnostic {
+  static id = 'encoder';
+  static title = 'ENCODER DESFASADO';
+  static instruction = 'Desplazá la señal ENC hasta copiar REF. Confirmá con OK. Cada error cuesta 2 s.';
+
+  constructor(scene, options) {
+    super(scene, options);
+    const n = [7, 11, 13][this.difficulty - 1] ?? 11;
+    this.reference = this.rng.shuffle(Array.from({ length: n }, (_, i) => i % 2));
+    const shift = this.rng.int(1, n - 1);
+    this.signal = this.reference.slice(shift).concat(this.reference.slice(0, shift));
+    this.confirmed = false;
+    this.label(this.cx - 136, this.cy - 46, 'REF', 'bodyLarge', palette.yellow);
+    this.label(this.cx - 136, this.cy + 18, 'ENC', 'bodyLarge', palette.blue);
+    this.buttons(['< 1', '< 3', 'OK', '3 >', '1 >'], [['ArrowLeft'], [], ['Enter'], [], ['ArrowRight']]);
+    this.draw();
+  }
+
+  action(i) {
+    if (i === 2) {
+      this.confirmed = this.signal.every((v, j) => v === this.reference[j]);
+      if (!this.confirmed) this.wrong();
+      return;
+    }
+    const cut = [1, 3, 0, -3, -1][i];
+    this.signal = this.signal.slice(cut).concat(this.signal.slice(0, cut));
+    sfx.play('tick');
+  }
+
+  solved() { return this.confirmed; }
+
+  draw() {
+    const g = this.board.clear();
+    const step = Math.floor(260 / this.signal.length);
+    const errors = this.signal.filter((v, i) => v !== this.reference[i]).length;
+    this.message(errors ? 'Pulsos distintos · ' + errors : 'En fase · Confirmá con OK', errors ? palette.text : palette.green);
+    [this.reference, this.signal].forEach((bits, row) => {
+      const y = this.cy - 46 + row * 64;
+      bits.forEach((v, i) => {
+        const x = this.cx - 110 + i * step;
+        const diff = this.signal[i] !== this.reference[i];
+        g.fillStyle(palette.panelLight).fillRect(x, y - 22, step - 2, 44);
+        g.fillStyle(row ? palette.blue : palette.yellow).fillRect(x, y + (v ? -14 : 11), step, 3);
+        if (i && bits[i - 1] !== v) g.fillRect(x, y - 14, 3, 28);
+        if (row && diff) g.fillStyle(palette.red).fillRect(x + 3, y + 25, step - 6, 3);
+      });
+    });
+  }
+}

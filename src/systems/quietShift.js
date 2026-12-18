@@ -16,6 +16,9 @@ export class QuietShift {
   constructor(session) {
     this.session = session;
     this.rng = createRng(session.seed + ':guardia');
+    this.orderRng = createRng(session.seed + ':pedidos');
+    this.orders = 0;
+    this.order = null;
     this.protectedUntil = new Map();
     this.trust = new Set();
     this.mates = 0;
@@ -43,6 +46,33 @@ export class QuietShift {
     this.protectedUntil.set(machine.id, this.session.now + 90);
     this.session.earnOficio(10, 'preventivo');
     return true;
+  }
+
+  // La secuencia se mantiene al cerrar el panel. No altera los envíos ni el RNG de fallas.
+  nextOrder() {
+    if (!this.available) return null;
+    if (!this.order) {
+      const choices = this.orderRng.shuffle(this.session.plant.lines.map(l => l.id)).slice(0, 4);
+      const sequence = [];
+      while (sequence.length < Math.min(6, 3 + this.orders)) {
+        sequence.push(this.orderRng.pick(choices.filter(id => id !== sequence.at(-1))));
+      }
+      this.order = { choices, sequence, index: 0 };
+    }
+    return this.order;
+  }
+
+  loadBox(order, id) {
+    if (!this.available || !order || order !== this.order || !order.choices.includes(id)) return null;
+    if (order.sequence[order.index] !== id) {
+      order.index = 0;
+      return { correct: false };
+    }
+    if (++order.index < order.sequence.length) return { correct: true, done: false };
+    this.order = null;
+    const reward = ++this.orders <= 2 ? 5 : 0;
+    if (reward) this.session.earnOficio(reward, 'pedido de guardia');
+    return { correct: true, done: true, reward };
   }
 
   validRole(role) {

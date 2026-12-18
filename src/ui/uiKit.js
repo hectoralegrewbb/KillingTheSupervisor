@@ -123,6 +123,7 @@ export class PixelButton {
   setLabel(label, sublabel = this.subText.text) {
     this.labelText.setText(label);
     this.subText.setText(sublabel);
+    for (const text of [this.labelText, this.subText]) text.setScale(Math.min(1, (this.width - 8) / Math.max(1, text.width)));
     this.redraw();
     return this;
   }
@@ -234,7 +235,7 @@ export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 150
   graphics.fillRect(-1, -1, width + 2, height + 2);
   graphics.fillStyle(palette.text, 1);
   graphics.fillRect(0, 0, width, height);
-  const left = clampToScreen ? Math.max(4, Math.min(scene.scale.width - width - 4, x - width / 2)) : Math.round(x - width / 2);
+  const left = clampToScreen ? Math.max(4, Math.min(scene.cameras.main.width - width - 4, x - width / 2)) : Math.round(x - width / 2);
   const tailX = Math.max(4, Math.min(width - 6, x - left));
   graphics.fillStyle(0x000000, 1);
   graphics.fillRect(tailX - 3, height, 6, 3);
