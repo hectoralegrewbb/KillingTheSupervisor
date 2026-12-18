@@ -115,6 +115,7 @@ export class CombatView {
     const causeChars = Math.floor((portrait ? header.width - 20 : header.width - 230) / bodyCharWidth);
     if (this.incident) {
       const where = this.session.describeIncident(this.incident);
+      recordMessage(this.session, 'Falla', `${where} — ${this.incident.name}\n${this.incident.causeText}`);
       scene.add.text(16, 10, truncate(`${where} — ${this.incident.name}`.toUpperCase(), titleChars), textStyle('label', { color: css(palette.yellow) }));
       scene.add.text(16, 22, truncate(this.incident.causeText, causeChars), textStyle('body', { color: css(palette.muted) }));
       const repairX = portrait ? 16 : width - 216;

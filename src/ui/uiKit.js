@@ -223,7 +223,7 @@ export function floatText(scene, x, y, text, color = palette.text, { kind = 'lab
 
 // clampToScreen: en el combate el globo no se sale de la pantalla; en el mundo de
 // la planta (coordenadas que scrollean) se deja libre.
-export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 1500, depth = 90, clampToScreen = true } = {}) {
+export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 1500, depth = 90, clampToScreen = true, speaker = null } = {}) {
   duration = Math.max(duration, readingMs(text));
   recordMessage(scene.session, clampToScreen ? 'Combate' : 'Planta', text);
   const label = scene.add.text(4, 1, text, textStyle('body', { color: css(palette.bg), wordWrap: { width: maxWidth - 8 } }));
@@ -244,11 +244,36 @@ export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 150
   const top = clampToScreen ? Math.max(8, y - height - 4) : y - height - 4;
   const container = scene.add.container(left, top, [graphics, label]).setDepth(depth);
   container.setAlpha(0);
-  scene.tweens.add({ targets: container, alpha: 1, y: container.y - 2, duration: 120 });
-  scene.time.delayedCall(duration, () => {
-    if (!container.active) return;
-    scene.tweens.add({ targets: container, alpha: 0, duration: 200, onComplete: () => container.destroy() });
-  });
+  // El globo sigue al personaje, pero el mapa, las alarmas y el minimapa
+  // delimitan el espacio de lectura aunque la cámara se desplace o rote.
+  if (speaker) {
+    fixToCamera(container);
+    const place = () => {
+      const { map, minimap } = scene.screenLayout;
+      const camera = scene.cameras.main;
+      const px = speaker.x - camera.scrollX, py = speaker.y - camera.scrollY;
+      const leftEdge = map.x + 4, rightEdge = map.x + map.width - width - 4;
+      const sx = Math.max(leftEdge, Math.min(rightEdge, Math.round(px - width / 2)));
+      const topEdge = map.y + 5;
+      const bottomEdge = (sx + width >= minimap.x ? minimap.y : map.y + map.height) - height - 8;
+      const above = py - speaker.displayHeight - height - 7;
+      container.setPosition(sx, Math.round(Math.max(topEdge, Math.min(bottomEdge, above < topEdge ? py + 5 : above))));
+      const hidden = Boolean(scene.paused || scene.quietDialog?.open || scene.hud.toasts.active);
+      container.setVisible(!hidden);
+      lifetime.paused = hidden;
+    };
+    const lifetime = scene.time.delayedCall(duration, () => container.destroy());
+    scene.events.on('postupdate', place);
+    container.once('destroy', () => scene.events.off('postupdate', place));
+    place();
+    scene.tweens.add({ targets: container, alpha: 1, duration: reducedMotion() ? 0 : 150 });
+  } else {
+    scene.tweens.add({ targets: container, alpha: 1, y: container.y - 2, duration: 120 });
+    scene.time.delayedCall(duration, () => {
+      if (!container.active) return;
+      scene.tweens.add({ targets: container, alpha: 0, duration: 200, onComplete: () => container.destroy() });
+    });
+  }
   return container;
 }
 
@@ -261,7 +286,11 @@ export class ToastQueue {
     this.y = y;
     this.width = width;
     this.depth = depth;
-    this.maxQueue = maxQueue;
+    // Se conserva el parámetro maxQueue por compatibilidad. Ningún aviso se descarta.
+    this.onUpdate = () => {
+      if (this.lifetime) this.lifetime.paused = Boolean(scene.paused || scene.quietDialog?.open);
+    };
+    scene.events.on('preupdate', this.onUpdate);
     this.queue = [];
     this.active = null;
     this.destroyed = false;
@@ -271,25 +300,34 @@ export class ToastQueue {
     if (this.destroyed) return;
     recordMessage(this.scene.session, 'Aviso', text);
     duration = Math.max(duration, readingMs(text));
-    // Las fallas se anuncian enseguida. El aviso desplazado queda en el historial.
-    if (text.startsWith('¡FALLA!') || text.includes('está ROTA!')) {
-      if (this.active) {
-        this.scene.tweens.killTweensOf(this.active);
-        this.active.destroy();
-        this.active = null;
-      }
-      this.queue.unshift({ text, color, duration });
-      this.showNext();
-      return;
-    }
     this.queue.push({ text, color, duration });
-    while (this.queue.length > this.maxQueue) this.queue.shift();
     if (!this.active) this.showNext();
+  }
+
+  alarm(text, color, duration = 3000) {
+    if (this.destroyed) return;
+    recordMessage(this.scene.session, 'Alarma', text);
+    const item = { text, color, duration: Math.max(duration, readingMs(text)), urgent: true };
+    if (this.active && !this.current.urgent) {
+      this.lifetime?.remove();
+      this.scene.tweens.killTweensOf(this.active);
+      this.active.destroy();
+      this.active = null;
+      this.queue.unshift(this.current);
+    }
+    const normal = this.queue.findIndex(entry => !entry.urgent);
+    this.queue.splice(normal < 0 ? this.queue.length : normal, 0, item);
+    if (!this.active) this.showNext();
+  }
+
+  pending() {
+    return this.active ? [this.current, ...this.queue] : [...this.queue];
   }
 
   showNext() {
     if (this.destroyed) return;
     const item = this.queue.shift();
+    this.current = item;
     if (!item) {
       this.active = null;
       return;
@@ -301,7 +339,7 @@ export class ToastQueue {
     if (this.fixed) fixToCamera(container);
     this.active = container;
     this.scene.tweens.add({ targets: container, alpha: 1, y: this.y, duration: 160 });
-    this.scene.time.delayedCall(item.duration, () => {
+    this.lifetime = this.scene.time.delayedCall(item.duration, () => {
       if (this.destroyed || this.active !== container) return;
       this.scene.tweens.add({
         targets: container,
@@ -317,7 +355,9 @@ export class ToastQueue {
 
   destroy() {
     this.destroyed = true;
+    this.scene.events.off('preupdate', this.onUpdate);
     this.queue = [];
+    this.lifetime?.remove();
     this.active?.destroy();
     this.active = null;
   }

@@ -1,3 +1,4 @@
+import { recordMessage } from '../ui/reading.js';
 import { mixer } from '../ui/mixer.js';
 // Minijuego técnico (overlay sobre la planta pausada). Las averías por desgaste no
 // tienen culpable: sos vos contra la máquina. Si se juntó gente, antes de alguna
@@ -33,6 +34,7 @@ export class MinigameScene extends Phaser.Scene {
   }
 
   init(data) {
+    this.practice = Object.hasOwn(minigames, data.practice) ? data.practice : null;
     this.session = data.session;
     this.incidentId = data.incidentId;
     this.onComplete = data.onComplete;
@@ -46,7 +48,8 @@ export class MinigameScene extends Phaser.Scene {
     this.layout = computeMinigameLayout(this.scale.width, this.scale.height);
     this.playArea = this.centeredPlayArea();
     // window.ktsForceMinigame permite forzar uno en las pruebas automáticas.
-    this.gameId = minigames[window.ktsForceMinigame] ? window.ktsForceMinigame : pickMinigame(this.incident, session.miscRng);
+    this.gameId = this.practice ?? (Object.hasOwn(minigames, window.ktsForceMinigame)
+      ? window.ktsForceMinigame : pickMinigame(this.incident, session.miscRng));
     this.Game = minigames[this.gameId];
     this.skill = session.techStats.repairMult[this.incident.domain] ?? 1;
     this.rounds = this.Game.rounds(this.incident.difficulty);
@@ -56,6 +59,10 @@ export class MinigameScene extends Phaser.Scene {
     this.roundScores = [];
     this.mistakes = 0;
     this.current = null;
+    this.events.once('shutdown', () => {
+      this.current?.destroy();
+      this.current = null;
+    });
     this.ended = false;
     this.drawFrame();
     whenRevealed(this, () => this.time.delayedCall(150, () => this.nextStep()));
@@ -67,9 +74,23 @@ export class MinigameScene extends Phaser.Scene {
     const { width, height, header, area, footer } = this.layout;
     this.add.rectangle(0, 0, width, height, palette.bgDeep, 0.95).setOrigin(0).setInteractive();
     createPanel(this, header.x, header.y, header.width, header.height, { fill: palette.bgDeep });
-    this.fullTitle = `${this.session.describeIncident(this.incident)} — ${this.incident.name}`.toUpperCase();
+    this.fullTitle = this.practice ? 'PRÁCTICA' : `${this.session.describeIncident(this.incident)} — ${this.incident.name}`.toUpperCase();
     this.titleText = this.add.text(16, 10, '', textStyle('label', { color: css(palette.yellow) }));
-    this.add.text(16, 22, truncate(`${this.incident.causeText} Sin culpables: vos contra la máquina.`, Math.floor((header.width - 20) / bodyCharWidth)), textStyle('body', { color: css(palette.muted) }));
+    if (this.practice) {
+      const back = () => {
+        if (this.leaving) return;
+        this.leaving = true;
+        this.scene.start('menu');
+      };
+      this.leaving = false;
+      this.input.keyboard?.once('keydown-ESC', back);
+      new PixelButton(this, { x: 16, y: 20, width: 120, height: 25, label: 'VOLVER', onClick: back });
+      this.add.text(146, 23, 'Sin guardado', textStyle('body'));
+    } else {
+      const cause = this.incident.causeText;
+      recordMessage(this.session, 'Reparación', this.fullTitle + '\n' + cause);
+      this.add.text(16, 22, truncate(cause, Math.floor((header.width - 20) / bodyCharWidth)), textStyle('body', { color: css(palette.muted) }));
+    }
     this.stepText = this.add.text(width - 14, 10, '', textStyle('label', { color: css(palette.green) })).setOrigin(1, 0);
     createPanel(this, area.x, area.y, area.width, area.height, { fill: palette.bg });
     createPanel(this, footer.x, footer.y, footer.width, footer.height, { fill: palette.bgDeep });
@@ -226,6 +247,11 @@ export class MinigameScene extends Phaser.Scene {
   finishGame() {
     if (this.ended) return;
     const average = this.roundScores.reduce((sum, score) => sum + score, 0) / Math.max(1, this.roundScores.length);
+    if (this.practice) {
+      this.showResult(average >= 0.9 ? '¡IMPECABLE!' : 'PRÁCTICA', palette.yellow,
+        'Puntaje ' + Math.round(average * 100) + '% · Sin guardado', 'win', 'practice');
+      return;
+    }
     const result = applyMinigameResult(this.session, this.incident, average);
     if (result.outcome === 'repaired') {
       const title = result.patched ? 'EMPARCHADO' : result.score >= 0.9 ? '¡IMPECABLE!' : '¡REPARADO!';
@@ -260,6 +286,10 @@ export class MinigameScene extends Phaser.Scene {
     this.refreshPatience();
     this.instructionText.setText('Tocá CONTINUAR o pulsá Enter para salir.');
     this.prompt('CONTINUAR', centerY + 56, () => {
+      if (this.practice) {
+        this.scene.start('menu');
+        return;
+      }
       transitionTo(this, () => {
         this.onComplete?.({ outcome, incidentId: this.incidentId, intercept: false });
         this.scene.resume('plant');

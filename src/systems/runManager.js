@@ -1,3 +1,4 @@
+import { bindRotation } from './minigameRules.js';
 // Partida estilo roguelike: una sucesión de días, cada uno en una planta nueva,
 // con el mismo técnico que va subiendo de nivel. Si un día terminás con rango F
 // te despiden y la partida se termina (se pierde todo, técnico incluido).
@@ -29,7 +30,9 @@ export function saveRun(run) {
 
 // Turno del día actual de la partida, con su técnico (planta nueva salvo semilla fija).
 export function createDaySession(run, seed = null) {
-  return new ShiftSession({ seed: seed ?? randomSeedCode(), modeId: run.modeId, day: run.day, tech: run.tech });
+  const session = new ShiftSession({ seed: seed ?? randomSeedCode(), modeId: run.modeId, day: run.day, tech: run.tech });
+  run.rotation = bindRotation(session.miscRng, run.rotation);
+  return session;
 }
 
 export function startNewRun(modeId, tech = createTech()) {

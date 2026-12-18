@@ -1,3 +1,4 @@
+import { drawLine } from '../core/rotation.js';
 import { readingMs } from '../ui/reading.js';
 import { mixer } from '../ui/mixer.js';
 import { openQuiet, closeQuiet, openAudio } from '../ui/quietPanel.js';
@@ -91,7 +92,9 @@ export class PlantScene extends Phaser.Scene {
       this.checkOficioStain();
     };
     this.targetIncidentId = null;
+    this.chatterRng = createRng(`${session.seed}:charlas`);
     this.chatterTimer = 3;
+    this.chatterBubble = null;
     this.started = false;
     this.inCombat = false;
     this.ended = false;
@@ -353,19 +356,24 @@ export class PlantScene extends Phaser.Scene {
   updateChatter(seconds) {
     this.chatterTimer -= seconds;
     if (this.chatterTimer > 0) return;
-    this.chatterTimer = this.wanderRng.range(...chatterEverySeconds);
+    this.chatterTimer = this.chatterRng.range(...chatterEverySeconds);
+    if (this.chatterBubble?.active || this.quietDialog?.open || this.hud.toasts.active) return;
+    const { x, y, width, height } = this.cameraController.visibleWorldRect;
+    const visible = sprite => sprite.x >= x + 8 && sprite.x <= x + width - 8 &&
+      sprite.y >= y + 20 && sprite.y <= y + height;
     const idle = !this.tech.isMoving && !this.session.incidents.active.length;
-    if (idle && this.wanderRng.chance(0.3)) {
-      this.sayInWorld(this.tech.sprite, this.wanderRng.pick(techIdleLines));
+    if (idle && visible(this.tech.sprite) && this.chatterRng.chance(0.3)) {
+      this.sayInWorld(this.tech.sprite, drawLine(this.session, this.chatterRng, techIdleLines));
       return;
     }
-    const speaker = this.wanderRng.pick(this.wanderers);
+    const speaker = this.chatterRng.pick(this.wanderers.filter(person => visible(person.walker.sprite)));
     const lines = speaker ? plantChatter[speaker.archetypeId] : null;
-    if (lines) this.sayInWorld(speaker.walker.sprite, this.wanderRng.pick(lines));
+    if (lines) this.sayInWorld(speaker.walker.sprite, drawLine(this.session, this.chatterRng, lines));
   }
 
   sayInWorld(sprite, text) {
-    speechBubble(this, sprite.x, sprite.y - sprite.displayHeight - 2, text, { maxWidth: 130, duration: 2000, depth: 65, clampToScreen: false });
+    this.chatterBubble = speechBubble(this, sprite.x, sprite.y - sprite.displayHeight - 2, text,
+      { maxWidth: 190, depth: 89, clampToScreen: false, speaker: sprite });
   }
 
   checkInterception() {
@@ -467,7 +475,7 @@ export class PlantScene extends Phaser.Scene {
     if (!this.started || this.inCombat || this.ended) return;
     const where = this.session.describeIncident(incident);
     const color = incident.lineIds.length > 1 ? palette.red : palette.amber;
-    this.hud.toast(`¡FALLA! ${where}: ${incident.name}\n${incident.causeText}`, color, 3000);
+    this.hud.alarm(`¡FALLA! ${where}: ${incident.name}\n${incident.causeText}`, color, 3000);
     sfx.play('alarm');
     haptic([60, 40, 60]);
     if (!reducedMotion()) this.cameras.main.shake(120, 0.002);
@@ -475,7 +483,7 @@ export class PlantScene extends Phaser.Scene {
 
   onIncidentEscalated(incident) {
     if (!this.started || this.inCombat || this.ended) return;
-    this.hud.toast(`¡${this.session.describeIncident(incident)} está ROTA! Llegó el Jefe de Planta.`, palette.purple, 2800);
+    this.hud.alarm(`¡${this.session.describeIncident(incident)} está ROTA! Llegó el Jefe de Planta.`, palette.purple, 2800);
     sfx.play('alarm');
   }
 

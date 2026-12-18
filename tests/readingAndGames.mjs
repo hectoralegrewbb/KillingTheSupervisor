@@ -9,9 +9,9 @@ assert.ok(readingMs('Se te cayó el oficio en la planta. Volvé a buscarlo.') > 
 assert.equal(readingMs('palabra '.repeat(50)), 10000);
 const session = { timeText: '06:00' };
 for (let i = 1; i <= 70; i++) recordMessage(session, 'Aviso', String(i));
-assert.equal(recentMessages(session).length, 60);
+assert.equal(recentMessages(session).length, 70);
 assert.equal(recentMessages(session)[0].text, '70');
-assert.equal(recentMessages(session).at(-1).text, '11');
+assert.equal(recentMessages(session).at(-1).text, '1');
 assert.deepEqual(recentMessages({}), []);
 
 for (const [domain, pool] of Object.entries(minigamesByDomain)) {

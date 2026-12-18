@@ -1,4 +1,4 @@
-# Audio · Killing the Supervisor
+# Audio · Don’t Kill the Supervisor
 
 Material de OpenGameArt bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Se ajustó el nivel y se convirtió a MP3 mono a 32 kHz.
 

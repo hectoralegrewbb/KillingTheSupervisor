@@ -6,7 +6,7 @@ export const rankTexts = {
   B: { title: 'ZAFASTE', text: 'Nadie te felicitó, pero nadie te retó.' },
   C: { title: 'MEH', text: 'Te llaman de Recursos Humanos "para charlar".' },
   D: { title: 'EN LA MIRA', text: 'El supervisor armó un Excel con tus tiempos.' },
-  F: { title: 'DESPEDIDO (CASI)', text: 'Killing the Supervisor... no: el supervisor te mató a vos.' },
+  F: { title: 'DESPEDIDO', text: 'El supervisor sigue en planta. Vos ya no.' },
 };
 
 export const shiftStartLines = [
