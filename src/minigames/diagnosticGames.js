@@ -324,3 +324,229 @@ export class EncoderGame extends Diagnostic {
     });
   }
 }
+
+// Un contacto pegado sigue en 1 después del corte. Una fila sin respuesta
+// también puede diferir de la orden, pero queda en 0.
+export class RelayGame extends Diagnostic {
+  static id = 'rele';
+  static title = 'RELÉ PEGADO';
+  static instruction = 'Leé de izquierda a derecha. ¿Qué relé sigue en 1 cuando su orden baja a 0?';
+
+  constructor(scene, options) {
+    super(scene, options);
+    const n = 4 + this.difficulty;
+    const count = this.difficulty + 2;
+    const order = this.rng.shuffle(Array.from({ length: count }, (_, i) => i));
+    this.rows = Array.from({ length: count }, (_, i) => {
+      const start = this.rng.int(0, n - 3);
+      const end = this.rng.int(start + 1, n - 1);
+      const command = Array.from({ length: n }, (_, t) => Number(t >= start && t < end));
+      const contact = command.map((v, t) => {
+        if (i === order[0] && t >= end) return 1;
+        return this.difficulty > 1 && i === order[1] ? 0 : v;
+      });
+      return { command, contact };
+    });
+    this.choice = -1;
+    this.buttons(this.rows.map((_, i) => 'K' + (i + 1)));
+    this.label(this.cx - 71, this.cy - 68, 'ORDEN', 'label', palette.yellow);
+    this.label(this.cx + 78, this.cy - 68, 'CONTACTO', 'label', palette.blue);
+    this.rows.forEach(({ command, contact }, i) => {
+      const y = this.cy - 56 + (i + 0.5) * 106 / count;
+      this.label(this.cx - 147, y, 'K' + (i + 1), 'bodyLarge');
+      [command, contact].forEach((bits, side) => {
+        const step = Math.floor(132 / n);
+        bits.forEach((bit, j) => {
+          const x = this.cx + (side ? 78 : -71) + (j - (n - 1) / 2) * step;
+          this.board.fillStyle(bit ? palette.border : palette.panelLight).fillRect(x - step / 2, y - 9, step - 2, 18);
+          this.label(x, y, String(bit), 'bodyLarge', bit ? (side ? palette.blue : palette.yellow) : palette.text);
+        });
+      });
+    });
+    this.draw();
+  }
+
+  action(i) {
+    this.choice = i;
+    if (!this.solved()) {
+      this.controls[i].setEnabled(false);
+      this.wrong();
+    }
+  }
+
+  solved() {
+    if (this.choice < 0) return false;
+    const { command, contact } = this.rows[this.choice];
+    return command.some((v, t) => !v && contact[t]);
+  }
+
+  draw() {
+    this.message(this.choice < 0 ? 'Buscá un 0 con contacto en 1' : 'Ese contacto abre · −2 s');
+  }
+}
+
+export class GearboxGame extends Diagnostic {
+  static id = 'reductora';
+  static title = 'CAJA REDUCTORA';
+  static instruction = 'Cambiá la rueda de salida y usá INV para invertir el giro. Igualá la meta y pulsá OK.';
+
+  constructor(scene, options) {
+    super(scene, options);
+    this.driver = this.rng.pick([8, 10, 12]);
+    this.ratios = Array.from({ length: this.difficulty + 2 }, (_, i) => i + 2);
+    this.goal = this.rng.pick(this.ratios);
+    this.ratio = this.rng.pick(this.ratios.filter(v => v !== this.goal));
+    this.same = this.rng.chance(0.5);
+    this.goalSame = this.rng.chance(0.5);
+    this.confirmed = false;
+    this.label(this.cx - 101, this.cy + 32, this.driver + ' dientes', 'bodyLarge');
+    this.output = this.label(this.cx + 101, this.cy + 32, '', 'bodyLarge');
+    this.readout = this.label(this.cx, this.cy - 64, '', 'bodyLarge');
+    this.buttons(['1 −', '2 +', '3 INV', '4 OK'], [['ArrowLeft'], ['ArrowRight'], [], ['Enter']]);
+    this.draw();
+  }
+
+  action(i) {
+    this.rejected = false;
+    if (i === 3) {
+      this.confirmed = this.ratio === this.goal && this.same === this.goalSame;
+      if (!this.confirmed) {
+        this.rejected = true;
+        this.wrong();
+      }
+      return;
+    }
+    if (i === 2) this.same = !this.same;
+    else this.ratio = clamp(this.ratio + (i ? 1 : -1), 2, this.ratios.at(-1));
+    sfx.play('tick');
+  }
+
+  solved() { return this.confirmed; }
+
+  draw() {
+    const g = this.board.clear();
+    const describe = (ratio, same) => ratio + ':1 · ' + (same ? 'mismo giro' : 'giro inverso');
+    this.message('META   ' + describe(this.goal, this.goalSame), palette.yellow);
+    this.readout.setText((this.rejected ? '−2 s   ' : 'Actual   ') + describe(this.ratio, this.same))
+      .setColor(css(this.rejected ? palette.orange : palette.text));
+    this.output.setText(this.driver * this.ratio + ' dientes');
+    this.controls[0].setEnabled(this.ratio > 2);
+    this.controls[1].setEnabled(this.ratio < this.ratios.at(-1));
+    const y = this.cy - 16;
+    const wheel = (x, r, color, teeth) => {
+      g.fillStyle(palette.panelLight).fillCircle(x, y, r);
+      g.lineStyle(3, color).strokeCircle(x, y, r);
+      g.lineStyle(teeth > 40 ? 1 : 2, color);
+      for (let i = 0; i < teeth; i++) {
+        const a = i * 2 * Math.PI / teeth;
+        g.lineBetween(x + Math.cos(a)*r, y + Math.sin(a)*r, x + Math.cos(a)*(r+4), y + Math.sin(a)*(r+4));
+      }
+      g.fillStyle(color).fillCircle(x, y, 4);
+    };
+    g.lineStyle(3, palette.border).lineBetween(this.cx - 101, y, this.cx + 101, y);
+    wheel(this.cx - 101, 17, palette.blue, this.driver);
+    if (this.same) wheel(this.cx, 14, palette.muted, 10);
+    wheel(this.cx + 101, 19 + 2 * this.ratio, palette.yellow, this.driver * this.ratio);
+  }
+}
+
+// La demanda es de 1 a 4. Si la reserva no alcanza, sumar 4 y pagar el
+// consumo siempre deja entre 0 y 3. Nunca se llega a un callejón sin salida.
+export class AccumulatorGame extends Diagnostic {
+  static id = 'acumulador';
+  static title = 'ACUMULADOR';
+  static instruction = 'Cada paso resta el consumo indicado. Elegí sumar 4 o usar la reserva. Terminá cada paso entre 0 y 6.';
+
+  constructor(scene, options) {
+    super(scene, options);
+    this.level = this.rng.pick([0, 1, 2, 4, 5, 6]);
+    this.demands = Array.from({ length: 4 + 2 * this.difficulty }, () => this.rng.int(1, 4));
+    // Alternar el arranque para que ambos controles sean necesarios.
+    this.demands[0] = this.level < 3 ? this.level + 1 : this.level - 3;
+    this.demands[1] = this.level < 3 ? 1 : 4;
+    this.step = 0;
+    this.warning = '';
+    this.reading = this.label(this.cx, this.cy - 21, '', 'bodyLarge');
+    this.cells = this.demands.map((v, i) => this.label(this.column(i), this.cy + 21, '−' + v, 'bodyLarge'));
+    this.buttons(['1  CARGAR +4', '2  USAR RESERVA']);
+    this.draw();
+  }
+
+  column(i) { return this.cx + (i - (this.demands.length - 1) / 2) * 31; }
+
+  action(i) {
+    const next = this.level + (i ? 0 : 4) - this.demands[this.step];
+    if (next < 0 || next > 6) {
+      this.warning = (next < 0 ? 'Falta presión' : 'Sobrepresión') + ' · −2 s';
+      this.wrong();
+      return;
+    }
+    this.level = next;
+    this.step++;
+    this.warning = '';
+    sfx.play('tick');
+  }
+
+  solved() { return this.step === this.demands.length; }
+
+  draw() {
+    const g = this.board.clear();
+    this.message(this.warning || 'Reserva   ' + this.level + ' / 6', this.warning ? palette.orange : palette.text);
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle(i < this.level ? palette.blue : palette.border).fillRect(this.cx - 124 + i * 42, this.cy - 72, 38, 25);
+    }
+    this.reading.setText(this.solved() ? 'Ciclo completo' : 'Reserva ' + this.level + '   ·   Consumo ' + this.demands[this.step]);
+    this.cells.forEach((cell, i) => {
+      const x = this.column(i);
+      cell.setColor(css(i < this.step ? palette.dim : palette.text));
+      if (i === this.step) g.lineStyle(2, palette.yellow).strokeRect(x - 14, this.cy + 4, 28, 34);
+      if (i < this.step) g.lineStyle(2, palette.muted).lineBetween(x - 12, this.cy + 21, x + 12, this.cy + 21);
+    });
+  }
+}
+
+export class InterlockGame extends Diagnostic {
+  static id = 'enclavamiento';
+  static title = 'ENCLAVAMIENTO';
+  static instruction = 'Seguí la cadena desde arriba. Marcá el primer permiso cuyo estado real difiere del pedido.';
+
+  constructor(scene, options) {
+    super(scene, options);
+    const count = this.difficulty + 2;
+    const names = this.rng.shuffle(['Guía', 'Envase', 'Cinta', 'Mesa', 'Bandeja']);
+    const inputs = this.rng.shuffle(Array.from({ length: count }, (_, i) => i + 1));
+    const blocked = this.rng.int(0, count - 2);
+    this.chain = inputs.map((input, i) => {
+      const required = this.rng.int(0, 1);
+      const mismatch = i === blocked || (i > blocked && (i === count - 1 || this.rng.chance(0.5)));
+      return { input, required, actual: mismatch ? 1 - required : required };
+    });
+    this.choice = 0;
+    this.buttons(inputs.map((_, i) => 'P' + (i + 1)));
+    this.label(this.cx - 74, this.cy - 68, 'PERMISO', 'label');
+    this.label(this.cx + 48, this.cy - 68, 'PEDIDO', 'label', palette.yellow);
+    this.label(this.cx + 119, this.cy - 68, 'REAL', 'label', palette.blue);
+    this.chain.forEach(({ input, required, actual }, i) => {
+      const y = this.cy - 56 + (i + 0.5) * 106 / count;
+      this.board.fillStyle(i % 2 ? palette.panelLight : palette.panel).fillRect(this.cx - 149, y - 10, 298, 20);
+      this.label(this.cx - 139, y, 'P' + input + '   ' + names[i], 'bodyLarge', palette.text, [0, 0.5]);
+      this.label(this.cx + 48, y, String(required), 'bodyLarge', palette.yellow);
+      this.label(this.cx + 119, y, String(actual), 'bodyLarge', palette.blue);
+    });
+    this.draw();
+  }
+
+  action(i) {
+    this.choice = i + 1;
+    if (!this.solved()) {
+      this.controls[i].setEnabled(false);
+      this.wrong();
+    }
+  }
+
+  solved() { return this.choice === this.chain.find(row => row.actual !== row.required).input; }
+
+  draw() {
+    this.message(!this.choice ? '¿Dónde se corta la cadena?' : 'Buscá el primer bloqueo · −2 s');
+  }
+}

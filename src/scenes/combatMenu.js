@@ -125,7 +125,32 @@ export class CombatMenu {
     };
   }
 
+  confirmEscape() {
+    this.clear();
+    this.caption.setText('¿QUERÉS INTENTAR HUIR?');
+    const { x, y, width, height } = this.area;
+    const h = Math.min(maxButtonHeight, Math.floor((height - buttonsTop - 5 - gap) / 2));
+    const common = { x: x + 8, width: width - 16, height: h, labelKind: 'bodyLarge' };
+    // HUIR está en la última fila, aun con técnicas. Un segundo toque ahí cancela.
+    const stay = new PixelButton(this.scene, {
+      ...common, y: y + buttonsTop + h + gap, label: 'SEGUIR', sublabel: 'Volver sin gastar turno',
+      accent: palette.green, onClick: () => this.show(),
+    });
+    const attempt = new PixelButton(this.scene, {
+      ...common, y: y + buttonsTop, label: 'SÍ, HUIR',
+      sublabel: `Cuesta ${playerActions.huir.minutes} min y puede fallar`,
+      accent: palette.orange, onClick: () => {
+        if (!this.buttons.includes(attempt)) return;
+        this.hide();
+        this.onAction('huir', null);
+      },
+    });
+    this.buttons.push(stay, attempt);
+    stay.setSelected(true);
+  }
+
   choose(actionId) {
+    if (actionId === 'huir') return this.confirmEscape();
     const action = playerActions[actionId];
     const present = this.combat.presentEnemies();
     if (action.target === 'enemy' && present.length > 1) {

@@ -87,6 +87,37 @@ function exercise(id, difficulty, seed, timeout) {
     for (let i = 0; i < shifts[0]; i++) press(0);
     assert.equal(game.solved(), false);
     press(2);
+  } else if (id === 'rele') {
+    const stuck = game.rows.map(r => r.command.some((v, i) => !v && r.contact[i]));
+    assert.equal(stuck.filter(Boolean).length, 1);
+    if (seed === 'error') press(stuck.indexOf(false));
+    press(stuck.indexOf(true));
+  } else if (id === 'reductora') {
+    if (seed === 'error') press(3);
+    const delta = game.goal - game.ratio;
+    for (let i = 0; i < Math.abs(delta); i++) press(Number(delta > 0));
+    if (game.same !== game.goalSame) press(2);
+    assert.equal(game.solved(), false);
+    press(3);
+  } else if (id === 'acumulador') {
+    let level = game.level;
+    if (seed === 'error') {
+      press(Number(level < game.demands[0]));
+      assert.equal(game.level, level);
+      assert.equal(game.step, 0);
+    }
+    for (const demand of game.demands) {
+      const use = level >= demand;
+      press(Number(use));
+      level += (use ? 0 : 4) - demand;
+      assert.ok(level >= 0 && level <= 6);
+      assert.equal(game.level, level);
+    }
+  } else if (id === 'enclavamiento') {
+    const blockers = game.chain.filter(v => v.required !== v.actual);
+    assert.ok(blockers.length >= 2);
+    if (seed === 'error') press(blockers[1].input - 1);
+    press(blockers[0].input - 1);
   } else if (id === 'entrada') {
     const different = game.traces.map(bits => bits.some((bit, i) => bit !== game.pattern[i]));
     assert.equal(different.filter(Boolean).length, 1);
@@ -105,13 +136,19 @@ function exercise(id, difficulty, seed, timeout) {
   press(0);
   game.update(60);
   assert.equal(results.length, 1);
-  assert.equal(results[0].score, timeout ? 0.2 : 1);
+  assert.equal(results[0].score, timeout ? 0.2 : seed === 'error' ? 0.85 : 1);
+  if (seed === 'error') {
+    assert.equal(results[0].mistakes, 1);
+    assert.equal(game.timer.total - game.timer.remaining, 2);
+  }
   game.destroy();
 }
-for (const id of ['masa','eje','entrada','aire','encoder']) {
+const additions = ['rele', 'reductora', 'acumulador', 'enclavamiento'];
+for (const id of ['masa','eje','entrada','aire','encoder', ...additions]) {
   for (const difficulty of [1,2,3]) {
     exercise(id, difficulty, 'timeout', true);
+    if (additions.includes(id)) exercise(id, difficulty, 'error', false);
     for (let seed = 0; seed < 100; seed++) exercise(id, difficulty, seed, false);
   }
 }
-console.log('OK · 132 frases, continuidad, rotación de 36 días, 1500 diagnósticos y 15 vencimientos');
+console.log('OK · 132 frases, continuidad, rotación de 36 días, 2700 diagnósticos, 12 recuperaciones y 27 vencimientos');

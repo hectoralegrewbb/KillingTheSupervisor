@@ -4,7 +4,7 @@ RPG por turnos absurdo de mantenimiento industrial. Sos el técnico de MTTO de u
 
 **Jugar:** https://hectoralegrewbb.github.io/KillingTheSupervisor/
 
-[Practicar las doce reparaciones](https://hectoralegrewbb.github.io/KillingTheSupervisor/?practica=1) · No consume recursos ni modifica la partida. Volvé a la lista con VOLVER o Esc.
+[Practicar las dieciséis reparaciones](https://hectoralegrewbb.github.io/KillingTheSupervisor/?practica=1) · No consume recursos ni modifica la partida. Volvé a la lista con VOLVER o Esc.
 
 ## Cómo se juega
 
@@ -12,13 +12,14 @@ RPG por turnos absurdo de mantenimiento industrial. Sos el técnico de MTTO de u
 - **Cada día es otra planta sorpresa** y es más difícil que el anterior. Si terminás un día con rango F, **te despiden** y se pierde todo. Desde el menú podés CONTINUAR la partida guardada.
 - **Progresión estilo Souls:** reparando y convenciendo ganás *oficio*; en el **vestuario** entre días lo gastás en atributos (Paciencia, Aguante, Eléctrica, Mecánica, Fluidos, Automatización, Labia) y en el árbol de ventajas (técnicas nuevas de combate, pasivas y el **medio oficial**). Si colapsás, el oficio queda tirado donde caíste: volvé a buscarlo antes de la sirena.
 - Tocá una máquina en falla (o su alarma) y el técnico camina solo. En el pasillo te pueden interceptar. Arrastrá el mapa (o rueda/flechas en PC) y usá el minimapa si la planta no entra.
-- **Averías por desgaste → minijuego** (bornera, tester, fuga a masa, ajuste fino, poleas, eje descentrado, cañerías, caudal, pérdida de aire, secuencia de rearme, entrada fantasma o encoder desfasado, según el dominio de la falla). Si se juntó gente, hay fases tipo Undertale donde esquivás sus frases arrastrando el casco.
-- La primera consigna de cada tipo espera a que pulses **Empezar**. El resultado queda visible hasta pulsar **Continuar**. También funcionan Enter y Espacio. En Poleas, Caudal y los cinco diagnósticos podés usar las teclas numéricas. En Pérdida de aire y Encoder desfasado también podés usar flechas y Enter.
+- **Averías por desgaste → minijuego** (bornera, tester, fuga a masa, relé pegado, ajuste fino, poleas, eje descentrado, caja reductora, cañerías, caudal, pérdida de aire, acumulador, secuencia de rearme, entrada fantasma, encoder desfasado o enclavamiento, según el dominio de la falla). Si se juntó gente, hay fases tipo Undertale donde esquivás sus frases arrastrando el casco.
+- La primera consigna de cada tipo espera a que pulses **Empezar**. El resultado queda visible hasta pulsar **Continuar**. También funcionan Enter y Espacio. En Poleas, Caudal y los nueve diagnósticos podés usar las teclas numéricas. En Pérdida de aire, Caja reductora y Encoder desfasado también podés usar flechas y Enter.
 - Para releer todos los mensajes del turno, abrí **Pausa → Objetivos y mensajes → Mensajes del turno**.
 - Si terminás una reparación justo con la sirena, cuenta en el parte. Si queda otra avería en esa línea, sigue detenida. El tiempo de parada acumulado se conserva.
 - **Armar pedido** permite memorizar y cargar una secuencia de cajas. Una alarma interrumpe la actividad. Volvé con **Retomar pedido**. Los dos primeros pedidos dan 5 de oficio cada uno y después podés practicar sin límite.
 - Sin averías, las cuatro inspecciones preventivas alternan sus consignas. El reloj de planta sigue corriendo durante estas actividades.
 - **El resto → combate "Reparar bajo presión":** completás la barra de reparación mientras te interrumpen, o te sacás a todos de encima. Si la paciencia llega a 0, colapsás.
+- **Huir** pide confirmación en combate y en el pasillo. **Seguir** o Esc devuelve el menú sin gastar turno. **Sí, huir** consume un minuto y el intento puede fallar.
 - Cuanto más tiempo está parada una línea, más gente se amontona: el supervisor a los 18′, Calidad o Seguridad a los 40′ y, a los 80′, la falla pasa a **ROTA** y llega el Jefe de Planta.
 - Al final, el **parte de turno** muestra producción, estado de cada línea, puntaje, rango (S a F) y oficio.
 - Se juega en **horizontal o vertical**, en PC o celular. Durante el combate, tocar la pantalla acelera las animaciones.

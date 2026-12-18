@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## En prueba · Confirmación de huida y cuatro reparaciones · 2026-12-18
+
+- En combate y en interceptaciones, Huir abre una pregunta. Seguir tiene el foco inicial y ocupa la zona del toque original. Esc cancela. Solo Sí, huir consume el minuto e intenta la huida con las probabilidades habituales.
+- Cuatro opciones por especialidad y dieciséis en total. Relé pegado compara órdenes y contactos. Caja reductora combina relación y giro. Acumulador equilibra reserva y demanda. Enclavamiento pide ubicar el primer permiso que impide arrancar.
+- La confirmación vive en el menú hasta que se cierra. Los tableros se descartan al salir de cada ronda. El selector lee los identificadores nuevos de la rotación habitual en `kts.run` al continuar. Se guardan al completar el día y se eliminan al perder o reemplazar la partida. Práctica no altera la partida. Sin cambios de red ni de autenticación.
+- Pruebas con `npm test` y navegador. Probar doble toque sobre Huir, cancelar con Esc, confirmar con flecha y Enter. Desde `?practica=1`, resolver las cuatro novedades y repetir saliendo con Volver.
+- Pendiente para lanzamiento. Quedan 24 reparaciones para llegar a 40, la localización, los logros nativos y la validación en dispositivos físicos.
+
 ## 0.5.1 · Cierre de turno y guardias · 2026-12-17
 
 - El parte incluye los arreglos completados justo con la sirena y sus recompensas una sola vez. Los que requieren más tiempo quedan pendientes. Se respetan el paro acumulado y las demás averías activas. El resultado indica si queda otra falla en la línea.
