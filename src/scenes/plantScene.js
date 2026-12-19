@@ -194,6 +194,7 @@ export class PlantScene extends Phaser.Scene {
       blocks: [
         { text: 'PAUSA', kind: 'title', color: palette.yellow },
         { text: 'El supervisor no sabe que paraste.', color: palette.muted, gap: 8 },
+        ...(this.run ? [{ text: 'Si salís, es faltazo: repetís esta planta y perdés hasta 50 de oficio.', color: palette.amber, gap: 4 }] : []),
       ],
       buttons: [
         { label: 'SEGUIR', accent: palette.green, onClick: () => this.setPaused(false) },

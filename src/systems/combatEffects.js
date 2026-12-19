@@ -9,7 +9,7 @@ export const playerEffectHandlers = {
   // El dominio de la falla y los atributos del técnico escalan la reparación.
   repair(combat, effect) {
     if (!combat.incident) return [];
-    let amount = combat.rng.int(effect.min, effect.max) * combat.repairMultiplier();
+    let amount = combat.rng.int(effect.min, effect.max) * combat.repairMultiplier() * combat.crowdRepairFactor();
     if (combat.hasPlayerStatus('retencion') && !effect.patch && !effect.ignoreRetention) amount *= 0.6;
     if (effect.patch) combat.patchedThisFight = true;
     return [combat.changeRepair(Math.round(amount), 'player', Boolean(effect.patch))];
@@ -19,7 +19,7 @@ export const playerEffectHandlers = {
     if (!combat.incident) return [];
     const lucky = combat.rng.chance(effect.chance);
     const [min, max] = lucky ? effect.success : effect.fail;
-    let amount = combat.rng.int(min, max) * combat.repairMultiplier();
+    let amount = combat.rng.int(min, max) * combat.repairMultiplier() * combat.crowdRepairFactor();
     if (combat.hasPlayerStatus('retencion')) amount *= 0.6;
     const events = [{ type: 'log', text: lucky ? '¡Le pegaste justo donde había que pegarle!' : 'Sonó feo. Algo se acomodó, poco.' }];
     events.push(combat.changeRepair(Math.round(amount), 'player', false));
@@ -45,7 +45,7 @@ export const playerEffectHandlers = {
     if (!target || target.gone || target.awayRounds > 0) return [];
     if (!combat.rng.chance(effect.chance)) return [];
     target.stunned = 1;
-    return [{ type: 'enemyStatus', slot: target.slot, status: 'aturdido', text: `${target.archetype.name} quedó aturdido.` }];
+    return [{ type: 'enemyStatus', slot: target.slot, status: 'aturdido', text: `${target.archetype.name} se quedó en blanco.` }];
   },
 
   stunAll(combat, effect) {
@@ -72,7 +72,7 @@ export const playerEffectHandlers = {
 
   bribe(combat, effect, target) {
     if (!target) return [];
-    return combat.removeEnemy(target, `${target.archetype.name} se fue contento con dos medialunas.`);
+    return combat.removeEnemy(target, `${target.archetype.name} se fue feliz con dos medialunas.`);
   },
 
   heal(combat, effect) {

@@ -40,7 +40,7 @@ export class ReportScene extends Phaser.Scene {
     const report = this.report;
     const firstTime = !this.applied;
     if (firstTime) {
-      const isRecord = saveBestScore(report.modeId, {
+      const isRecord = !this.run?.seeded && saveBestScore(report.modeId, {
         score: report.score,
         rank: report.rank.id,
         seed: report.seed,
@@ -173,6 +173,7 @@ export class ReportScene extends Phaser.Scene {
     const minutes = stats.minutesBy;
     const entries = [
       [`Producción ${formatThousands(totals.produced)} / ${formatThousands(totals.plan)} paq. (${percent(totals.compliance)})`, totals.compliance >= 0.92 ? palette.green : totals.compliance >= 0.7 ? palette.amber : palette.red],
+      [`Índice de turno ${percent(totals.rankIndex ?? totals.compliance)} (rango) · reparaciones limpias suman; rotas, colapsos y parches que vuelven restan`, palette.yellow],
       [`Fallas ${incidents.total} · reparadas ${incidents.repaired} · pend. ${incidents.pending} · parches ${incidents.patches}`, palette.text],
       [`Interceptaciones ${stats.interceptions} (zafaste ${stats.interceptionsWon}) · colapsos ${stats.collapses}`, palette.muted],
       [`Reparando ${Math.round(minutes.combate)}' · caminando ${Math.round(minutes.caminando)}' · vestuario ${Math.round(minutes.vestuario)}'`, palette.muted],

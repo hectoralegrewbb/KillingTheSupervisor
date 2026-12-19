@@ -10,6 +10,7 @@ import { chooseEnemyMove } from './enemyAi.js';
 import { playerEffectHandlers, enemyEffectHandlers } from './combatEffects.js';
 
 const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+const isPatchAction = (action) => action.effects.some((effect) => effect.patch || effect.type === 'repairGamble');
 
 export class CombatSystem {
   constructor({ session, incident = null, interceptArchetypeId = null }) {
@@ -92,6 +93,13 @@ export class CombatSystem {
     return this.stats.repairMult[this.incident?.domain] ?? 1;
   }
 
+  // Trabajar con gente encima rinde menos: cada persona presente y despierta resta.
+  // Sacárselos de encima (o aturdirlos) vuelve a valer la pena.
+  crowdRepairFactor() {
+    const watching = this.presentEnemies().filter((enemy) => !enemy.stunned).length;
+    return Math.max(combatBalance.crowdRepairFloor, 1 - combatBalance.crowdRepairPenalty * watching);
+  }
+
   persuasionMultiplier() {
     return this.stats.persuasionMult;
   }
@@ -107,6 +115,7 @@ export class CombatSystem {
     if (action.item && (this.session.tech.items[action.item] ?? 0) <= 0) return { enabled: false, reason: 'No te quedan.' };
     if (action.target === 'enemy' && !this.presentEnemies().length) return { enabled: false, reason: 'No hay nadie a quien apuntar.' };
     if (action.id === 'candadoLoto' && this.hasPlayerStatus('loto')) return { enabled: false, reason: 'El candado ya está puesto.' };
+    if (this.incident?.domain === 'labia' && isPatchAction(action)) return { enabled: false, reason: 'Un papel no se arregla con cinta.' };
     return { enabled: true, reason: '' };
   }
 
@@ -136,6 +145,7 @@ export class CombatSystem {
     } else {
       events.push(...this.executePlayerAction(actionId, targetSlot));
     }
+    events.push(...this.flushSecondWind());
     this.tickPlayerStatuses();
     if (this.checkOutcome(events)) return events;
 
@@ -211,13 +221,16 @@ export class CombatSystem {
         const handler = enemyEffectHandlers[effect.type];
         if (handler) events.push(...handler(this, effect, enemy, move));
       }
-      if (this.pendingSecondWind) {
-        this.pendingSecondWind = false;
-        events.push({ type: 'playerStatus', status: 'segundoAire', text: '¡Segundo aire! Respirás hondo y seguís en pie con 1 de paciencia.' });
-      }
+      events.push(...this.flushSecondWind());
       if (this.session.tech.patience <= 0 || this.session.isOver) break;
     }
     return events;
+  }
+
+  flushSecondWind() {
+    if (!this.pendingSecondWind) return [];
+    this.pendingSecondWind = false;
+    return [{ type: 'playerStatus', status: 'segundoAire', text: '¡Segundo aire! Respirás hondo y seguís en pie con 1 de paciencia.' }];
   }
 
   checkOutcome(events) {

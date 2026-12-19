@@ -18,7 +18,7 @@ export const enemyArchetypes = {
     spriteKey: 'pasante',
     introLines: ['¡Hola! Estoy haciendo un informe sobre vos.', '¿Puedo mirar? Prometo no tocar nada.', '¿Esto lo vemos en la facu?', 'Mi tutor me dijo que te siga a todos lados.', '¿Te puedo sacar una foto para el informe de pasantía?', 'Traje mi multímetro nuevo, ¿lo estrenamos?', '¿Esto es mantenimiento correctivo o predictivo?'],
     interceptLines: ['¿Me explicás qué es un PLC?', '¿Tenés un minuto para mi encuesta?', '¿Cuál es tu KPI favorito?', '¿Me pasás tu LinkedIn?', '¿Es verdad que el PLC piensa?', '¿Me explicás un diagrama de Gantt?', '¿Me firmás la planilla de horas de la facu?'],
-    leaveLines: ['Se fue a actualizar su LinkedIn.', 'Lo llamaron de Recursos Humanos.', 'Se fue a buscar la llave zurda... para siempre.', 'Se fue a una capacitación de "liderazgo".', 'Se fue a buscar café para todos.', 'Se fue a preguntarle a una inteligencia artificial.', 'Se fue a armar una presentación con animaciones.'],
+    leaveLines: ['Se fue a actualizar su LinkedIn.', 'Se fue: lo llamaron de Recursos Humanos.', 'Se fue a buscar la llave zurda... para siempre.', 'Se fue a una capacitación de "liderazgo".', 'Se fue a buscar café para todos.', 'Se fue a preguntarle a una inteligencia artificial.', 'Se fue a armar una presentación con animaciones.'],
     returnLines: ['Volvió sin la llave, pero con preguntas.', 'Volvió con un pendrive: "¿esto sirve?".', 'Volvió: "en pañol se rieron de mí".'],
     winLines: ['¡Lo anoto para mi tesis!', 'Re interesante, lo subo a LinkedIn.', '¿Puedo poner que lo arreglamos juntos?', 'Anoté todo. Bueno, casi todo.'],
     moves: [
