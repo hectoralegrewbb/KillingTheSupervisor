@@ -30,7 +30,7 @@ import { sfx, haptic } from '../ui/sfx.js';
 import { PlantView } from './plantView.js';
 import { HudView } from './hudView.js';
 import { Walker } from './walker.js';
-import { CameraController } from './cameraController.js';
+import { CameraController, attachUiCamera } from './cameraController.js';
 import { MinimapView } from './minimapView.js';
 import { computePlantScreen } from './plantScreenLayout.js';
 import { HelperView } from './helperView.js';
@@ -63,6 +63,7 @@ export class PlantScene extends Phaser.Scene {
     this.plantView = new PlantView(this, session, this.layout);
     this.plantView.onMachineClick = (machineId) => this.handleMachineClick(machineId);
     this.cameraController = new CameraController(this, this.layout.world);
+    this.uiCamera = attachUiCamera(this);
     this.cameraController.setViewport(this.screenLayout.map);
     this.hud = new HudView(this, session, this.screenLayout, {
       onAlarmSelected: (incident) => this.sendTechTo(incident),
@@ -151,6 +152,7 @@ export class PlantScene extends Phaser.Scene {
 
   relayout() {
     this.screenLayout = computePlantScreen(this.scale.width, this.scale.height);
+    this.uiCamera.setSize(this.scale.width, this.scale.height);
     this.cameraController.setViewport(this.screenLayout.map);
     this.hud.relayout(this.screenLayout, this.started ? this.describeTechStatus() : 'Esperando que fiches...');
     this.minimap.destroy();
