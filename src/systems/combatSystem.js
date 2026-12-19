@@ -98,6 +98,13 @@ export class CombatSystem {
     return this.stats.repairMult[this.incident?.domain] ?? 1;
   }
 
+  // Trabajar con gente encima rinde menos: cada persona presente y despierta resta.
+  // Sacárselos de encima (o aturdirlos) vuelve a valer la pena.
+  crowdRepairFactor() {
+    const watching = this.presentEnemies().filter((enemy) => !enemy.stunned).length;
+    return Math.max(combatBalance.crowdRepairFloor, 1 - combatBalance.crowdRepairPenalty * watching);
+  }
+
   persuasionMultiplier() {
     return this.stats.persuasionMult;
   }

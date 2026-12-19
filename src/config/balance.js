@@ -92,6 +92,9 @@ export const combatBalance = {
   autoFinishRepairPerRound: 24,
   autoFinishMinutesPerRound: 5,
   maxRounds: 40,
+  // Cada persona mirando (presente y no aturdida) resta este % a la reparación.
+  crowdRepairPenalty: 0.1,
+  crowdRepairFloor: 0.65,
 };
 
 export const productionBalance = {
@@ -109,6 +112,15 @@ export const scoreBalance = {
   perLineBroken: -250,
   perCollapse: -150,
   perMate: 5,
+  // El rango sale del índice de turno: cumplimiento ajustado por cómo quedó la planta.
+  rankAdjust: {
+    perBrokenLine: -0.02,
+    perCollapse: -0.02,
+    perRecurrence: -0.01,
+    perCleanRepair: 0.005,
+    maxCleanBonus: 0.03,
+    maxPenalty: 0.1,
+  },
   rankThresholds: [
     { id: 'S', min: 1.0 },
     { id: 'A', min: 0.92 },
@@ -122,11 +134,11 @@ export const scoreBalance = {
 // Cada día de la partida es más difícil: más fallas, la gente llega antes a la
 // máquina parada y el plantel aguanta más. Día 1 = valores base.
 export const runDifficulty = {
-  failurePerDay: 0.16,
-  maxFailureMult: 2.2,
-  crowdSpeedPerDay: 0.065,
+  failurePerDay: 0.1,
+  maxFailureMult: 2.4,
+  crowdSpeedPerDay: 0.045,
   minCrowdFactor: 0.55,
-  enemyHpPerDay: 0.065,
+  enemyHpPerDay: 0.04,
   maxEnemyHpMult: 1.6,
 };
 

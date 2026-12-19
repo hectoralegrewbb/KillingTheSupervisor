@@ -6,7 +6,7 @@ import { mixer } from '../ui/mixer.js';
 // técnico (la planta es sorpresa: se genera al fichar). Si cambia el tamaño de
 // pantalla, la escena se rearma en la misma vista.
 // Parámetros de URL para pruebas: ?seed=ABC123&mode=expres&autostart=1&fast=1
-import { readRun, startNewRun, readBestRun, createDaySession } from '../systems/runManager.js';
+import { readRun, startNewRun, readBestRun, createDaySession, abandonInfo } from '../systems/runManager.js';
 import { readBestScore } from '../core/storage.js';
 import { shiftModes } from '../config/balance.js';
 import { formatThousands } from '../systems/scoreSystem.js';
@@ -140,7 +140,7 @@ export class MenuScene extends Phaser.Scene {
     if (run) {
       menuItems.push({
         label: tr('menuScene.next'),
-        sublabel: `${run.tech.name} · ${tr('menuScene.dayName')} ${run.day} · ${formatThousands(run.totalScore)} pts`,
+        sublabel: `${run.tech.name} · ${tr('menuScene.dayName')} ${run.day} · ${formatThousands(run.totalScore)} pts${abandonInfo(run) ? (abandonInfo(run).penalty > 0 ? ` · faltazo −${abandonInfo(run).penalty} oficio` : ' · faltazo') : ''}`,
         accent: palette.green,
         onSelect: () => this.goTo('vestuario', { run }),
       });

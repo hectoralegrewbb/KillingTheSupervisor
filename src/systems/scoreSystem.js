@@ -41,7 +41,8 @@ export function buildShiftReport(session) {
   ].filter((item) => item.points !== 0);
 
   const score = Math.max(0, breakdown.reduce((sum, item) => sum + item.points, 0));
-  const rankId = scoreBalance.rankThresholds.find((threshold) => compliance >= threshold.min).id;
+  const rankIndex = shiftIndex(compliance, broken, stats);
+  const rankId = scoreBalance.rankThresholds.find((threshold) => rankIndex >= threshold.min).id;
 
   return {
     seed: session.seed,
@@ -56,6 +57,7 @@ export function buildShiftReport(session) {
       produced: totalProduced,
       plan: totalPlan,
       compliance,
+      rankIndex,
       downtime: Math.round(session.production.totalDowntime),
       running,
       stopped,
@@ -76,6 +78,16 @@ export function buildShiftReport(session) {
     oficio: session.oficioSummary,
     techName: session.techProfile.name,
   };
+}
+
+// Índice de turno: cumplimiento ± cómo dejaste la planta (líneas rotas, colapsos,
+// parches que volvieron y reparaciones limpias). Define el rango y el despido.
+export function shiftIndex(compliance, brokenLines, stats) {
+  const adjust = scoreBalance.rankAdjust;
+  const clean = Math.min(adjust.maxCleanBonus, adjust.perCleanRepair * (stats.cleanRepairs ?? 0));
+  const penalty = adjust.perBrokenLine * brokenLines + adjust.perCollapse * (stats.collapses ?? 0) +
+    adjust.perRecurrence * (stats.recurrences ?? 0);
+  return compliance + Math.max(-adjust.maxPenalty, penalty) + clean;
 }
 
 export function formatThousands(value) {
