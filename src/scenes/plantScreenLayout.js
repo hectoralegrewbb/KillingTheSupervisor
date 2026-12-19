@@ -14,7 +14,7 @@ export function computePlantScreen(width, height) {
     panel = { x: 0, y: height - panelHeight, width, height: panelHeight };
     map = { x: 0, y: topBarHeight, width, height: height - topBarHeight - panelHeight };
   } else {
-    const panelWidth = Math.round(Math.max(140, Math.min(176, width * 0.23)));
+    const panelWidth = Math.round(Math.max(150, Math.min(196, width * 0.26)));
     panel = { x: width - panelWidth, y: topBarHeight, width: panelWidth, height: height - topBarHeight };
     map = { x: 0, y: topBarHeight, width: width - panelWidth, height: height - topBarHeight };
   }

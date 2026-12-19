@@ -57,9 +57,10 @@ export class MenuScene extends Phaser.Scene {
 
   // En vertical el bloque del título y el menú se reparten según el alto disponible.
   portraitMetrics(height) {
-    const titleY = Math.round(Math.max(46, height * 0.09));
+    // En pantallas altas el bloque baja hacia el centro para no dejar un vacío abajo.
+    const titleY = Math.round(Math.max(46, height * 0.13));
     const beltY = titleY + 134;
-    return { titleY, beltY, charY: beltY - 4, charX: 44, subtitleKind: 'body', menuTop: beltY + Math.round(Math.max(34, height * 0.08)) };
+    return { titleY, beltY, charY: beltY - 4, charX: 44, subtitleKind: 'body', menuTop: beltY + Math.round(Math.max(34, height * 0.11)) };
   }
 
   drawBackground() {
