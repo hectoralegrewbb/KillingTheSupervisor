@@ -257,7 +257,7 @@ export class MenuScene extends Phaser.Scene {
     if (run) {
       menuItems.push({
         label: 'CONTINUAR',
-        sublabel: `${run.tech.name} · día ${run.day} · ${formatThousands(run.totalScore)} pts${abandonInfo(run) ? ` · faltazo −${abandonInfo(run).penalty} oficio` : ''}`,
+        sublabel: `${run.tech.name} · día ${run.day} · ${formatThousands(run.totalScore)} pts${abandonInfo(run) ? (abandonInfo(run).penalty > 0 ? ` · faltazo −${abandonInfo(run).penalty} oficio` : ' · faltazo') : ''}`,
         accent: palette.green,
         onSelect: () => this.goTo('vestuario', { run }),
       });

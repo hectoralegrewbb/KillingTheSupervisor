@@ -82,10 +82,12 @@ export class CreatorScene extends Phaser.Scene {
   get frame() {
     const { width, height, portrait } = this.screen;
     if (portrait) {
-      // En pantallas altas el bloque baja y las filas respiran (antes quedaba medio celular vacío).
-      const extra = Math.max(0, height - 600);
-      const shift = Math.round(Math.min(90, extra * 0.35));
-      return { portrait, preview: { x: Math.round(width / 2), y: 150 + shift, scale: 6 }, panel: { x: 16, y: 176 + shift, width: width - 32 }, rowHeight: 22 + Math.min(8, Math.round(extra / 30)), bottomY: height - 28 };
+      // En pantallas altas las filas respiran y el bloque se centra en el espacio
+      // libre (antes quedaba medio celular vacío abajo).
+      const room = Math.max(0, height - 58 - 412);
+      const rowExtra = Math.min(8, Math.floor(room / 21));
+      const shift = Math.round(Math.min(110, (room - rowExtra * 7) / 2));
+      return { portrait, preview: { x: Math.round(width / 2), y: 150 + shift, scale: 6 }, panel: { x: 16, y: 176 + shift, width: width - 32 }, rowHeight: 22 + rowExtra, bottomY: height - 28 };
     }
     const leftWidth = Math.round(width * 0.36);
     return { portrait, preview: { x: Math.round(leftWidth / 2), y: 214, scale: 7 }, panel: { x: leftWidth + 8, y: 54, width: width - leftWidth - 24 }, bottomY: height - 22 };
