@@ -7,7 +7,8 @@ import { DispatchView } from './dispatchView.js';
 import { reducedMotion } from '../ui/screen.js';
 import { sfx } from '../ui/sfx.js';
 import { palette, textStyle, css, stateLabels, stateColors } from '../ui/theme.js';
-import { drawPanel } from '../ui/uiKit.js';
+import { drawPanel, floatText } from '../ui/uiKit.js';
+import { burst } from '../ui/juice.js';
 import { machinePartsFor } from '../ui/pixelArt.js';
 import { tileSize, incidentServicePoint } from '../systems/plantLayout.js';
 
@@ -225,10 +226,13 @@ export class PlantView {
     for (const [machineId, view] of this.machineViews) {
       const incident = this.session.incidents.byMachine(machineId);
       const previous = view.incident;
+      const wasBroken = view.broken;
       view.incident = incident;
+      view.broken = Boolean(incident?.broken);
       if (previous && !incident) {
         view.restart = this.scene.time.now;
         sfx.play('restart');
+        this.celebrateRestart(view);
       }
       view.alarm.setVisible(Boolean(incident));
       if (view.graphics) {
@@ -241,7 +245,33 @@ export class PlantView {
         if (index === failingIndex) image.setTint(incident.broken ? brokenTint : failTint);
         else image.clearTint();
       });
+      if (incident && previous?.id !== incident.id) this.announceFailure(view, view.images[failingIndex], palette.amber);
+      else if (incident?.broken && !wasBroken) this.announceFailure(view, view.images[failingIndex], palette.purple);
     }
+  }
+
+  // Falla nueva o rotura: el módulo destella, la alarma aparece de un salto y saltan chispas.
+  announceFailure(view, image, color) {
+    if (!image || reducedMotion()) return;
+    const tint = view.broken ? brokenTint : failTint;
+    image.setTintFill(0xffffff);
+    this.scene.time.delayedCall(90, () => {
+      if (image.active && view.incident) image.setTint(tint);
+    });
+    view.alarm.setScale(2.4);
+    this.scene.tweens.add({ targets: view.alarm, scale: 1, duration: 320, ease: 'Back.easeOut' });
+    burst(this.scene, image.x + tileSize / 2, image.y - 4, { colors: [palette.yellow, color, palette.text], count: 12, speed: [40, 100], gravity: 200, depth: depth.alarm + 1 });
+  }
+
+  // Máquina que vuelve a andar: destello, confeti verde y cartelito.
+  celebrateRestart(view) {
+    if (!view.images?.length) return;
+    const first = view.images[0];
+    const centerX = first.x + (view.images.length * tileSize) / 2;
+    view.images.forEach((image) => image.setTintFill(0xffffff));
+    this.scene.time.delayedCall(110, () => view.images.forEach((image) => image.active && !view.incident && image.clearTint()));
+    burst(this.scene, centerX, first.y - 6, { colors: [palette.green, palette.yellow, palette.text], count: 16, speed: [50, 120], spread: Math.PI * 0.8, gravity: 220, depth: depth.alarm + 1 });
+    floatText(this.scene, centerX, first.y - 16, '¡ANDA!', palette.green, { rise: 14, duration: 1000, depth: depth.tooltip });
   }
 
   drawMotion() {

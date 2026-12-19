@@ -13,6 +13,8 @@ import { PixelButton, createPanel } from '../ui/uiKit.js';
 import { onScreenResize } from '../ui/screen.js';
 import { transitionTo } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
+import { reducedMotion } from '../ui/screen.js';
+import { burst, staggerIn } from '../ui/juice.js';
 
 const rankColors = { S: palette.yellow, A: palette.green, B: palette.blue, C: palette.text, D: palette.amber, F: palette.red };
 const singleColumnMaxLines = 8;
@@ -39,6 +41,7 @@ export class ReportScene extends Phaser.Scene {
     mixer.setState('menu');
     const report = this.report;
     const firstTime = !this.applied;
+    this.animateIn = firstTime && !reducedMotion();
     if (firstTime) {
       const isRecord = !this.run?.seeded && saveBestScore(report.modeId, {
         score: report.score,
@@ -195,21 +198,35 @@ export class ReportScene extends Phaser.Scene {
     const rankColor = rankColors[report.rank.id] ?? palette.text;
     const letter = this.add.text(rect.x + 32, rect.y + 36, report.rank.id, textStyle('huge', { color: css(rankColor) })).setOrigin(0.5).setDepth(1);
     letter.setScale(0.3);
-    this.tweens.add({ targets: letter, scale: 1.4, duration: 500, ease: 'Back.easeOut' });
+    this.tweens.add({
+      targets: letter,
+      scale: 1.4,
+      duration: 500,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        if (!this.animateIn) return;
+        // El sello del rango cae con polvo; S y F además sacuden la hoja.
+        burst(this, letter.x, letter.y + 10, { colors: [rankColor, palette.text], count: 14, speed: [40, 110], depth: 2 });
+        if (['S', 'F'].includes(report.rank.id)) this.cameras.main.shake(160, 0.005);
+      },
+    });
     this.add.text(rect.x + 60, rect.y + 10, report.rank.title, textStyle('label', { color: css(rankColor) })).setDepth(1);
     const rankText = this.add.text(rect.x + 60, rect.y + 22, report.rank.text, textStyle('body', { wordWrap: { width: rect.width - 68 }, lineSpacing: -3 })).setDepth(1);
 
     let y = Math.max(rect.y + 70, rankText.y + rankText.height + 6);
     const labelChars = Math.max(10, Math.floor((rect.width - 90) / bodyCharWidth));
+    const rows = [];
     report.breakdown.forEach((item) => {
-      this.add.text(rect.x + 10, y, truncate(item.label, labelChars), textStyle('body', { color: css(palette.muted) })).setDepth(1);
+      rows.push(this.add.text(rect.x + 10, y, truncate(item.label, labelChars), textStyle('body', { color: css(palette.muted) })).setDepth(1));
       const points = `${item.points > 0 ? '+' : ''}${formatThousands(item.points)}`.replace('+-', '-');
-      this.add.text(rect.x + rect.width - 10, y, points, textStyle('body', { color: css(item.points >= 0 ? palette.text : palette.red) })).setOrigin(1, 0).setDepth(1);
+      rows.push(this.add.text(rect.x + rect.width - 10, y, points, textStyle('body', { color: css(item.points >= 0 ? palette.text : palette.red) })).setOrigin(1, 0).setDepth(1));
       y += 13;
     });
+    if (this.animateIn) staggerIn(this, rows, { delay: 350, step: 35, offsetX: -10, offsetY: 0, duration: 200 });
     y += 8;
     this.add.text(rect.x + 10, y + 5, 'PUNTAJE', textStyle('label', { color: css(palette.muted) })).setDepth(1);
-    this.add.text(rect.x + rect.width - 10, y, formatThousands(report.score), textStyle('title')).setOrigin(1, 0).setDepth(1);
+    const scoreText = this.add.text(rect.x + rect.width - 10, y, formatThousands(report.score), textStyle('title')).setOrigin(1, 0).setDepth(1);
+    if (this.animateIn) this.countUp(scoreText, report.score, 350 + rows.length * 35);
     y += 20;
     if (this.isRecord) {
       const record = this.add.text(rect.x + 10, y, '¡RÉCORD DE UN DÍA!', textStyle('label', { color: css(palette.green) })).setDepth(1);
@@ -223,6 +240,33 @@ export class ReportScene extends Phaser.Scene {
     const height = fixedHeight ?? y - rect.y + 8;
     createPanel(this, rect.x, rect.y, rect.width, height, { fill: palette.bgDeep });
     return height;
+  }
+
+  // El puntaje sube de cero con tics, como un contador de producción.
+  countUp(text, total, delay) {
+    text.setText('0');
+    let lastTick = 0;
+    this.tweens.addCounter({
+      from: 0,
+      to: total,
+      delay,
+      duration: Math.min(1400, 500 + Math.abs(total) / 20),
+      ease: 'Quad.easeOut',
+      onUpdate: (tween) => {
+        if (!text.active) return;
+        text.setText(formatThousands(Math.round(tween.getValue())));
+        if (this.time.now - lastTick > 70) {
+          lastTick = this.time.now;
+          sfx.play('tick');
+        }
+      },
+      onComplete: () => {
+        if (!text.active) return;
+        text.setText(formatThousands(total));
+        text.setScale(1.3);
+        this.tweens.add({ targets: text, scale: 1, duration: 200, ease: 'Back.easeOut' });
+      },
+    });
   }
 
   describeOficio() {

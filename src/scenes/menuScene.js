@@ -15,6 +15,12 @@ import { openPractice } from './practice.js';
 import { transitionTo, whenRevealed } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
 import { version } from '../ui/betaPanel.js';
+import { reducedMotion } from '../ui/screen.js';
+import { ensurePixelTexture, burst, staggerIn } from '../ui/juice.js';
+
+// La presentación completa (letras que caen) solo al abrir el juego; al volver
+// de una partida o al rotar, el menú aparece con una entrada corta.
+let introPlayed = false;
 
 const gameVersion = 'v' + version;
 
@@ -45,6 +51,8 @@ export class MenuScene extends Phaser.Scene {
     this.screen = screenInfo(this);
     this.metrics = this.screen.portrait ? this.portraitMetrics(this.screen.height) : { titleY: 22, beltY: 100, charY: 92, charX: 56, subtitleKind: 'bodyLarge', menuTop: 118 };
     this.items = [];
+    this.fullIntro = !introPlayed && !reducedMotion() && !this.practice && !this.autostartMode;
+    introPlayed = true;
     this.drawBackground();
     this.drawTitle();
     this.drawFooter();
@@ -71,6 +79,32 @@ export class MenuScene extends Phaser.Scene {
     this.add.tileSprite(0, height - 4, width, 4, 'hazard').setOrigin(0);
     this.belt = this.add.tileSprite(0, this.metrics.beltY, width, 6, 'belt').setOrigin(0);
     this.cookies = this.add.tileSprite(0, this.metrics.beltY, width, 6, 'cookies').setOrigin(0).setTint(0xd9a066);
+    this.drawDust();
+  }
+
+  // Polvillo de harina que sube despacio: la planta respira detrás del menú.
+  drawDust() {
+    if (reducedMotion()) return;
+    const { width, height } = this.screen;
+    const key = ensurePixelTexture(this);
+    for (let index = 0; index < 18; index++) {
+      const mote = this.add.image(Phaser.Math.Between(0, width), Phaser.Math.Between(0, height), key).setAlpha(0).setTint(index % 3 ? palette.muted : palette.yellowDark);
+      const rise = Phaser.Math.Between(30, 70);
+      const peak = Phaser.Math.FloatBetween(0.15, 0.4);
+      const startY = mote.y;
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        duration: Phaser.Math.Between(4000, 8000),
+        delay: Phaser.Math.Between(0, 4000),
+        repeat: -1,
+        onUpdate: (tween) => {
+          const t = tween.getValue();
+          mote.setPosition(mote.x, Math.round(startY - rise * t));
+          mote.setAlpha(peak * Math.sin(Math.PI * t));
+        },
+      });
+    }
   }
 
   update(time, delta) {
@@ -81,15 +115,15 @@ export class MenuScene extends Phaser.Scene {
   drawTitle() {
     const { width, centerX } = this.screen;
     const { titleY, charX, charY, subtitleKind } = this.metrics;
-    this.add.text(centerX, titleY, 'DON’T KILL THE', textStyle('title', { color: css(palette.red) })).setOrigin(0.5);
-    const title = this.add.text(centerX, titleY + 30, 'SUPERVISOR', textStyle('huge')).setOrigin(0.5);
-    title.setShadow(3, 3, css(palette.redDark), 0, false, true);
-    this.add
+    const kicker = this.add.text(centerX, titleY, 'DON’T KILL THE', textStyle('title', { color: css(palette.red) })).setOrigin(0.5);
+    this.titleLetters = this.drawTitleLetters(centerX, titleY + 30);
+    const subtitle = this.add
       .text(centerX, titleY + 52, 'RPG por turnos de mantenimiento bajo presión', textStyle(subtitleKind, { color: css(palette.muted), align: 'center', wordWrap: { width: width - 32 } }))
       .setOrigin(0.5, 0);
 
     const tech = this.add.sprite(charX, charY, 'char_tecnico', 0).setScale(3).setOrigin(0.5, 1);
     const boss = this.add.sprite(width - charX, charY, 'char_supervisor', 0).setScale(3).setOrigin(0.5, 1).setFlipX(true);
+    this.animateTitleIn({ kicker, subtitle, tech, boss });
     let frame = 0;
     this.time.addEvent({
       delay: 380,
@@ -99,6 +133,87 @@ export class MenuScene extends Phaser.Scene {
         tech.setFrame(frame);
         boss.setFrame(1 - frame);
       },
+    });
+  }
+
+  // SUPERVISOR letra por letra: caen al abrir, después ondulan y cada tanto brillan.
+  drawTitleLetters(centerX, y) {
+    const word = 'SUPERVISOR';
+    const probe = this.add.text(0, 0, word, textStyle('huge'));
+    const letterWidth = probe.width / word.length;
+    probe.destroy();
+    const left = centerX - (letterWidth * word.length) / 2 + letterWidth / 2;
+    return [...word].map((char, index) => {
+      const letter = this.add.text(Math.round(left + index * letterWidth), y, char, textStyle('huge')).setOrigin(0.5);
+      letter.setShadow(3, 3, css(palette.redDark), 0, false, true);
+      letter.setData('baseY', y);
+      return letter;
+    });
+  }
+
+  animateTitleIn({ kicker, subtitle, tech, boss }) {
+    const letters = this.titleLetters;
+    const { width } = this.screen;
+    if (reducedMotion()) return;
+    const intro = this.fullIntro;
+    const letterStep = intro ? 55 : 0;
+    const letterDelay = intro ? 220 : 0;
+    staggerIn(this, [kicker], { offsetY: -10, duration: intro ? 320 : 160 });
+    letters.forEach((letter, index) => {
+      if (!intro) return;
+      letter.setAlpha(0).setY(letter.getData('baseY') - 70);
+      this.tweens.add({ targets: letter, y: letter.getData('baseY'), alpha: 1, duration: 520, delay: letterDelay + index * letterStep, ease: 'Bounce.easeOut' });
+    });
+    const landed = letterDelay + (letters.length - 1) * letterStep + (intro ? 380 : 0);
+    if (intro) {
+      this.time.delayedCall(landed, () => {
+        this.cameras.main.shake(140, 0.004);
+        burst(this, this.screen.centerX, this.metrics.beltY + 2, { colors: [palette.muted, palette.borderLight], count: 18, speed: [30, 90], spread: Math.PI, gravity: 160, depth: 5 });
+      });
+    }
+    staggerIn(this, [subtitle], { delay: intro ? landed : 60, offsetY: 6, duration: 260 });
+    const slide = (sprite, fromX) => {
+      const finalX = sprite.x;
+      sprite.setX(fromX).setAlpha(0);
+      this.tweens.add({ targets: sprite, x: finalX, alpha: 1, duration: intro ? 520 : 300, delay: intro ? landed - 200 : 0, ease: 'Back.easeOut' });
+    };
+    slide(tech, -40);
+    slide(boss, width + 40);
+    this.time.delayedCall(landed + 200, () => this.startTitleIdle(tech, boss));
+  }
+
+  startTitleIdle(tech, boss) {
+    const letters = this.titleLetters;
+    this.tweens.addCounter({
+      from: 0,
+      to: Math.PI * 2,
+      duration: 2400,
+      repeat: -1,
+      onUpdate: (tween) => {
+        const t = tween.getValue();
+        letters.forEach((letter, index) => letter.active && letter.setY(letter.getData('baseY') + Math.round(Math.sin(t + index * 0.55) * 2)));
+      },
+    });
+    this.time.addEvent({ delay: 3600, loop: true, callback: () => this.glintTitle() });
+    // Cada tanto uno de los dos pega un saltito (el técnico de alegría, el supervisor de bronca).
+    this.time.addEvent({
+      delay: 2700,
+      loop: true,
+      callback: () => {
+        const sprite = Phaser.Math.Between(0, 1) ? tech : boss;
+        if (!sprite.active || this.tweens.isTweening(sprite)) return;
+        this.tweens.add({ targets: sprite, y: sprite.y - 6, duration: 130, yoyo: true, ease: 'Quad.easeOut' });
+      },
+    });
+  }
+
+  glintTitle() {
+    this.titleLetters.forEach((letter, index) => {
+      this.time.delayedCall(index * 45, () => {
+        if (!letter.active) return;
+        letter.setColor(css(palette.text));
+        this.time.delayedCall(90, () => letter.active && letter.setColor(css(palette.yellow)));
+      });
     });
   }
 
@@ -127,10 +242,13 @@ export class MenuScene extends Phaser.Scene {
   }
 
   showView(view) {
+    const firstView = !this.items.length && this.fullIntro;
     this.view = view;
     this.clearItems();
     if (view === 'mode') this.showModePicker();
     else this.showMain();
+    const parts = this.items.map((item) => item.container ?? item);
+    staggerIn(this, parts, { delay: firstView ? 1250 : 0, step: 60, offsetY: 8, duration: 240 });
   }
 
   showMain() {

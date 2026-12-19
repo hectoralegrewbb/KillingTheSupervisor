@@ -3,9 +3,12 @@
 // también se navega con flechas + Enter. Incluye un link de texto suelto.
 import { palette, textStyle, css } from './theme.js';
 import { fixToCamera } from './uiKit.js';
-import { sfx } from './sfx.js';
+import { sfx, haptic } from './sfx.js';
+import { reducedMotion } from './screen.js';
+import { punch } from './juice.js';
 
 const cursorBlinkMs = 360;
+const selectedNudge = 3;
 
 export class TextMenu {
   constructor(scene, { x, y, items, spacing = 14, labelKind = 'title', width = 300, depth = 10, fixed = false, keyboard = true }) {
@@ -95,13 +98,22 @@ export class TextMenu {
       entry.label.setColor(css(!entry.enabled ? palette.dim : active ? accent : palette.text));
     });
     const entry = this.entries[index];
-    const x = -entry.label.width / 2 - 10;
+    const still = reducedMotion();
+    // La opción elegida se corre unos píxeles y el cursor se desliza hasta ella.
+    this.entries.forEach((other, otherIndex) => {
+      const targetX = otherIndex === index && !still ? selectedNudge : 0;
+      this.scene.tweens.add({ targets: other.label, x: targetX, duration: still ? 0 : 120, ease: 'Quad.easeOut' });
+    });
+    const x = (still ? 0 : selectedNudge) - entry.label.width / 2 - 10;
     const y = entry.top + entry.label.height / 2;
     const color = entry.enabled ? entry.item.accent ?? palette.yellow : palette.dim;
     this.cursor.clear();
     this.cursor.fillStyle(color, 1);
-    this.cursor.fillTriangle(x - 6, y - 5, x - 6, y + 5, x, y);
+    this.cursor.fillTriangle(-6, -5, -6, 5, 0, 0);
     this.cursor.setAlpha(1);
+    if (!this.cursorPlaced || still) this.cursor.setPosition(x, y);
+    else this.scene.tweens.add({ targets: this.cursor, x, y, duration: 110, ease: 'Quad.easeOut' });
+    this.cursorPlaced = true;
   }
 
   activate(index) {
@@ -113,6 +125,11 @@ export class TextMenu {
       return;
     }
     sfx.play('click');
+    haptic(8);
+    // Destello blanco breve sobre la opción confirmada.
+    entry.label.setColor(css(palette.text));
+    punch(this.scene, entry.label, { amount: 0.1, duration: 160 });
+    this.scene.time.delayedCall(90, () => entry.label.active && entry.label.setColor(css(entry.item.accent ?? palette.yellow)));
     entry.item.onSelect?.();
   }
 

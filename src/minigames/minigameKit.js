@@ -43,7 +43,7 @@ export class MinigameBase {
   // Barra de tiempo arriba del área; devuelve los segundos que quedan.
   startTimer(seconds) {
     const { area } = this;
-    this.timer = { total: seconds, remaining: seconds, bar: this.keep(new PixelBar(this.scene, { x: area.x + 10, y: area.y + 6, width: area.width - 20, height: 4, color: palette.yellow })) };
+    this.timer = { total: seconds, remaining: seconds, bar: this.keep(new PixelBar(this.scene, { x: area.x + 10, y: area.y + 6, width: area.width - 20, height: 4, color: palette.yellow, trail: false })) };
   }
 
   tickTimer(seconds) {

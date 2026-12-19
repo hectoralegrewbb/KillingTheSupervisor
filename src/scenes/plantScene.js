@@ -24,6 +24,7 @@ import { generatePlayerTexture, playerTextureKey } from '../ui/pixelArt.js';
 import { onScreenResize } from '../ui/screen.js';
 import { transitionTo, whenRevealed } from '../ui/transitions.js';
 import { sfx, haptic } from '../ui/sfx.js';
+import { edgePulse, screenFlash } from '../ui/juice.js';
 import { PlantView } from './plantView.js';
 import { HudView } from './hudView.js';
 import { Walker } from './walker.js';
@@ -490,6 +491,7 @@ export class PlantScene extends Phaser.Scene {
     this.hud.alarm(`¡FALLA! ${where}: ${incident.name}\n${incident.causeText}`, color, 3000);
     sfx.play('alarm');
     haptic([60, 40, 60]);
+    edgePulse(this, color, { repeat: 1 });
     if (!reducedMotion()) this.cameras.main.shake(120, 0.002);
   }
 
@@ -497,6 +499,8 @@ export class PlantScene extends Phaser.Scene {
     if (!this.started || this.inCombat || this.ended) return;
     this.hud.alarm(`¡${this.session.describeIncident(incident)} está ROTA! Llegó el Jefe de Planta.`, palette.purple, 2800);
     sfx.play('alarm');
+    haptic([40, 30, 40, 30, 80]);
+    edgePulse(this, palette.purple, { repeat: 2, thickness: 5 });
   }
 
   describeTechStatus() {
@@ -545,6 +549,8 @@ export class PlantScene extends Phaser.Scene {
     this.cameraController.locked = true;
     sfx.play('siren');
     haptic([100, 60, 100]);
+    screenFlash(this, palette.yellow, { alpha: 0.25, duration: 360 });
+    edgePulse(this, palette.yellow, { repeat: 2, thickness: 6 });
     this.endLine = this.wanderRng.pick(shiftEndLines);
     this.showOverlay('end');
     this.time.delayedCall(readingMs(this.endLine), () => {

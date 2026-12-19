@@ -3,7 +3,9 @@ import { reducedMotion } from './screen.js';
 // Componentes de UI pixel: panel, botón, barra, texto flotante, globo de diálogo,
 // toasts y tarjeta centrada (intro, pausa, avisos).
 import { palette, textStyle, css } from './theme.js';
-import { sfx } from './sfx.js';
+import { sfx, haptic } from './sfx.js';
+import { punch } from './juice.js';
+import { bindCardKeys } from './cardKeys.js';
 
 export function drawPanel(graphics, x, y, width, height, { fill = palette.panel, border = palette.border, alpha = 1 } = {}) {
   graphics.fillStyle(0x000000, 0.45 * alpha);
@@ -65,23 +67,43 @@ export class PixelButton {
     });
     this.hitZone.on('pointerup', () => {
       if (!this.pressed) return;
-      this.pressed = false;
-      this.redraw();
-      if (this.enabled) {
-        sfx.play('click');
-        this.onClick?.();
-      } else {
-        sfx.play('deny');
-        this.onDisabledClick?.();
-      }
+      this.trigger();
     });
     for (const text of [this.labelText, this.subText]) text.setScale(Math.min(1, (width - 8) / Math.max(1, text.width)));
     this.redraw();
   }
 
+  // Confirmar el botón (toque, clic o teclado desde una tarjeta).
+  trigger() {
+    this.pressed = false;
+    this.redraw();
+    if (this.enabled) {
+      sfx.play('click');
+      haptic(8);
+      this.flash();
+      this.onClick?.();
+    } else {
+      sfx.play('deny');
+      this.onDisabledClick?.();
+    }
+  }
+
   setHover(value) {
     this.hovered = value;
     this.redraw();
+  }
+
+  // Destello y golpe del texto al confirmar: el toque se siente aunque la
+  // acción cambie de pantalla enseguida.
+  flash() {
+    if (!this.container.active) return;
+    const shine = this.scene.add.graphics();
+    shine.fillStyle(0xffffff, 1).fillRect(2, 2, this.width - 4, this.height - 4);
+    shine.setAlpha(0.45);
+    this.container.addAt(shine, 1);
+    if (this.container.scrollFactorX === 0) shine.setScrollFactor(0);
+    this.scene.tweens.add({ targets: shine, alpha: 0, duration: 160, ease: 'Quad.easeOut', onComplete: () => shine.destroy() });
+    punch(this.scene, this.labelText, { amount: 0.12, duration: 140 });
   }
 
   redraw() {
@@ -123,7 +145,9 @@ export class PixelButton {
   setLabel(label, sublabel = this.subText.text) {
     this.labelText.setText(label);
     this.subText.setText(sublabel);
+    this.scene.tweens.killTweensOf(this.labelText);
     for (const text of [this.labelText, this.subText]) text.setScale(Math.min(1, (this.width - 8) / Math.max(1, text.width)));
+    this.labelText.setData('punchBase', this.labelText.scale);
     this.redraw();
     return this;
   }
@@ -140,7 +164,8 @@ export class PixelButton {
 }
 
 export class PixelBar {
-  constructor(scene, { x, y, width, height = 6, color = palette.green, background = palette.bgDeep, depth = 0, fixed = false }) {
+  constructor(scene, { x, y, width, height = 6, color = palette.green, background = palette.bgDeep, depth = 0, fixed = false, trail = true }) {
+    this.trailEnabled = trail;
     this.scene = scene;
     this.x = x;
     this.y = y;
@@ -149,6 +174,8 @@ export class PixelBar {
     this.color = color;
     this.backgroundColor = background;
     this.ratio = 1;
+    // Rastro: la parte perdida queda clara un instante y se vacía de a poco.
+    this.trail = { ratio: 1 };
     this.graphics = scene.add.graphics().setDepth(depth);
     if (fixed) fixToCamera(this.graphics);
     this.redraw();
@@ -159,6 +186,7 @@ export class PixelBar {
     if (color !== undefined) this.color = color;
     if (!animate && this.ratio === target && this.lastColor === this.color && !this.scene.tweens.isTweening(this)) return this;
     this.lastColor = this.color;
+    this.startTrail(target);
     this.scene.tweens.killTweensOf(this);
     if (animate) {
       this.scene.tweens.add({ targets: this, ratio: target, duration: 260, ease: 'Quad.easeOut', onUpdate: () => this.redraw() });
@@ -169,13 +197,41 @@ export class PixelBar {
     return this;
   }
 
+  startTrail(target) {
+    const trail = this.trail;
+    const shown = Math.max(trail.ratio, this.ratio);
+    const firstValue = !this.hasValue;
+    this.hasValue = true;
+    if (firstValue || !this.trailEnabled || target >= shown - 0.004 || reducedMotion()) {
+      if (!this.scene.tweens.isTweening(trail)) trail.ratio = target;
+      return;
+    }
+    if (this.scene.tweens.isTweening(trail) && trail.ratio > target) return;
+    trail.ratio = shown;
+    this.scene.tweens.add({
+      targets: trail,
+      ratio: target,
+      delay: 260,
+      duration: 420,
+      ease: 'Quad.easeIn',
+      onUpdate: () => this.redraw(),
+      onComplete: () => this.redraw(),
+    });
+  }
+
   redraw() {
     const graphics = this.graphics;
+    if (!graphics.active) return;
     graphics.clear();
     graphics.fillStyle(0x000000, 1);
     graphics.fillRect(this.x - 1, this.y - 1, this.width + 2, this.height + 2);
     graphics.fillStyle(this.backgroundColor, 1);
     graphics.fillRect(this.x, this.y, this.width, this.height);
+    const trailWidth = Math.round(this.width * this.trail.ratio);
+    if (trailWidth > Math.round(this.width * this.ratio)) {
+      graphics.fillStyle(0xfff3c4, 0.85);
+      graphics.fillRect(this.x, this.y, trailWidth, this.height);
+    }
     const fillWidth = Math.round(this.width * this.ratio);
     if (fillWidth > 0) {
       graphics.fillStyle(this.color, 1);
@@ -204,6 +260,7 @@ export class PixelBar {
 
   destroy() {
     this.scene.tweens.killTweensOf(this);
+    this.scene.tweens.killTweensOf(this.trail);
     this.graphics.destroy();
   }
 }
@@ -211,6 +268,10 @@ export class PixelBar {
 export function floatText(scene, x, y, text, color = palette.text, { kind = 'label', rise = 18, duration = 850, depth = 80 } = {}) {
   const label = scene.add.text(x, y, text, textStyle(kind, { color: css(color) })).setOrigin(0.5).setDepth(depth);
   label.setShadow(1, 1, '#000000', 0, false, true);
+  if (!reducedMotion()) {
+    label.setScale(1.6);
+    scene.tweens.add({ targets: label, scale: 1, duration: 180, ease: 'Back.easeOut' });
+  }
   scene.tweens.add({
     targets: label,
     y: reducedMotion() ? y : y - rise,
@@ -338,10 +399,15 @@ export class ToastQueue {
     const label = this.scene.add.text(this.width / 2, 6, item.text, textStyle('body', { color: css(item.color), align: 'center', wordWrap: { width: this.width - 16 } })).setOrigin(0.5, 0);
     const height = Math.ceil(label.height) + 12;
     const graphics = drawPanel(this.scene.add.graphics(), 0, 0, this.width, height, { fill: palette.bgDeep, border: item.color, alpha: 0.95 });
-    const container = this.scene.add.container(this.x, this.y - 8, [graphics, label]).setDepth(this.depth).setAlpha(0);
+    const still = reducedMotion();
+    const container = this.scene.add.container(this.x, still ? this.y : this.y - 14, [graphics, label]).setDepth(this.depth).setAlpha(0);
     if (this.fixed) fixToCamera(container);
     this.active = container;
-    this.scene.tweens.add({ targets: container, alpha: 1, y: this.y, duration: 160 });
+    this.scene.tweens.add({ targets: container, alpha: 1, y: this.y, duration: still ? 120 : 260, ease: 'Back.easeOut' });
+    // Las alarmas sacuden el cartel para diferenciarse de un aviso común.
+    if (item.urgent && !still) {
+      this.scene.tweens.add({ targets: container, x: this.x + 3, duration: 45, delay: 200, yoyo: true, repeat: 3, ease: 'Sine.easeInOut', onComplete: () => container.active && container.setX(this.x) });
+    }
     this.lifetime = this.scene.time.delayedCall(item.duration, () => {
       if (this.destroyed || this.active !== container) return;
       this.scene.tweens.add({
@@ -376,7 +442,7 @@ export function createCardOverlay(scene, { area, width = 380, blocks, buttons = 
     items.push(item);
     return item;
   };
-  keep(scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, palette.bgDeep, shade).setOrigin(0).setDepth(depth).setInteractive());
+  const backdrop = keep(scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, palette.bgDeep, shade).setOrigin(0).setDepth(depth).setInteractive());
   const cardWidth = Math.min(width, area.width - 16);
   const texts = blocks.map((block) => scene.add
     .text(0, 0, block.text, textStyle(block.kind ?? 'body', { color: css(block.color ?? palette.text), align: 'center', wordWrap: { width: cardWidth - 28 } }))
@@ -398,12 +464,31 @@ export function createCardOverlay(scene, { area, width = 380, blocks, buttons = 
     keep(text);
   });
   if (buttons.length) y += 14;
-  buttons.forEach((button) => {
+  const pixelButtons = buttons.map((button) => {
     const buttonWidth = Math.min(button.width ?? 220, cardWidth - 28);
-    keep(new PixelButton(scene, { ...button, x: centerX - Math.round(buttonWidth / 2), y, width: buttonWidth, height: buttonHeight, depth: depth + 3, fixed }));
+    const pixelButton = keep(new PixelButton(scene, { ...button, x: centerX - Math.round(buttonWidth / 2), y, width: buttonWidth, height: buttonHeight, depth: depth + 3, fixed }));
     y += buttonHeight + buttonGap;
+    return pixelButton;
   });
+  animateCardIn(scene, backdrop, shade, items.slice(1).map((item) => item.container ?? item));
+  const keys = bindCardKeys(scene, pixelButtons);
+  if (keys) items.push(keys);
   return items;
+}
+
+// Entrada de la tarjeta: el fondo se oscurece y el contenido sube escalonado.
+function animateCardIn(scene, backdrop, shade, parts) {
+  const still = reducedMotion();
+  backdrop.setFillStyle(palette.bgDeep, 0);
+  const fade = scene.tweens.addCounter({ from: 0, to: shade, duration: 160, onUpdate: (tween) => backdrop.active && backdrop.setFillStyle(palette.bgDeep, tween.getValue()) });
+  backdrop.once('destroy', () => fade.remove());
+  parts.forEach((part, index) => {
+    const finalY = part.y;
+    part.setAlpha(0);
+    if (!still) part.setY(finalY + 10);
+    const tween = scene.tweens.add({ targets: part, alpha: 1, y: finalY, duration: still ? 120 : 240, delay: index ? 50 + index * 28 : 30, ease: 'Back.easeOut' });
+    part.once('destroy', () => tween.remove());
+  });
 }
 
 export function tweenPromise(scene, config) {

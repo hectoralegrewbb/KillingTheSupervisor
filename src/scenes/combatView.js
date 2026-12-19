@@ -6,6 +6,7 @@ import { reducedMotion } from '../ui/screen.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { PixelBar, createPanel, floatText, speechBubble, wait, drawPanel } from '../ui/uiKit.js';
 import { sfx, haptic } from '../ui/sfx.js';
+import { burst, confetti, edgePulse, hitStop, screenFlash } from '../ui/juice.js';
 import { statusInfo } from '../data/playerActions.js';
 import { enemyArchetypes } from '../data/enemies.js';
 import { machinePartsFor, moduleSize, playerTextureKey } from '../ui/pixelArt.js';
@@ -350,6 +351,7 @@ export class CombatView {
     const y = this.machineGroup ? this.machineTopY : groundY - 60;
     if (event.amount > 0) {
       floatText(this.scene, x, y, `+${Math.round(event.amount)}`, palette.green, { kind: 'title' });
+      burst(this.scene, x, y + 8, { colors: [palette.green, palette.yellow], count: 8, speed: [40, 90], spread: Math.PI * 0.8, depth: 31 });
       if (!reducedMotion()) for (let index = 0; index < 6; index++) {
         const spark = this.scene.add.image(x + Phaser.Math.Between(-30, 30), groundY - Phaser.Math.Between(10, 50), 'spark').setDepth(30).setScale(2);
         this.scene.tweens.add({ targets: spark, y: spark.y - Phaser.Math.Between(8, 22), alpha: 0, duration: 400, onComplete: () => spark.destroy() });
@@ -373,6 +375,12 @@ export class CombatView {
     floatText(this.scene, x, this.spriteTop(view.sprite) - 6, `-${Math.round(event.amount)}`, event.effective ? palette.yellow : palette.text, { kind: 'title' });
     if (event.effective) floatText(this.scene, x, this.spriteTop(view.sprite) + 12, '¡EFECTIVO!', palette.yellow);
     view.bar.setValue(event.hp, event.maxHp);
+    burst(this.scene, x, this.spriteTop(view.sprite) + 14, { colors: event.effective ? [palette.yellow, palette.orange, palette.text] : [palette.text, palette.borderLight], count: event.effective ? 12 : 6, speed: [40, event.effective ? 120 : 80], depth: 31 });
+    if (event.effective) {
+      hitStop(this.scene, 70);
+      if (!reducedMotion()) this.scene.cameras.main.shake(110, 0.004);
+      haptic(15);
+    }
     sfx.play('hit');
     await wait(this.scene, 450 * speed);
   }
@@ -455,7 +463,11 @@ export class CombatView {
     this.displayStats[event.stat] = event.value;
     this.refreshPlayerStats(true);
     sfx.play('hurt');
-    if (event.stat === 'patience') haptic(25);
+    if (event.stat === 'patience') {
+      haptic(25);
+      edgePulse(this.scene, palette.red, { repeat: 0, thickness: 3, alpha: 0.6, duration: 160, depth: 70 });
+      burst(this.scene, techPosition.x, this.spriteTop(this.techSprite) + 10, { colors: [palette.red, palette.text], count: 6, speed: [30, 70], depth: 31 });
+    }
     await wait(this.scene, 400 * speed);
   }
 
@@ -510,6 +522,7 @@ export class CombatView {
     this.updateRepair(event.progress, event.required, true);
     this.tintMachine(0xc58cff);
     if (!reducedMotion()) this.scene.cameras.main.shake(220, 0.006);
+    edgePulse(this.scene, palette.purple, { repeat: 1, thickness: 4, depth: 70 });
     floatText(this.scene, this.layout.machinePosition.x, this.layout.groundY - 80, '¡ROTA!', palette.purple, { kind: 'title', duration: 1200 });
     this.addLog(event.text, palette.purple);
     sfx.play('alarm');
@@ -542,6 +555,15 @@ export class CombatView {
     this.scene.add.text(width / 2, stageTop + 96, event.text, textStyle('body', { align: 'center', wordWrap: { width: panelWidth - 16 } })).setOrigin(0.5).setDepth(61);
     title.setScale(0.6);
     this.scene.tweens.add({ targets: title, scale: Math.min(1, (panelWidth - 16) / title.width), duration: 220, ease: 'Back.easeOut' });
+    // Victoria: destello y confeti; colapso: la pantalla se tiñe de rojo.
+    if (['repaired', 'won'].includes(event.outcome)) {
+      screenFlash(this.scene, palette.text, { alpha: 0.35, duration: 260, depth: 59 });
+      confetti(this.scene, width / 2, stageTop + 50, { depth: 62 });
+      if (event.outcome === 'won') haptic([20, 40, 20]);
+    } else if (event.outcome === 'collapsed') {
+      screenFlash(this.scene, palette.red, { alpha: 0.4, duration: 520, depth: 59 });
+      if (!reducedMotion()) this.scene.cameras.main.shake(260, 0.006);
+    }
     this.addLog(event.text, style.color);
     await wait(this.scene, this.readTime(event.text));
   }

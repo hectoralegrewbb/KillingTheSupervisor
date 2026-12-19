@@ -7,6 +7,8 @@ import { createPanel, PixelBar, PixelButton, ToastQueue, fixToCamera } from '../
 import { formatThousands } from '../systems/scoreSystem.js';
 import { stages } from '../data/plantData.js';
 import { playerTextureKey } from '../ui/pixelArt.js';
+import { punch } from '../ui/juice.js';
+import { reducedMotion } from '../ui/screen.js';
 
 const entryHeight = 34;
 const listTop = 20;
@@ -29,6 +31,7 @@ export class HudView {
     this.onQuiet = onQuiet;
     this.refreshTimer = 0;
     this.blink = false;
+    this.seenIncidents = new Set();
     this.objects = [];
     this.build(screenLayout);
   }
@@ -99,7 +102,7 @@ export class HudView {
       const maxChars = Math.max(6, Math.floor((map.width / 2 - 48) / bodyCharWidth));
       this.fixed(scene.add.text(6, 3, truncate(this.session.plant.company.shortName, maxChars), textStyle('body', { color: css(palette.muted) })).setDepth(91));
     }
-    this.progressBar = this.keep(new PixelBar(scene, { x: 0, y: topBar.height - 2, width: portrait ? width : map.width, height: 2, color: palette.yellow, depth: 91, fixed: true }));
+    this.progressBar = this.keep(new PixelBar(scene, { x: 0, y: topBar.height - 2, width: portrait ? width : map.width, height: 2, color: palette.yellow, depth: 91, fixed: true, trail: false }));
   }
 
   drawPanel() {
@@ -189,6 +192,12 @@ export class HudView {
     this.clockText.setText(session.timeText);
     this.productionText.setText(this.scene.time.now < this.creditUntil ? `+${this.credit} PTS` : `PROD ${formatThousands(session.production.totalProduced)}`);
     this.progressBar.setValue(session.clock.progress, 1, { animate: false });
+    // Última hora del turno: el reloj titila en rojo para meter presión.
+    const clockColor = session.clock.progress > 0.9 && this.blink ? palette.red : palette.yellow;
+    if (this.clockColor !== clockColor) {
+      this.clockColor = clockColor;
+      this.clockText.setColor(css(clockColor));
+    }
     const patience = Math.round(session.tech.patience);
     this.patienceText.setText(`PACIENCIA ${patience}`);
     const patienceColor = patience > 60 ? palette.green : patience > 30 ? palette.amber : palette.red;
@@ -241,6 +250,10 @@ export class HudView {
       entry.background.fillRect(entry.x, entry.y, entry.width, this.entryHeight - 3);
       entry.background.fillStyle(color, 1);
       entry.background.fillRect(entry.x, entry.y, 2, this.entryHeight - 3);
+      if (!this.seenIncidents.has(incident.id)) {
+        this.seenIncidents.add(incident.id);
+        this.slideInEntry(entry);
+      }
       const machine = session.plant.machineById.get(incident.machineId);
       const where = machine.stage === 'silos' ? machine.label : `${machine.lineId} ${stages[machine.stage].short}`;
       entry.title.setText(truncate(where, this.titleChars)).setColor(css(color));
@@ -261,7 +274,20 @@ export class HudView {
     this.moreText.setText(hidden > 0 ? `+${hidden} MÁS` : '');
   }
 
+  // Alarma nueva en la lista: entra desde la izquierda con rebote.
+  slideInEntry(entry) {
+    if (reducedMotion()) return;
+    for (const part of [entry.background, entry.title, entry.minutes, entry.detail]) {
+      const baseX = part.getData('baseX') ?? part.x;
+      part.setData('baseX', baseX);
+      this.scene.tweens.killTweensOf(part);
+      part.setX(baseX - 18).setAlpha(0);
+      this.scene.tweens.add({ targets: part, x: baseX, alpha: 1, duration: 260, ease: 'Back.easeOut' });
+    }
+  }
+
   showDispatch(points) {
+    punch(this.scene, this.productionText, { amount: 0.25, duration: 180 });
     const now = this.scene.time.now;
     this.credit = now < this.creditUntil ? this.credit + points : points;
     this.creditUntil = now + 950;
