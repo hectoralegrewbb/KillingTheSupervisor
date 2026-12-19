@@ -10,6 +10,7 @@ import { domains } from '../data/failures.js';
 import { minigames, DodgePhase } from '../minigames/index.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { PixelButton, PixelBar, createPanel } from '../ui/uiKit.js';
+import { confetti, screenFlash } from '../ui/juice.js';
 import { reducedMotion, holdResize } from '../ui/screen.js';
 import { transitionTo, whenRevealed } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
@@ -284,6 +285,10 @@ export class MinigameScene extends Phaser.Scene {
     this.tweens.add({ targets: titleText, scale: Math.min(1, (panelWidth - 20) / titleText.width), duration: 220, ease: 'Back.easeOut' });
     this.add.text(centerX, centerY + 20, text, textStyle('body', { align: 'center', wordWrap: { width: panelWidth - 20 } })).setOrigin(0.5).setDepth(61);
     sfx.play(sound);
+    if (outcome === 'repaired' && sound === 'win') {
+      screenFlash(this, palette.text, { alpha: 0.3, duration: 260, depth: 59 });
+      confetti(this, centerX, centerY - 40, { depth: 62 });
+    } else if (outcome === 'collapsed') screenFlash(this, palette.red, { alpha: 0.4, duration: 520, depth: 59 });
     this.refreshPatience();
     this.instructionText.setText('Tocá CONTINUAR o pulsá Enter para salir.');
     this.prompt('CONTINUAR', centerY + 56, () => {

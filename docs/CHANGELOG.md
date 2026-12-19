@@ -1,5 +1,17 @@
 # Historial de cambios
 
+## En prueba · Pulido visual, efectos y motion · 2026-12-19
+
+- **Menú:** SUPERVISOR cae letra por letra al abrir el juego, rebota contra la cinta con polvo y queda ondulando con un brillo cada tanto. Polvillo de harina sube de fondo, el técnico y el supervisor entran desde los costados y pegan saltitos. El cursor se desliza entre opciones y la elegida se corre unos píxeles; al confirmar, destella.
+- **Creador:** las barras de atributos se llenan segmento por segmento al cambiar de oficio, el muñeco salta con polvo y el nombre del oficio entra desde el lado de la flecha. Números alineados con sus barras. En celulares altos el bloque se centra y las filas respiran. En PC: ← → cambian el oficio, Enter avanza, Esc vuelve.
+- **Botones y tarjetas:** cada botón destella y vibra apenas al confirmar. Las tarjetas (presentación, pausa) oscurecen el fondo y suben escalonadas; en PC se eligen con ↑ ↓ y se confirman con Enter o Espacio.
+- **Barras:** la parte perdida de paciencia, foco y vida queda clara un instante y se vacía de a poco.
+- **Planta:** cada falla nueva hace destellar el módulo, la alarma aparece de un salto con chispas y el borde de la pantalla late del color de la alarma. Al reparar, la máquina destella, salta confeti verde y aparece ¡ANDA!. La rotura late en violeta. La alarma nueva entra a la lista desde la izquierda, los puntos de despacho golpean y el reloj titila en rojo en la última hora. La sirena destella en amarillo.
+- **Combate y minijuegos:** golpes efectivos con frenada de impacto, chispas y sacudida; daño con borde rojo; reparar suelta partículas verdes; victoria con destello y confeti, colapso con pantalla roja. Los botones del submenú entran en cascada.
+- **Parte de turno:** el desglose entra línea por línea, el puntaje sube desde cero con tics y el rango cae con polvo (S y F sacuden la hoja).
+- **Arreglo:** CONTINUAR ya no muestra «faltazo −0 oficio» cuando no hay descuento.
+- Todo respeta «reducir movimiento» del sistema. Efectos nuevos en `src/ui/juice.js` y teclado de tarjetas en `src/ui/cardKeys.js`. Pruebas con `npm test` y navegador.
+
 ## En prueba · Gameplay, faltazo y mapa con zoom · 2026-12-18
 
 - **Faltazo:** salir a mitad de turno (menú o pestaña cerrada) ya no cambia la planta. Al continuar se repite el mismo día en la misma planta y se descuentan hasta 50 de oficio una vez por salida. La pausa lo avisa y CONTINUAR muestra el descuento. Una semilla forzada por URL no guarda récords.

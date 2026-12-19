@@ -49,18 +49,9 @@ export function confetti(scene, x, y, options = {}) {
   burst(scene, x, y, { colors: [palette.yellow, palette.green, palette.blue, palette.orange, palette.red], count: 22, speed: [70, 170], life: [650, 1100], gravity: 260, spread: Math.PI * 0.9, ...options });
 }
 
-// Entrada con rebote (escala + opacidad). Devuelve el tween.
-export function popIn(scene, target, { delay = 0, from = 0.5, duration = 280, scale = target.scale ?? 1, alpha = target.alpha ?? 1 } = {}) {
-  if (reducedMotion()) {
-    target.setAlpha(0);
-    return scene.tweens.add({ targets: target, alpha, duration: 120, delay });
-  }
-  target.setScale(scale * from).setAlpha(0);
-  return scene.tweens.add({ targets: target, scale, alpha, duration, delay, ease: 'Back.easeOut' });
-}
-
 // Entrada escalonada: cada objeto sube unos píxeles mientras aparece.
 export function staggerIn(scene, targets, { delay = 0, step = 45, offsetY = 8, offsetX = 0, duration = 220, ease = 'Cubic.easeOut' } = {}) {
+  if (!scene.tweens) return;
   const still = reducedMotion();
   targets.filter(Boolean).forEach((target, index) => {
     const finalAlpha = target.alpha ?? 1;
@@ -75,7 +66,7 @@ export function staggerIn(scene, targets, { delay = 0, step = 45, offsetY = 8, o
 
 // Golpe de escala (feedback de toque o de impacto).
 export function punch(scene, target, { amount = 0.18, duration = 150 } = {}) {
-  if (reducedMotion() || !target?.active) return;
+  if (reducedMotion() || !target?.active || !scene.tweens) return;
   const base = target.getData?.('punchBase') ?? target.scale;
   target.setData?.('punchBase', base);
   scene.tweens.killTweensOf(target);
@@ -120,18 +111,4 @@ export function hitStop(scene, milliseconds = 60) {
     scene.tweens.timeScale = previous.tweens;
     scene.time.timeScale = previous.time;
   }, milliseconds);
-}
-
-// Flotación suave en bucle (1–2 px) para títulos y personajes quietos.
-export function idleBob(scene, target, { distance = 2, duration = 900, delay = 0 } = {}) {
-  if (reducedMotion()) return null;
-  const baseY = target.y;
-  return scene.tweens.addCounter({
-    from: 0,
-    to: Math.PI * 2,
-    duration: duration * 2,
-    delay,
-    repeat: -1,
-    onUpdate: (tween) => target.active && target.setY(baseY + Math.round(Math.sin(tween.getValue()) * distance)),
-  });
 }

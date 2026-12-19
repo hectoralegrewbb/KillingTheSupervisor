@@ -4,6 +4,7 @@
 import { playerActions, actionMenus } from '../data/playerActions.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { PixelButton, createPanel } from '../ui/uiKit.js';
+import { staggerIn } from '../ui/juice.js';
 
 const buttonsTop = 15;
 const gap = 4;
@@ -103,6 +104,8 @@ export class CombatMenu {
         ...config,
       }));
     });
+    // Los botones del submenú entran en cascada para que se note el cambio de pantalla.
+    staggerIn(this.scene, this.buttons.map((button) => button.container), { step: 22, offsetY: 6, duration: 160 });
   }
 
   buttonConfig(id) {
