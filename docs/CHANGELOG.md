@@ -1,6 +1,15 @@
 # Historial de cambios
 
-## En prueba · Confirmación de huida y cuatro reparaciones · 2026-12-18
+## 0.6.0 · Taller completo e idiomas de prueba · 2026-12-18
+
+- Seis desafíos nuevos por especialidad. El mismo catálogo de 40 reparaciones aparece en Práctica y en los turnos. Los controles numerados admiten teclado, mouse y toque. El reloj empieza después de la consigna.
+- El selector guarda los identificadores vistos al completar el día en la rotación existente de `kts.run`. Se eliminan al perder o reemplazar la partida. Las partidas anteriores continúan con los identificadores conocidos. El tablero solo vive en memoria durante la ronda. Práctica no guarda progreso.
+- El idioma se lee de `lang` al abrir el juego. El enlace de Práctica alterna entre español e inglés de prueba. El parámetro permanece en la URL hasta cambiarla o quitarlo. La interfaz usa español argentino como respaldo. No hay claves de guardado nuevas, cambios de autenticación ni servicios externos.
+- La esquiva usa posiciones y zonas de impacto por variante de ataque. La línea bajo el texto indica el alcance. Traducir una frase no cambia la trayectoria ni el daño.
+- Pruebas automatizadas con `npm test`. Se cubren 7.200 soluciones, otras 7.200 recuperaciones, 72 vencimientos y la continuidad desde las rotaciones anteriores. La simulación de esquiva reproduce 20 semillas con seis roles y compara posición, daño y cantidad de impactos.
+- Pendiente para lanzamiento. Completar la traducción de las pantallas, los diálogos y los controles anteriores. Revisar tipografías, segmentación y textos con hablantes de cada idioma. Faltan pruebas en dispositivos físicos, integración con logros nativos y empaquetado para tiendas.
+
+## Confirmación de huida y cuatro reparaciones · 2026-12-18
 
 - En combate y en interceptaciones, Huir abre una pregunta. Seguir tiene el foco inicial y ocupa la zona del toque original. Esc cancela. Solo Sí, huir consume el minuto e intenta la huida con las probabilidades habituales.
 - Cuatro opciones por especialidad y dieciséis en total. Relé pegado compara órdenes y contactos. Caja reductora combina relación y giro. Acumulador equilibra reserva y demanda. Enclavamiento pide ubicar el primer permiso que impide arrancar.

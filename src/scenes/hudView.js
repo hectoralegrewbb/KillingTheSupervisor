@@ -1,3 +1,4 @@
+import { message as tr } from '../data/messages.js';
 // HUD de planta (fijo a la cámara): barra superior (día, empresa, reloj,
 // producción, pausa), panel de alarmas estilo HMI (tocar una alarma manda al
 // técnico) y estado del técnico. Se arma sobre los rectángulos de
@@ -17,7 +18,7 @@ const labelCharWidth = 8;
 const bodyCharWidth = 7.5;
 
 const truncate = (text, max) => (text.length > max ? `${text.slice(0, Math.max(1, max - 1))}…` : text);
-const modeLabels = { completo: 'COMPLETO', expres: 'EXPRÉS' };
+const modeLabels = { completo: tr('menuScene.full'), expres: tr('menuScene.short') };
 
 export class HudView {
   constructor(scene, session, screenLayout, { onAlarmSelected, onHelperSelected, onQuiet, onPause }) {
@@ -86,7 +87,7 @@ export class HudView {
 
     // Día y modo en una sola línea (antes se pisaban en dos renglones).
     const dayX = portrait ? 6 : panel.x + 6;
-    const dayText = this.fixed(scene.add.text(dayX, 7, `DÍA ${this.session.day}`, textStyle('label', { color: css(palette.yellow) })).setDepth(91));
+    const dayText = this.fixed(scene.add.text(dayX, 7, `${tr('hudView.day')} ${this.session.day}`, textStyle('label', { color: css(palette.yellow) })).setDepth(91));
     const modeText = this.fixed(scene.add.text(dayX + dayText.width + 6, 3, modeLabels[this.session.mode.id] ?? '', textStyle('body', { color: css(palette.dim) })).setDepth(91));
     const clockX = Math.round(portrait ? width / 2 : map.x + map.width / 2);
     const dayLimit = portrait ? clockX - 46 : width - 38;
@@ -129,7 +130,7 @@ export class HudView {
     const entryWidth = rect.width - 8;
     this.titleChars = Math.max(6, Math.floor((entryWidth - 44) / labelCharWidth));
     this.detailChars = Math.max(8, Math.floor((entryWidth - 12) / bodyCharWidth));
-    this.alarmHeader = this.fixed(scene.add.text(rect.x + 8, rect.y + 6, 'ALARMAS', textStyle('label', { color: css(palette.yellow) })).setDepth(85));
+    this.alarmHeader = this.fixed(scene.add.text(rect.x + 8, rect.y + 6, tr('hudView.alarms'), textStyle('label', { color: css(palette.yellow) })).setDepth(85));
     const maxEntries = Math.max(1, Math.floor((rect.height - listTop - 14) / entryHeight));
     this.entries = [];
     for (let index = 0; index < maxEntries; index++) {
@@ -140,7 +141,7 @@ export class HudView {
       const detail = this.fixed(scene.add.text(rect.x + 8, y + 14, '', textStyle('body', { color: css(palette.muted) })).setDepth(85));
       const zone = this.fixed(scene.add.zone(rect.x + 4, y, entryWidth, entryHeight - 2).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(86));
       // Botón AYU: manda al medio oficial (si lo compraste y la falla es simple).
-      const helperButton = this.fixed(scene.add.text(rect.x + rect.width - 8, y + 15, 'AYU', textStyle('label', { color: css(palette.blue) })).setOrigin(1, 0).setDepth(87).setPadding(4, 3, 4, 3).setVisible(false));
+      const helperButton = this.fixed(scene.add.text(rect.x + rect.width - 8, y + 15, tr('hudView.helper'), textStyle('label', { color: css(palette.blue) })).setOrigin(1, 0).setDepth(87).setPadding(4, 3, 4, 3).setVisible(false));
       helperButton.setInteractive({ useHandCursor: true });
       const entry = { y, x: rect.x + 4, width: entryWidth, background, title, minutes, detail, zone, helperButton, incident: null };
       zone.on('pointerup', () => {
@@ -157,11 +158,11 @@ export class HudView {
       x: rect.x + 5, width: rect.width - 10, height, labelKind: 'bodyLarge', depth: 88, fixed: true,
     };
     this.emptyText = this.keep(new PixelButton(scene, {
-      ...action, y: rect.y + listTop + 3, label: 'ACTIVIDADES', sublabel: 'Revisar · Radio · Mate',
+      ...action, y: rect.y + listTop + 3, label: tr('hudView.activities'), sublabel: tr('hudView.activitiesHint'),
       accent: palette.green, onClick: () => this.onQuiet?.(),
     }));
     this.orderButton = this.keep(new PixelButton(scene, {
-      ...action, y: rect.y + listTop + height + 11, label: 'ARMAR PEDIDO', sublabel: 'Memoria · +5 oficio',
+      ...action, y: rect.y + listTop + height + 11, label: tr('hudView.order'), sublabel: tr('hudView.orderHint'),
       accent: palette.yellow, onClick: () => this.onQuiet?.('pedido'),
     }));
   }
@@ -186,7 +187,7 @@ export class HudView {
     this.productionText.setText(this.scene.time.now < this.creditUntil ? `+${this.credit} PTS` : `PROD ${formatThousands(session.production.totalProduced)}`);
     this.progressBar.setValue(session.clock.progress, 1, { animate: false });
     const patience = Math.round(session.tech.patience);
-    this.patienceText.setText(`PACIENCIA ${patience}`);
+    this.patienceText.setText(`${tr('hudView.patience')} ${patience}`);
     const patienceColor = patience > 60 ? palette.green : patience > 30 ? palette.amber : palette.red;
     this.patienceBar.setValue(patience, session.tech.maxPatience, { animate: false, color: patienceColor });
     const items = session.tech.items;
@@ -210,12 +211,12 @@ export class HudView {
     const loss = incident => incident.lineIds.reduce((sum, id) => sum + session.plant.lineById.get(id).rate, 0);
     const incidents = session.incidents.sortedActive().sort((a, b) =>
       Number(b.broken) - Number(a.broken) || b.lineIds.length - a.lineIds.length || loss(b) - loss(a));
-    this.alarmHeader.setText(incidents.length ? `ALARMAS (${incidents.length})` : 'ALARMAS');
+    this.alarmHeader.setText(tr('hudView.alarms') + (incidents.length ? ` (${incidents.length})` : ''));
     this.emptyText.setVisible(incidents.length === 0);
     this.orderButton.setVisible(incidents.length === 0);
     const q = session.quiet;
-    const label = q.order ? 'RETOMAR PEDIDO' : 'ARMAR PEDIDO';
-    const detail = q.orders < 2 ? 'Memoria · +5 oficio' : 'Práctica · ' + q.orders + ' OK';
+    const label = q.order ? tr('hudView.resumeOrder') : tr('hudView.order');
+    const detail = q.orders < 2 ? tr('hudView.orderHint') : tr('hudView.practice') + q.orders + ' OK';
     if (this.orderButton.labelText.text !== label || this.orderButton.subText.text !== detail) {
       this.orderButton.setLabel(label, detail);
     }
