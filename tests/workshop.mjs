@@ -28,8 +28,12 @@ function run(id,difficulty,seed,mode){
     for(const i of path){
       if(i===-1){g.update(g.state.interval);continue;}
       assert.ok(g.controls[i] && !g.finished,id+' '+seed+' '+i);
-      if(seed%2)keyboard.emit('keydown',{key:String(i+1)});
-      else g.controls[i].onClick();
+      if(seed%2){
+        // Phaser puede volver a entregar el mismo evento dentro de un cuadro.
+        const event={key:String(i+1)};
+        keyboard.emit('keydown',event);
+        keyboard.emit('keydown',event);
+      } else g.controls[i].onClick();
     }
   }
   assert.equal(scores.length,1,[id,difficulty,seed,mode].join(' '));

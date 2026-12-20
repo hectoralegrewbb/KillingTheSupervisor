@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Teclado del taller · 2026-12-20
+
+- Las 24 reparaciones nuevas procesan una sola vez cada evento de teclado que Phaser entrega varias veces en el mismo cuadro. Dos pulsaciones distintas de la misma tecla siguen contando por separado. El filtro vive en memoria durante la ronda.
+- La prueba del taller reenvía cada evento de teclado de las soluciones y comprueba el puntaje.
+
 ## 0.6.0 · Taller completo e idiomas de prueba · 2026-12-18
 
 - Seis desafíos nuevos por especialidad. El mismo catálogo de 40 reparaciones aparece en Práctica y en los turnos. Los controles numerados admiten teclado, mouse y toque. El reloj empieza después de la consigna.

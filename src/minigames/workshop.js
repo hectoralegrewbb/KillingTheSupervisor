@@ -78,8 +78,11 @@ export function workshop(spec) {
         sublabel: String(i+1), depth: 25, accent: p.green,
         onClick: () => this.press(i),
       })));
+      // Phaser puede reenviar la cola del cuadro. Cada pulsación real tiene su propio evento.
+      const handled = new WeakSet();
       if (scene.input.keyboard) this.listen(scene.input.keyboard, 'keydown', e => {
-        if (e.repeat || e.altKey || e.metaKey || e.ctrlKey) return;
+        if (e.repeat || e.altKey || e.metaKey || e.ctrlKey || handled.has(e)) return;
+        handled.add(e);
         const index = /^[1-6]$/.test(e.key) ? Number(e.key)-1 : spec.shortcuts?.[e.key];
         this.press(index);
       });
