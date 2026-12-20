@@ -1,16 +1,15 @@
 # Historial de cambios
 
-## En prueba · Pulido visual, efectos y motion · 2026-12-19
+## En prueba · Pulido visual sobre 0.6.1 · 2026-12-20
 
-- **Menú:** SUPERVISOR cae letra por letra al abrir el juego, rebota contra la cinta con polvo y queda ondulando con un brillo cada tanto. Polvillo de harina sube de fondo, el técnico y el supervisor entran desde los costados y pegan saltitos. El cursor se desliza entre opciones y la elegida se corre unos píxeles; al confirmar, destella.
-- **Creador:** las barras de atributos se llenan segmento por segmento al cambiar de oficio, el muñeco salta con polvo y el nombre del oficio entra desde el lado de la flecha. Números alineados con sus barras. En celulares altos el bloque se centra y las filas respiran. En PC: ← → cambian el oficio, Enter avanza, Esc vuelve.
-- **Botones y tarjetas:** cada botón destella y vibra apenas al confirmar. Las tarjetas (presentación, pausa) oscurecen el fondo y suben escalonadas; en PC se eligen con ↑ ↓ y se confirman con Enter o Espacio.
-- **Barras:** la parte perdida de paciencia, foco y vida queda clara un instante y se vacía de a poco.
-- **Planta:** cada falla nueva hace destellar el módulo, la alarma aparece de un salto con chispas y el borde de la pantalla late del color de la alarma. Al reparar, la máquina destella, salta confeti verde y aparece ¡ANDA!. La rotura late en violeta. La alarma nueva entra a la lista desde la izquierda, los puntos de despacho golpean y el reloj titila en rojo en la última hora. La sirena destella en amarillo.
-- **Combate y minijuegos:** golpes efectivos con frenada de impacto, chispas y sacudida; daño con borde rojo; reparar suelta partículas verdes; victoria con destello y confeti, colapso con pantalla roja. Los botones del submenú entran en cascada.
-- **Parte de turno:** el desglose entra línea por línea, el puntaje sube desde cero con tics y el rango cae con polvo (S y F sacuden la hoja).
+- Rama puesta al día con main 0.6.1. Donde las dos versiones hacían lo mismo (rastro de barras, chispas y confeti en combate, barras del creador, parte animado) queda lo de 0.6.1.
+- **Menú:** SUPERVISOR cae letra por letra al abrir el juego, rebota contra la cinta con polvo y queda ondulando con un brillo cada tanto. Polvillo de harina de fondo y los dos personajes entran desde los costados y pegan saltitos. El cursor se desliza entre opciones y la elegida se corre unos píxeles y destella al confirmar.
+- **Botones y tarjetas:** cada botón destella y vibra apenas al confirmar. Las tarjetas de presentación y pausa oscurecen el fondo y suben escalonadas; en PC se eligen con ↑ ↓ y se confirman con Enter o Espacio. Los avisos entran con rebote y las alarmas sacuden el cartel.
+- **Planta:** cada falla nueva hace destellar el módulo, la alarma aparece de un salto con chispas y el borde de la pantalla late del color de la alarma; la rotura late en violeta. Al reparar aparece ¡ANDA! sobre la máquina. La alarma nueva entra a la lista desde la izquierda, los puntos de despacho golpean y el reloj titila en rojo en la última hora. La sirena destella en amarillo.
+- **Combate y minijuegos:** golpes efectivos con frenada de impacto y sacudida; colapso con pantalla roja. Los botones del submenú entran en cascada.
+- **Creador en PC:** ← → cambian el oficio, Enter avanza y Esc vuelve.
 - **Arreglo:** CONTINUAR ya no muestra «faltazo −0 oficio» cuando no hay descuento.
-- Todo respeta «reducir movimiento» del sistema. Efectos nuevos en `src/ui/juice.js` y teclado de tarjetas en `src/ui/cardKeys.js`. Pruebas con `npm test` y navegador.
+- Efectos nuevos en `src/ui/juice.js` (framePulse, screenFlash, staggerIn, punch, hitStop) y teclado de tarjetas en `src/ui/cardKeys.js`. Todo respeta «reducir movimiento». Pruebas con `npm test`.
 
 ## En prueba · Gameplay, faltazo y mapa con zoom · 2026-12-18
 
@@ -23,7 +22,31 @@
 - **Pantallas:** alarmas en dos renglones en el panel lateral, estado del técnico en dos renglones, panel lateral algo más ancho y menú centrado en pantallas altas.
 - Pruebas: `tests/runRules.mjs` y `npm test`.
 
-## En prueba · Confirmación de huida y cuatro reparaciones · 2026-12-18
+## 0.6.1 · Pruebas de combate, creador y parte · 2026-12-20
+
+- Las barras de paciencia, foco y vida muestran la pérdida reciente. Cada golpe actualiza el destino del rastro y una recuperación lo cancela. Los temporizadores y la reparación conservan sus barras habituales.
+- Chispas al golpear o reparar, borde rojo al perder paciencia y confeti detrás del resultado. Se mantiene la aceleración manual. Las animaciones nuevas respetan la preferencia de movimiento reducido.
+- Al elegir oficio se llenan las barras de atributos. El parte anima el rango, el desglose y el puntaje solo en la primera presentación.
+- Se corrigieron la despedida del pasante, las respuestas de aturdimiento y de las medialunas y el aviso de Segundo aire. Los trámites rechazan cinta, puenteo y golpecito sin gastar turno ni inventario.
+- Si la máquina está ocupada cuando debe volver una falla, el director reintenta 15 minutos de juego después. La cola existente se descarta al finalizar el turno. Las animaciones viven en memoria en sus escenas. Sin cambios de guardado, autenticación, red, rangos ni parámetros de dificultad.
+- Pruebas con `npm test`. En navegador, comprobar golpes seguidos, avance rápido, cambio de oficio y rotación del parte sin repetir premios.
+- Pendiente de revisión visual en pantallas angostas. En el parte de rango F, el sello de despido existente cruza parte del desglose.
+
+## Teclado del taller · 2026-12-20
+
+- Las 24 reparaciones nuevas procesan una sola vez cada evento de teclado que Phaser entrega varias veces en el mismo cuadro. Dos pulsaciones distintas de la misma tecla siguen contando por separado. El filtro vive en memoria durante la ronda.
+- La prueba del taller reenvía cada evento de teclado de las soluciones y comprueba el puntaje.
+
+## 0.6.0 · Taller completo e idiomas de prueba · 2026-12-18
+
+- Seis desafíos nuevos por especialidad. El mismo catálogo de 40 reparaciones aparece en Práctica y en los turnos. Los controles numerados admiten teclado, mouse y toque. El reloj empieza después de la consigna.
+- El selector guarda los identificadores vistos al completar el día en la rotación existente de `kts.run`. Se eliminan al perder o reemplazar la partida. Las partidas anteriores continúan con los identificadores conocidos. El tablero solo vive en memoria durante la ronda. Práctica no guarda progreso.
+- El idioma se lee de `lang` al abrir el juego. El enlace de Práctica alterna entre español e inglés de prueba. El parámetro permanece en la URL hasta cambiarla o quitarlo. La interfaz usa español argentino como respaldo. No hay claves de guardado nuevas, cambios de autenticación ni servicios externos.
+- La esquiva usa posiciones y zonas de impacto por variante de ataque. La línea bajo el texto indica el alcance. Traducir una frase no cambia la trayectoria ni el daño.
+- Pruebas automatizadas con `npm test`. Se cubren 7.200 soluciones, otras 7.200 recuperaciones, 72 vencimientos y la continuidad desde las rotaciones anteriores. La simulación de esquiva reproduce 20 semillas con seis roles y compara posición, daño y cantidad de impactos.
+- Pendiente para lanzamiento. Completar la traducción de las pantallas, los diálogos y los controles anteriores. Revisar tipografías, segmentación y textos con hablantes de cada idioma. Faltan pruebas en dispositivos físicos, integración con logros nativos y empaquetado para tiendas.
+
+## Confirmación de huida y cuatro reparaciones · 2026-12-18
 
 - En combate y en interceptaciones, Huir abre una pregunta. Seguir tiene el foco inicial y ocupa la zona del toque original. Esc cancela. Solo Sí, huir consume el minuto e intenta la huida con las probabilidades habituales.
 - Cuatro opciones por especialidad y dieciséis en total. Relé pegado compara órdenes y contactos. Caja reductora combina relación y giro. Acumulador equilibra reserva y demanda. Enclavamiento pide ubicar el primer permiso que impide arrancar.

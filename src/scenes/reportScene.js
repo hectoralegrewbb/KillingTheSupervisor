@@ -1,3 +1,4 @@
+import { message as tr } from '../data/messages.js';
 import { mixer } from '../ui/mixer.js';
 import { openBook } from '../ui/betaPanel.js';
 // Parte de turno: estado por línea, resumen, desglose de puntaje y rango. Cierra el
@@ -10,11 +11,10 @@ import { completeDay } from '../systems/runManager.js';
 import { saveBestScore } from '../core/storage.js';
 import { palette, textStyle, css, stateColors, stateLabels } from '../ui/theme.js';
 import { PixelButton, createPanel } from '../ui/uiKit.js';
-import { onScreenResize } from '../ui/screen.js';
+import { burst } from '../ui/juice.js';
+import { onScreenResize, reducedMotion } from '../ui/screen.js';
 import { transitionTo } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
-import { reducedMotion } from '../ui/screen.js';
-import { burst, staggerIn } from '../ui/juice.js';
 
 const rankColors = { S: palette.yellow, A: palette.green, B: palette.blue, C: palette.text, D: palette.amber, F: palette.red };
 const singleColumnMaxLines = 8;
@@ -43,7 +43,7 @@ export class ReportScene extends Phaser.Scene {
     const firstTime = !this.applied;
     this.animateIn = firstTime && !reducedMotion();
     if (firstTime) {
-      const isRecord = !this.run?.seeded && saveBestScore(report.modeId, {
+      const isRecord = saveBestScore(report.modeId, {
         score: report.score,
         rank: report.rank.id,
         seed: report.seed,
@@ -100,7 +100,7 @@ export class ReportScene extends Phaser.Scene {
     const report = this.report;
     const height = stacked ? 58 : 44;
     createPanel(this, rect.x, rect.y, rect.width, height, { fill: palette.bgDeep });
-    this.add.text(rect.x + 8, rect.y + 6, `PARTE DE TURNO · DÍA ${report.day}`, textStyle(stacked ? 'label' : 'title'));
+    this.add.text(rect.x + 8, rect.y + 6, tr('reportScene.header', {n: report.day}), textStyle(stacked ? 'label' : 'title'));
     const companyChars = Math.floor((stacked ? rect.width - 16 : rect.width - 170) / bodyCharWidth);
     this.add.text(rect.x + 8, rect.y + (stacked ? 18 : 24), truncate(`${report.company.name} · planta ${report.sizeLabel.toLowerCase()}`, companyChars), textStyle('body', { color: css(palette.muted) }));
     if (stacked) {
@@ -132,8 +132,8 @@ export class ReportScene extends Phaser.Scene {
     const productChars = Math.max(6, Math.floor((columns.state - columns.product - 8) / bodyCharWidth));
     const top = rect.y + 6;
     this.add.text(columns.id, top, 'LÍN', headerStyle);
-    this.add.text(columns.product, top, 'PRODUCTO', headerStyle);
-    this.add.text(columns.state, top, 'ESTADO', headerStyle);
+    this.add.text(columns.product, top, tr('reportScene.product'), headerStyle);
+    this.add.text(columns.state, top, tr('reportScene.state'), headerStyle);
     this.add.text(columns.production, top, 'PLAN', headerStyle);
     this.add.text(columns.downtime, top, 'PARÓ', headerStyle);
     lines.forEach((line, index) => {
@@ -152,7 +152,7 @@ export class ReportScene extends Phaser.Scene {
     const top = rect.y + 6;
     lefts.forEach((left) => {
       this.add.text(left, top, 'LÍN', headerStyle);
-      this.add.text(left + 30, top, 'ESTADO', headerStyle);
+      this.add.text(left + 30, top, tr('reportScene.state'), headerStyle);
       this.add.text(left + 90, top, 'PLAN', headerStyle);
       this.add.text(left + 128, top, 'PARÓ', headerStyle);
     });
@@ -176,7 +176,6 @@ export class ReportScene extends Phaser.Scene {
     const minutes = stats.minutesBy;
     const entries = [
       [`Producción ${formatThousands(totals.produced)} / ${formatThousands(totals.plan)} paq. (${percent(totals.compliance)})`, totals.compliance >= 0.92 ? palette.green : totals.compliance >= 0.7 ? palette.amber : palette.red],
-      [`Índice de turno ${percent(totals.rankIndex ?? totals.compliance)} (rango) · reparaciones limpias suman; rotas, colapsos y parches que vuelven restan`, palette.yellow],
       [`Fallas ${incidents.total} · reparadas ${incidents.repaired} · pend. ${incidents.pending} · parches ${incidents.patches}`, palette.text],
       [`Interceptaciones ${stats.interceptions} (zafaste ${stats.interceptionsWon}) · colapsos ${stats.collapses}`, palette.muted],
       [`Reparando ${Math.round(minutes.combate)}' · caminando ${Math.round(minutes.caminando)}' · vestuario ${Math.round(minutes.vestuario)}'`, palette.muted],
@@ -197,40 +196,46 @@ export class ReportScene extends Phaser.Scene {
     const report = this.report;
     const rankColor = rankColors[report.rank.id] ?? palette.text;
     const letter = this.add.text(rect.x + 32, rect.y + 36, report.rank.id, textStyle('huge', { color: css(rankColor) })).setOrigin(0.5).setDepth(1);
-    letter.setScale(0.3);
-    this.tweens.add({
-      targets: letter,
-      scale: 1.4,
-      duration: 500,
-      ease: 'Back.easeOut',
-      onComplete: () => {
-        if (!this.animateIn) return;
-        // El sello del rango cae con polvo; S y F además sacuden la hoja.
-        burst(this, letter.x, letter.y + 10, { colors: [rankColor, palette.text], count: 14, speed: [40, 110], depth: 2 });
-        if (['S', 'F'].includes(report.rank.id)) this.cameras.main.shake(160, 0.005);
-      },
-    });
+    letter.setScale(this.animateIn ? 0.6 : 1.4);
+    if (this.animateIn) {
+      this.tweens.add({
+        targets: letter, scale: 1.4, duration: 260, ease: 'Back.easeOut',
+        onComplete: () => burst(this, letter.x, letter.y + 10, {
+          colors: [rankColor, palette.text], count: 8, speed: [30, 65], depth: 2,
+        }),
+      });
+    }
     this.add.text(rect.x + 60, rect.y + 10, report.rank.title, textStyle('label', { color: css(rankColor) })).setDepth(1);
     const rankText = this.add.text(rect.x + 60, rect.y + 22, report.rank.text, textStyle('body', { wordWrap: { width: rect.width - 68 }, lineSpacing: -3 })).setDepth(1);
 
     let y = Math.max(rect.y + 70, rankText.y + rankText.height + 6);
     const labelChars = Math.max(10, Math.floor((rect.width - 90) / bodyCharWidth));
-    const rows = [];
-    report.breakdown.forEach((item) => {
-      rows.push(this.add.text(rect.x + 10, y, truncate(item.label, labelChars), textStyle('body', { color: css(palette.muted) })).setDepth(1));
+    report.breakdown.forEach((item, index) => {
+      const label = this.add.text(rect.x + 10, y, truncate(item.label, labelChars), textStyle('body', { color: css(palette.muted) })).setDepth(1);
       const points = `${item.points > 0 ? '+' : ''}${formatThousands(item.points)}`.replace('+-', '-');
-      rows.push(this.add.text(rect.x + rect.width - 10, y, points, textStyle('body', { color: css(item.points >= 0 ? palette.text : palette.red) })).setOrigin(1, 0).setDepth(1));
+      const value = this.add.text(rect.x + rect.width - 10, y, points, textStyle('body', { color: css(item.points >= 0 ? palette.text : palette.red) })).setOrigin(1, 0).setDepth(1);
+      if (this.animateIn) {
+        label.setAlpha(0);
+        value.setAlpha(0);
+        this.tweens.add({ targets: [label, value], alpha: 1, duration: 160, delay: index * 28 });
+      }
       y += 13;
     });
-    if (this.animateIn) staggerIn(this, rows, { delay: 350, step: 35, offsetX: -10, offsetY: 0, duration: 200 });
     y += 8;
-    this.add.text(rect.x + 10, y + 5, 'PUNTAJE', textStyle('label', { color: css(palette.muted) })).setDepth(1);
+    this.add.text(rect.x + 10, y + 5, tr('reportScene.score'), textStyle('label', { color: css(palette.muted) })).setDepth(1);
     const scoreText = this.add.text(rect.x + rect.width - 10, y, formatThousands(report.score), textStyle('title')).setOrigin(1, 0).setDepth(1);
-    if (this.animateIn) this.countUp(scoreText, report.score, 350 + rows.length * 35);
+    if (this.animateIn && report.score) {
+      scoreText.setText('0');
+      this.tweens.addCounter({
+        from: 0, to: report.score, delay: report.breakdown.length * 28, duration: 300, ease: 'Quad.easeOut',
+        onUpdate: (counter) => scoreText.setText(formatThousands(Math.round(counter.getValue()))),
+        onComplete: () => scoreText.setText(formatThousands(report.score)),
+      });
+    }
     y += 20;
     if (this.isRecord) {
-      const record = this.add.text(rect.x + 10, y, '¡RÉCORD DE UN DÍA!', textStyle('label', { color: css(palette.green) })).setDepth(1);
-      this.tweens.add({ targets: record, alpha: 0.35, duration: 420, yoyo: true, repeat: -1 });
+      const record = this.add.text(rect.x + 10, y, tr('reportScene.record'), textStyle('label', { color: css(palette.green) })).setDepth(1);
+      if (!reducedMotion()) this.tweens.add({ targets: record, alpha: 0.35, duration: 420, yoyo: true, repeat: -1 });
       y += 13;
     }
     const runText = this.add
@@ -240,33 +245,6 @@ export class ReportScene extends Phaser.Scene {
     const height = fixedHeight ?? y - rect.y + 8;
     createPanel(this, rect.x, rect.y, rect.width, height, { fill: palette.bgDeep });
     return height;
-  }
-
-  // El puntaje sube de cero con tics, como un contador de producción.
-  countUp(text, total, delay) {
-    text.setText('0');
-    let lastTick = 0;
-    this.tweens.addCounter({
-      from: 0,
-      to: total,
-      delay,
-      duration: Math.min(1400, 500 + Math.abs(total) / 20),
-      ease: 'Quad.easeOut',
-      onUpdate: (tween) => {
-        if (!text.active) return;
-        text.setText(formatThousands(Math.round(tween.getValue())));
-        if (this.time.now - lastTick > 70) {
-          lastTick = this.time.now;
-          sfx.play('tick');
-        }
-      },
-      onComplete: () => {
-        if (!text.active) return;
-        text.setText(formatThousands(total));
-        text.setScale(1.3);
-        this.tweens.add({ targets: text, scale: 1, duration: 200, ease: 'Back.easeOut' });
-      },
-    });
   }
 
   describeOficio() {
@@ -291,9 +269,10 @@ export class ReportScene extends Phaser.Scene {
     const graphics = this.add.graphics();
     graphics.lineStyle(3, palette.red, 0.9);
     graphics.strokeRect(-104, -22, 208, 44);
-    stamp.add([graphics, this.add.text(0, 0, 'DESPEDIDO', textStyle('title', { color: css(palette.red) })).setOrigin(0.5)]);
+    stamp.add([graphics, this.add.text(0, 0, tr('reportScene.fired'), textStyle('title', { color: css(palette.red) })).setOrigin(0.5)]);
+    if (!this.animateIn) return;
     stamp.setScale(2).setAlpha(0);
-    this.tweens.add({ targets: stamp, scale: 1, alpha: 0.92, duration: 380, delay: 450, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: stamp, scale: 1, alpha: 0.92, duration: 260, delay: 450, ease: 'Back.easeOut' });
   }
 
   // ---------- Botones ----------
@@ -302,23 +281,23 @@ export class ReportScene extends Phaser.Scene {
     const report = this.report;
     const go = (sceneKey, data) => this.leave(() => this.scene.start(sceneKey, data), 'fade');
     const goToMenu = () => go('menu', { fromGame: true });
-    if (!this.dayResult) return [{ label: 'MENÚ', onClick: goToMenu }];
+    if (!this.dayResult) return [{ label: tr('reportScene.menu'), onClick: goToMenu }];
     if (this.dayResult.fired) {
       return [
-        { label: 'PARTIDA NUEVA', sublabel: 'otra empresa te contrata', accent: palette.green, onClick: () => go('creator', { modeId: report.modeId }) },
-        { label: 'MENÚ', sublabel: 'irse a llorar', onClick: goToMenu },
+        { label: tr('reportScene.newGame'), sublabel: tr('reportScene.restartHint'), accent: palette.green, onClick: () => go('creator', { modeId: report.modeId }) },
+        { label: tr('reportScene.menu'), sublabel: tr('reportScene.firedHint'), onClick: goToMenu },
       ];
     }
     return [
-      { label: 'AL VESTUARIO', sublabel: `gastar oficio · día ${this.dayResult.run.day}`, accent: palette.green, onClick: () => go('vestuario', { run: this.dayResult.run }) },
-      { label: 'MENÚ', sublabel: 'la partida queda guardada', onClick: goToMenu },
+      { label: tr('reportScene.locker'), sublabel: `gastar oficio · día ${this.dayResult.run.day}`, accent: palette.green, onClick: () => go('vestuario', { run: this.dayResult.run }) },
+      { label: tr('reportScene.menu'), sublabel: tr('reportScene.saved'), onClick: goToMenu },
     ];
   }
 
   resultsButton() {
     const { goals, earned } = this.book.snapshot();
     const count = goals.filter(g => g.done).length;
-    return { label: 'OBJETIVOS ' + count + '/3', sublabel: earned.length + (earned.length === 1 ? ' medalla' : ' medallas') + ' · feedback',
+    return { label: tr('reportScene.goals') + count + '/3', sublabel: earned.length + (earned.length === 1 ? ' medalla' : ' medallas') + ' · feedback',
       accent: palette.yellow, onClick: () => openBook(this, this.book, this.report) };
   }
 

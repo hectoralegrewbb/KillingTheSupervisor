@@ -1,3 +1,4 @@
+import { message as tr } from '../data/messages.js';
 import { readingMs, recordMessage } from '../ui/reading.js';
 // Vista del combate: escenario, técnico, máquina, enemigos, barras y log.
 // Cada evento de CombatSystem tiene su animación; playEvent devuelve una promesa.
@@ -124,13 +125,13 @@ export class CombatView {
       const barX = portrait ? 108 : repairX;
       const barY = portrait ? 42 : 25;
       const barWidth = portrait ? width - 108 - 64 : 136;
-      this.repairLabel = scene.add.text(repairX, repairY, 'REPARACIÓN', textStyle('label', { color: css(palette.green) }));
+      this.repairLabel = scene.add.text(repairX, repairY, tr('combatView.repair'), textStyle('label', { color: css(palette.green) }));
       this.repairBar = new PixelBar(scene, { x: barX, y: barY, width: barWidth, height: 8, color: palette.green });
       this.repairText = scene.add.text(width - 14, portrait ? 38 : 21, '', textStyle('body')).setOrigin(1, 0);
       this.updateRepair(this.incident.progress, this.incident.required, false);
     } else {
-      scene.add.text(16, 10, '¡TE INTERCEPTARON!', textStyle('label', { color: css(palette.red) }));
-      scene.add.text(16, 22, 'Sacátelo de encima o escapá. Acá no hay nada que reparar.', textStyle('body', { color: css(palette.muted), wordWrap: { width: header.width - 20 } }));
+      scene.add.text(16, 10, tr('combatView.intercepted'), textStyle('label', { color: css(palette.red) }));
+      scene.add.text(16, 22, tr('combatView.escapeHint'), textStyle('body', { color: css(palette.muted), wordWrap: { width: header.width - 20 } }));
     }
     this.clockText = scene.add.text(width - 14, 10, this.session.timeText, textStyle('label')).setOrigin(1, 0);
   }
@@ -141,9 +142,9 @@ export class CombatView {
     this.techSprite = scene.add.sprite(techPosition.x, techPosition.y, playerTextureKey, 0).setOrigin(0.5, 1).setScale(spriteScale).setDepth(10);
     createPanel(scene, 14, stageTop + 4, 138, 52, { fill: palette.bgDeep, alpha: 0.92 });
     this.patienceLabel = scene.add.text(20, stageTop + 9, '', textStyle('label'));
-    this.patienceBar = new PixelBar(scene, { x: 20, y: stageTop + 20, width: 126, height: 6, color: palette.green });
+    this.patienceBar = new PixelBar(scene, { x: 20, y: stageTop + 20, width: 126, height: 6, color: palette.green }).withTrail();
     this.focusLabel = scene.add.text(20, stageTop + 31, '', textStyle('label', { color: css(palette.blue) }));
-    this.focusBar = new PixelBar(scene, { x: 20, y: stageTop + 42, width: 126, height: 6, color: palette.blue });
+    this.focusBar = new PixelBar(scene, { x: 20, y: stageTop + 42, width: 126, height: 6, color: palette.blue }).withTrail();
     this.statusText = scene.add.text(14, stageTop + 60, '', textStyle('label', { color: css(palette.amber) }));
   }
 
@@ -187,7 +188,7 @@ export class CombatView {
     const archetype = enemyArchetypes[archetypeId];
     const sprite = scene.add.sprite(x, y, `char_${archetypeId}`, 0).setOrigin(0.5, 1).setScale(this.layout.spriteScale).setFlipX(true).setDepth(depth);
     const name = scene.add.text(x, y - 92, archetype.shortName, textStyle('label')).setOrigin(0.5).setDepth(11);
-    const bar = new PixelBar(scene, { x: x - 28, y: y - 84, width: 56, height: 5, color: palette.red, depth: 11 });
+    const bar = new PixelBar(scene, { x: x - 28, y: y - 84, width: 56, height: 5, color: palette.red, depth: 11 }).withTrail();
     const status = scene.add.text(x, y + 4, '', textStyle('label', { color: css(palette.amber) })).setOrigin(0.5, 0).setDepth(11);
     const zone = scene.add.zone(x - 32, y - 100, 64, 104).setOrigin(0).setDepth(12);
     return {
@@ -239,9 +240,9 @@ export class CombatView {
     const patience = Math.round(this.displayStats.patience);
     const focus = Math.round(this.displayStats.focus);
     const patienceColor = patience > 60 ? palette.green : patience > 30 ? palette.amber : palette.red;
-    this.patienceLabel.setText(`PACIENCIA ${patience}`);
+    this.patienceLabel.setText(`${tr('combatView.patience')} ${patience}`);
     this.patienceBar.setValue(patience, this.session.tech.maxPatience, { animate, color: patienceColor });
-    this.focusLabel.setText(`FOCO ${focus}`);
+    this.focusLabel.setText(`${tr('combatView.focus')} ${focus}`);
     this.focusBar.setValue(focus, this.combat.stats.maxFocus, { animate });
     const statuses = this.displayStats.statuses
       .map((status) => statusInfo[status]?.label ?? status);
@@ -253,7 +254,7 @@ export class CombatView {
     const broken = this.displayBroken ?? this.incident.broken;
     this.repairBar.setValue(progress, required, { animate, color: broken ? palette.purple : palette.green });
     this.repairText.setText(`${Math.round(progress)}/${required}`);
-    this.repairLabel.setText(broken ? 'ROTA' : 'REPARACIÓN').setColor(css(broken ? palette.purple : palette.green));
+    this.repairLabel.setText(broken ? tr('combatView.broken') : tr('combatView.repair')).setColor(css(broken ? palette.purple : palette.green));
   }
 
   setClock(text) {
@@ -351,11 +352,7 @@ export class CombatView {
     const y = this.machineGroup ? this.machineTopY : groundY - 60;
     if (event.amount > 0) {
       floatText(this.scene, x, y, `+${Math.round(event.amount)}`, palette.green, { kind: 'title' });
-      burst(this.scene, x, y + 8, { colors: [palette.green, palette.yellow], count: 8, speed: [40, 90], spread: Math.PI * 0.8, depth: 31 });
-      if (!reducedMotion()) for (let index = 0; index < 6; index++) {
-        const spark = this.scene.add.image(x + Phaser.Math.Between(-30, 30), groundY - Phaser.Math.Between(10, 50), 'spark').setDepth(30).setScale(2);
-        this.scene.tweens.add({ targets: spark, y: spark.y - Phaser.Math.Between(8, 22), alpha: 0, duration: 400, onComplete: () => spark.destroy() });
-      }
+      burst(this.scene, x, y + 8, { colors: [palette.green, palette.yellow], count: 8, spread: Math.PI * 0.8, depth: 31 });
       sfx.play('repair');
     } else if (event.amount < 0) {
       floatText(this.scene, x, y, `${Math.round(event.amount)}`, palette.red, { kind: 'title' });
@@ -375,7 +372,11 @@ export class CombatView {
     floatText(this.scene, x, this.spriteTop(view.sprite) - 6, `-${Math.round(event.amount)}`, event.effective ? palette.yellow : palette.text, { kind: 'title' });
     if (event.effective) floatText(this.scene, x, this.spriteTop(view.sprite) + 12, '¡EFECTIVO!', palette.yellow);
     view.bar.setValue(event.hp, event.maxHp);
-    burst(this.scene, x, this.spriteTop(view.sprite) + 14, { colors: event.effective ? [palette.yellow, palette.orange, palette.text] : [palette.text, palette.borderLight], count: event.effective ? 12 : 6, speed: [40, event.effective ? 120 : 80], depth: 31 });
+    burst(this.scene, x, this.spriteTop(view.sprite) + 14, {
+      colors: event.effective ? [palette.yellow, palette.orange] : [palette.text, palette.borderLight],
+      count: event.effective ? 10 : 5, depth: 31,
+    });
+    // Golpe efectivo: frenada de impacto y sacudida corta.
     if (event.effective) {
       hitStop(this.scene, 70);
       if (!reducedMotion()) this.scene.cameras.main.shake(110, 0.004);
@@ -463,10 +464,9 @@ export class CombatView {
     this.displayStats[event.stat] = event.value;
     this.refreshPlayerStats(true);
     sfx.play('hurt');
-    if (event.stat === 'patience') {
+    if (event.stat === 'patience' && event.amount > 0) {
       haptic(25);
-      edgePulse(this.scene, palette.red, { repeat: 0, thickness: 3, alpha: 0.6, duration: 160, depth: 70 });
-      burst(this.scene, techPosition.x, this.spriteTop(this.techSprite) + 10, { colors: [palette.red, palette.text], count: 6, speed: [30, 70], depth: 31 });
+      edgePulse(this.scene, palette.red);
     }
     await wait(this.scene, 400 * speed);
   }
@@ -522,7 +522,7 @@ export class CombatView {
     this.updateRepair(event.progress, event.required, true);
     this.tintMachine(0xc58cff);
     if (!reducedMotion()) this.scene.cameras.main.shake(220, 0.006);
-    edgePulse(this.scene, palette.purple, { repeat: 1, thickness: 4, depth: 70 });
+    edgePulse(this.scene, palette.purple);
     floatText(this.scene, this.layout.machinePosition.x, this.layout.groundY - 80, '¡ROTA!', palette.purple, { kind: 'title', duration: 1200 });
     this.addLog(event.text, palette.purple);
     sfx.play('alarm');
@@ -555,12 +555,8 @@ export class CombatView {
     this.scene.add.text(width / 2, stageTop + 96, event.text, textStyle('body', { align: 'center', wordWrap: { width: panelWidth - 16 } })).setOrigin(0.5).setDepth(61);
     title.setScale(0.6);
     this.scene.tweens.add({ targets: title, scale: Math.min(1, (panelWidth - 16) / title.width), duration: 220, ease: 'Back.easeOut' });
-    // Victoria: destello y confeti; colapso: la pantalla se tiñe de rojo.
-    if (['repaired', 'won'].includes(event.outcome)) {
-      screenFlash(this.scene, palette.text, { alpha: 0.35, duration: 260, depth: 59 });
-      confetti(this.scene, width / 2, stageTop + 50, { depth: 62 });
-      if (event.outcome === 'won') haptic([20, 40, 20]);
-    } else if (event.outcome === 'collapsed') {
+    if (['repaired', 'won'].includes(event.outcome)) confetti(this.scene, width / 2, stageTop + 42, { depth: 59 });
+    else if (event.outcome === 'collapsed') {
       screenFlash(this.scene, palette.red, { alpha: 0.4, duration: 520, depth: 59 });
       if (!reducedMotion()) this.scene.cameras.main.shake(260, 0.006);
     }

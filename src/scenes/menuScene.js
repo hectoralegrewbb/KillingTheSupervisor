@@ -1,3 +1,5 @@
+import { locale } from '../core/i18n.js';
+import { message as tr } from '../data/messages.js';
 import { mixer } from '../ui/mixer.js';
 // Menú principal estilo retro, sin recuadros: CONTINUAR la partida en curso (pasa
 // por el vestuario) o PARTIDA NUEVA eligiendo la duración del turno y armando el
@@ -25,11 +27,11 @@ let introPlayed = false;
 const gameVersion = 'v' + version;
 
 const modeBlurbs = {
-  completo: '10 min reales · 6 a 12 líneas',
-  expres: '5 min reales · 2 a 5 líneas',
+  completo: tr('menuScene.fullHint'),
+  expres: tr('menuScene.shortHint'),
 };
 
-const modeShortLabels = { completo: 'COMPLETO', expres: 'EXPRÉS' };
+const modeShortLabels = { completo: tr('menuScene.full'), expres: tr('menuScene.short') };
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -118,7 +120,7 @@ export class MenuScene extends Phaser.Scene {
     const kicker = this.add.text(centerX, titleY, 'DON’T KILL THE', textStyle('title', { color: css(palette.red) })).setOrigin(0.5);
     this.titleLetters = this.drawTitleLetters(centerX, titleY + 30);
     const subtitle = this.add
-      .text(centerX, titleY + 52, 'RPG por turnos de mantenimiento bajo presión', textStyle(subtitleKind, { color: css(palette.muted), align: 'center', wordWrap: { width: width - 32 } }))
+      .text(centerX, titleY + 52, tr('menuScene.subtitle'), textStyle(subtitleKind, { color: css(palette.muted), align: 'center', wordWrap: { width: width - 32 } }))
       .setOrigin(0.5, 0);
 
     const tech = this.add.sprite(charX, charY, 'char_tecnico', 0).setScale(3).setOrigin(0.5, 1);
@@ -220,9 +222,9 @@ export class MenuScene extends Phaser.Scene {
   drawFooter() {
     const { width, height, centerX } = this.screen;
     this.add
-      .text(centerX, height - 56, 'Cada día es una planta nueva. Si te ponen F, te despiden.', textStyle('body', { color: css(palette.muted), align: 'center', wordWrap: { width: width - 32 } }))
+      .text(centerX, height - 56, tr('menuScene.warning'), textStyle('body', { color: css(palette.muted), align: 'center', wordWrap: { width: width - 32 } }))
       .setOrigin(0.5, 1);
-    const soundLabel = () => (sfx.isMuted() ? 'SONIDO: NO' : 'SONIDO: SÍ');
+    const soundLabel = () => (sfx.isMuted() ? tr('menuScene.muted') : tr('menuScene.sound'));
     createTextLink(this, {
       x: 8,
       y: height - 34,
@@ -232,7 +234,7 @@ export class MenuScene extends Phaser.Scene {
         label.setText(soundLabel());
       },
     });
-    createTextLink(this, { x: width - 8, y: height - 34, originX: 1, text: 'PANTALLA COMPLETA', onClick: () => this.toggleFullscreen() });
+    createTextLink(this, { x: width - 8, y: height - 34, originX: 1, text: tr('menuScene.fullscreen'), onClick: () => this.toggleFullscreen() });
     this.add.text(centerX, height - 8, gameVersion, textStyle('label', { color: css(palette.dim) })).setOrigin(0.5, 1);
   }
 
@@ -256,13 +258,13 @@ export class MenuScene extends Phaser.Scene {
     const menuItems = [];
     if (run) {
       menuItems.push({
-        label: 'CONTINUAR',
-        sublabel: `${run.tech.name} · día ${run.day} · ${formatThousands(run.totalScore)} pts${abandonInfo(run) ? (abandonInfo(run).penalty > 0 ? ` · faltazo −${abandonInfo(run).penalty} oficio` : ' · faltazo') : ''}`,
+        label: tr('menuScene.next'),
+        sublabel: `${run.tech.name} · ${tr('menuScene.dayName')} ${run.day} · ${formatThousands(run.totalScore)} pts${abandonInfo(run) ? (abandonInfo(run).penalty > 0 ? ` · faltazo −${abandonInfo(run).penalty} oficio` : ' · faltazo') : ''}`,
         accent: palette.green,
         onSelect: () => this.goTo('vestuario', { run }),
       });
     }
-    menuItems.push({ label: 'PARTIDA NUEVA', sublabel: 'planta sorpresa', onSelect: () => this.showView('mode') });
+    menuItems.push({ label: tr('menuScene.newGame'), sublabel: tr('menuScene.random'), onSelect: () => this.showView('mode') });
     const menu = new TextMenu(this, { x: this.screen.centerX, y: this.metrics.menuTop, items: menuItems, width: Math.min(320, this.screen.width - 40) });
     this.items.push(menu);
     this.drawRecords(this.metrics.menuTop + menu.height + 22);
@@ -270,13 +272,13 @@ export class MenuScene extends Phaser.Scene {
 
   drawRecords(top) {
     const { width, centerX } = this.screen;
-    this.items.push(this.add.text(centerX, top, 'RÉCORDS', textStyle('label', { color: css(palette.yellow) })).setOrigin(0.5, 0));
+    this.items.push(this.add.text(centerX, top, tr('menuScene.records'), textStyle('label', { color: css(palette.yellow) })).setOrigin(0.5, 0));
     let y = top + 14;
     Object.values(shiftModes).forEach((mode) => {
       const bestRun = readBestRun(mode.id);
       const bestShift = readBestScore(mode.id);
-      const runText = bestRun ? `duraste ${bestRun.days} día${bestRun.days === 1 ? '' : 's'} · ${formatThousands(bestRun.totalScore)} pts` : 'nadie te despidió aún';
-      const shiftText = bestShift ? ` · mejor día ${formatThousands(bestShift.score)} (${bestShift.rank})` : '';
+      const runText = bestRun ? `${tr('menuScene.lasted')} ${bestRun.days} ${tr('menuScene.dayName')}${bestRun.days === 1 ? '' : 's'} · ${formatThousands(bestRun.totalScore)} pts` : tr('menuScene.employed');
+      const shiftText = bestShift ? ` · ${tr('menuScene.best')} ${formatThousands(bestShift.score)} (${bestShift.rank})` : '';
       const line = this.add
         .text(centerX, y, `${modeShortLabels[mode.id]}: ${runText}${shiftText}`, textStyle('body', { color: css(bestRun ? palette.text : palette.dim), align: 'center', wordWrap: { width: width - 32 } }))
         .setOrigin(0.5, 0);
@@ -289,19 +291,19 @@ export class MenuScene extends Phaser.Scene {
     const run = readRun();
     const { centerX, width } = this.screen;
     const top = this.metrics.menuTop;
-    this.items.push(this.add.text(centerX, top, 'ELEGÍ CUÁNTO TIEMPO TENÉS', textStyle('label', { color: css(palette.yellow) })).setOrigin(0.5, 0));
+    this.items.push(this.add.text(centerX, top, tr('menuScene.selectMode'), textStyle('label', { color: css(palette.yellow) })).setOrigin(0.5, 0));
     const menuItems = Object.values(shiftModes).map((mode) => ({
-      label: mode.label,
+      label: locale === 'en' ? modeShortLabels[mode.id] : mode.label,
       sublabel: modeBlurbs[mode.id],
       accent: palette.green,
       onSelect: () => this.goTo('creator', { modeId: mode.id, forcedSeed: this.forcedSeed }),
     }));
-    menuItems.push({ label: 'VOLVER', labelKind: 'label', accent: palette.muted, onSelect: () => this.showView('main') });
+    menuItems.push({ label: tr('menuScene.back'), labelKind: 'label', accent: palette.muted, onSelect: () => this.showView('main') });
     const menu = new TextMenu(this, { x: centerX, y: top + 24, items: menuItems, width: Math.min(320, width - 40) });
     this.items.push(menu);
     if (run) {
       this.items.push(this.add
-        .text(centerX, top + 24 + menu.height + 14, `Ojo: se pierde tu partida en el día ${run.day}.`, textStyle('body', { color: css(palette.amber), align: 'center', wordWrap: { width: width - 32 } }))
+        .text(centerX, top + 24 + menu.height + 14, tr('menuScene.overwrite', { day: run.day }), textStyle('body', { color: css(palette.amber), align: 'center', wordWrap: { width: width - 32 } }))
         .setOrigin(0.5, 0));
     }
   }
@@ -325,6 +327,6 @@ export class MenuScene extends Phaser.Scene {
     sfx.unlock();
     const run = startNewRun(modeId);
     const session = createDaySession(run, this.forcedSeed);
-    transitionTo(this, () => this.scene.start('plant', { session, run }), { kind: 'loader', title: 'FICHANDO' });
+    transitionTo(this, () => this.scene.start('plant', { session, run }), { kind: 'loader', title: tr('menuScene.clockingIn') });
   }
 }

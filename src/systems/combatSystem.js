@@ -1,3 +1,4 @@
+import { message as tr } from '../data/messages.js';
 import { drawLine } from '../core/rotation.js';
 // Combate "Reparar bajo presión". Lógica pura: recibe la acción del jugador y
 // devuelve una lista de eventos que la escena reproduce como animaciones.
@@ -115,7 +116,7 @@ export class CombatSystem {
     if (action.item && (this.session.tech.items[action.item] ?? 0) <= 0) return { enabled: false, reason: 'No te quedan.' };
     if (action.target === 'enemy' && !this.presentEnemies().length) return { enabled: false, reason: 'No hay nadie a quien apuntar.' };
     if (action.id === 'candadoLoto' && this.hasPlayerStatus('loto')) return { enabled: false, reason: 'El candado ya está puesto.' };
-    if (this.incident?.domain === 'labia' && isPatchAction(action)) return { enabled: false, reason: 'Un papel no se arregla con cinta.' };
+    if (this.incident?.domain === 'labia' && isPatchAction(action)) return { enabled: false, reason: tr('combatSystem.paperwork') };
     return { enabled: true, reason: '' };
   }
 

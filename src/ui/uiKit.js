@@ -164,8 +164,7 @@ export class PixelButton {
 }
 
 export class PixelBar {
-  constructor(scene, { x, y, width, height = 6, color = palette.green, background = palette.bgDeep, depth = 0, fixed = false, trail = true }) {
-    this.trailEnabled = trail;
+  constructor(scene, { x, y, width, height = 6, color = palette.green, background = palette.bgDeep, depth = 0, fixed = false }) {
     this.scene = scene;
     this.x = x;
     this.y = y;
@@ -174,19 +173,39 @@ export class PixelBar {
     this.color = color;
     this.backgroundColor = background;
     this.ratio = 1;
-    // Rastro: la parte perdida queda clara un instante y se vacía de a poco.
-    this.trail = { ratio: 1 };
     this.graphics = scene.add.graphics().setDepth(depth);
     if (fixed) fixToCamera(this.graphics);
     this.redraw();
   }
 
+  // Solo las barras de recursos muestran cuánto se perdió en el último golpe.
+  withTrail() {
+    this.trail = { ratio: this.ratio };
+    return this;
+  }
+
   setValue(value, max, { animate = true, color } = {}) {
     const target = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+    const still = reducedMotion();
+    if (still) animate = false;
+    if (this.trail && (target !== this.lastTarget || still && this.trail.ratio !== target)) {
+      // Un golpe consecutivo reemplaza el destino anterior sin borrar el rastro visible.
+      const trail = this.trail;
+      this.scene.tweens.killTweensOf(trail);
+      if (!still && target < this.lastTarget) {
+        trail.ratio = Math.max(this.ratio, trail.ratio);
+        this.scene.tweens.add({
+          targets: trail, ratio: target, delay: 160, duration: 290, ease: 'Quad.easeIn',
+          onUpdate: () => this.redraw(),
+        });
+      } else {
+        trail.ratio = target;
+      }
+      this.lastTarget = target;
+    }
     if (color !== undefined) this.color = color;
     if (!animate && this.ratio === target && this.lastColor === this.color && !this.scene.tweens.isTweening(this)) return this;
     this.lastColor = this.color;
-    this.startTrail(target);
     this.scene.tweens.killTweensOf(this);
     if (animate) {
       this.scene.tweens.add({ targets: this, ratio: target, duration: 260, ease: 'Quad.easeOut', onUpdate: () => this.redraw() });
@@ -197,42 +216,18 @@ export class PixelBar {
     return this;
   }
 
-  startTrail(target) {
-    const trail = this.trail;
-    const shown = Math.max(trail.ratio, this.ratio);
-    const firstValue = !this.hasValue;
-    this.hasValue = true;
-    if (firstValue || !this.trailEnabled || target >= shown - 0.004 || reducedMotion()) {
-      if (!this.scene.tweens.isTweening(trail)) trail.ratio = target;
-      return;
-    }
-    if (this.scene.tweens.isTweening(trail) && trail.ratio > target) return;
-    trail.ratio = shown;
-    this.scene.tweens.add({
-      targets: trail,
-      ratio: target,
-      delay: 260,
-      duration: 420,
-      ease: 'Quad.easeIn',
-      onUpdate: () => this.redraw(),
-      onComplete: () => this.redraw(),
-    });
-  }
-
   redraw() {
     const graphics = this.graphics;
-    if (!graphics.active) return;
     graphics.clear();
     graphics.fillStyle(0x000000, 1);
     graphics.fillRect(this.x - 1, this.y - 1, this.width + 2, this.height + 2);
     graphics.fillStyle(this.backgroundColor, 1);
     graphics.fillRect(this.x, this.y, this.width, this.height);
-    const trailWidth = Math.round(this.width * this.trail.ratio);
-    if (trailWidth > Math.round(this.width * this.ratio)) {
-      graphics.fillStyle(0xfff3c4, 0.85);
-      graphics.fillRect(this.x, this.y, trailWidth, this.height);
-    }
     const fillWidth = Math.round(this.width * this.ratio);
+    if (this.trail && this.ratio >= this.lastTarget && this.trail.ratio > this.ratio) {
+      graphics.fillStyle(0xfff3c4, 0.85);
+      graphics.fillRect(this.x + fillWidth, this.y, Math.round(this.width * this.trail.ratio) - fillWidth, this.height);
+    }
     if (fillWidth > 0) {
       graphics.fillStyle(this.color, 1);
       graphics.fillRect(this.x, this.y, fillWidth, this.height);
@@ -260,7 +255,7 @@ export class PixelBar {
 
   destroy() {
     this.scene.tweens.killTweensOf(this);
-    this.scene.tweens.killTweensOf(this.trail);
+    if (this.trail) this.scene.tweens.killTweensOf(this.trail);
     this.graphics.destroy();
   }
 }

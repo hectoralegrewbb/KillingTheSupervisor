@@ -17,8 +17,8 @@ export function ensurePixelTexture(scene) {
 
 const randomBetween = (min, max) => min + Math.random() * (max - min);
 
-// Estallido de píxeles con gravedad. fixed: en pantalla (UI), si no en el mundo.
-export function burst(scene, x, y, { colors = [palette.yellow, palette.text], count = 10, speed = [40, 110], life = [380, 700], gravity = 220, size = 1, depth = 80, fixed = false, angle = -Math.PI / 2, spread = Math.PI * 2 } = {}) {
+// Estallido de píxeles con gravedad.
+export function burst(scene, x, y, { colors = [palette.yellow, palette.text], count = 10, speed = [40, 110], life = [210, 300], gravity = 220, size = 1, depth = 80, angle = -Math.PI / 2, spread = Math.PI * 2 } = {}) {
   if (reducedMotion() || !scene.sys.isActive()) return;
   const key = ensurePixelTexture(scene);
   for (let index = 0; index < count; index++) {
@@ -28,7 +28,6 @@ export function burst(scene, x, y, { colors = [palette.yellow, palette.text], co
     const vy = Math.sin(direction) * velocity;
     const duration = randomBetween(life[0], life[1]);
     const particle = scene.add.image(Math.round(x), Math.round(y), key).setScale(size).setDepth(depth).setTint(colors[index % colors.length]);
-    if (fixed) particle.setScrollFactor(0);
     scene.tweens.addCounter({
       from: 0,
       to: duration / 1000,
@@ -44,9 +43,18 @@ export function burst(scene, x, y, { colors = [palette.yellow, palette.text], co
   }
 }
 
-// Confeti para victorias: cae desde arriba de un punto, colores de la paleta.
+// Confeti por detrás del panel de resultado.
 export function confetti(scene, x, y, options = {}) {
-  burst(scene, x, y, { colors: [palette.yellow, palette.green, palette.blue, palette.orange, palette.red], count: 22, speed: [70, 170], life: [650, 1100], gravity: 260, spread: Math.PI * 0.9, ...options });
+  burst(scene, x, y, { colors: [palette.yellow, palette.green, palette.blue, palette.orange, palette.red], count: 16, speed: [100, 190], life: [260, 300], gravity: 550, spread: Math.PI * 0.9, ...options });
+}
+
+// Usar el encuadre del combate, que puede ser más chico que el canvas.
+export function edgePulse(scene, color) {
+  if (reducedMotion()) return;
+  const { width, height } = scene.cameras.main;
+  const frame = scene.add.graphics().setDepth(70);
+  frame.lineStyle(3, color, 0.7).strokeRect(2, 2, width - 4, height - 4);
+  scene.tweens.add({ targets: frame, alpha: 0, duration: 240, onComplete: () => frame.destroy() });
 }
 
 // Entrada escalonada: cada objeto sube unos píxeles mientras aparece.
@@ -82,8 +90,9 @@ export function screenFlash(scene, color = 0xffffff, { alpha = 0.3, duration = 2
   return flash;
 }
 
-// Marco de color que late en el borde de la pantalla (alarmas, daño).
-export function edgePulse(scene, color = palette.red, { thickness = 4, repeat = 1, duration = 260, alpha = 0.8, depth = 150 } = {}) {
+// Marco de color que late en el borde de toda la pantalla (alarmas de planta):
+// va fijo a la UI aunque la cámara del mapa tenga otro encuadre.
+export function framePulse(scene, color = palette.red, { thickness = 4, repeat = 1, duration = 260, alpha = 0.8, depth = 150 } = {}) {
   const { width, height } = scene.scale;
   const frame = scene.add.graphics().setDepth(depth).setScrollFactor(0).setAlpha(0);
   frame.fillStyle(color, 1);

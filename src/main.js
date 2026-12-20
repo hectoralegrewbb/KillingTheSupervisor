@@ -1,3 +1,4 @@
+import { locale } from './core/i18n.js';
 // Punto de entrada: configuración de Phaser, tamaño adaptable y registro de escenas.
 import { BootScene } from './scenes/bootScene.js';
 import { MenuScene } from './scenes/menuScene.js';
@@ -12,6 +13,7 @@ import { palette, css } from './ui/theme.js';
 import { installPixelTextPatch } from './ui/textPatch.js';
 import { computeGameSize, installResponsiveScale } from './ui/screen.js';
 
+document.documentElement.lang = locale === 'en' ? 'en' : 'es-AR';
 installPixelTextPatch();
 
 const initialSize = computeGameSize(window.innerWidth, window.innerHeight);

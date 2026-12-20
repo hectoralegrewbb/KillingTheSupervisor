@@ -8,11 +8,9 @@ import { generatePlayerTexture } from '../ui/pixelArt.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { createTextLink, createArrowSelector } from '../ui/textMenu.js';
 import { promptText } from '../ui/domPrompt.js';
-import { screenInfo, onScreenResize } from '../ui/screen.js';
+import { screenInfo, onScreenResize, reducedMotion } from '../ui/screen.js';
 import { transitionTo } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
-import { reducedMotion } from '../ui/screen.js';
-import { burst, staggerIn } from '../ui/juice.js';
 
 const previewKey = 'char_preview';
 const barSegments = 10;
@@ -56,8 +54,8 @@ export class CreatorScene extends Phaser.Scene {
     const handler = (event) => {
       if (this.starting || document.querySelector('dialog[open]') || !this.input.enabled) return;
       const code = event.code;
-      if (this.step === 'oficio' && (code === 'ArrowLeft' || code === 'KeyA')) { sfx.play('tick'); this.cycleClass(-1, -1); }
-      else if (this.step === 'oficio' && (code === 'ArrowRight' || code === 'KeyD')) { sfx.play('tick'); this.cycleClass(1, 1); }
+      if (this.step === 'oficio' && (code === 'ArrowLeft' || code === 'KeyA')) { sfx.play('tick'); this.cycleClass(-1); }
+      else if (this.step === 'oficio' && (code === 'ArrowRight' || code === 'KeyD')) { sfx.play('tick'); this.cycleClass(1); }
       else if (code === 'Enter' || code === 'NumpadEnter') {
         sfx.play('click');
         if (this.step === 'oficio') this.goToStep('pinta');
@@ -93,26 +91,26 @@ export class CreatorScene extends Phaser.Scene {
     return { portrait, preview: { x: Math.round(leftWidth / 2), y: 214, scale: 7 }, panel: { x: leftWidth + 8, y: 54, width: width - leftWidth - 24 }, bottomY: height - 22 };
   }
 
-  render({ hop = false, direction = 0 } = {}) {
+  render() {
     this.items.forEach((item) => item.destroy());
     this.items = [];
     this.walkTimer?.remove();
-    this.drawPreview(hop);
+    this.drawPreview();
     if (this.step === 'pinta') this.renderLook();
-    else this.renderClass(direction);
+    else this.renderClass();
   }
 
-  drawPreview(hop = false) {
+  drawPreview() {
     const { preview } = this.frame;
     generatePlayerTexture(this, this.draft.appearance, appearanceOptions, previewKey);
     const shadow = this.keep(this.add.ellipse(preview.x, preview.y + 2, 18 * preview.scale * 0.6, 10, 0x000000, 0.35));
     shadow.setDepth(1);
     const sprite = this.keep(this.add.sprite(preview.x, preview.y, previewKey, 0).setOrigin(0.5, 1).setScale(preview.scale).setDepth(2));
-    // Saltito con polvo al cambiar de oficio o de pinta.
-    if (hop && !reducedMotion()) {
-      sprite.setY(preview.y - 14);
-      this.tweens.add({ targets: sprite, y: preview.y, duration: 320, ease: 'Bounce.easeOut' });
-      this.time.delayedCall(170, () => burst(this, preview.x, preview.y, { colors: [palette.muted, palette.borderLight], count: 10, speed: [25, 70], spread: Math.PI * 0.9, gravity: 120, depth: 3 }));
+    if (reducedMotion()) return;
+    if (this.changingClass) {
+      sprite.setY(preview.y - 10);
+      const hop = this.tweens.add({ targets: sprite, y: preview.y, duration: 230, ease: 'Back.easeOut' });
+      sprite.once('destroy', () => hop.remove());
     }
     let frame = 0;
     this.walkTimer = this.time.addEvent({
@@ -127,9 +125,9 @@ export class CreatorScene extends Phaser.Scene {
 
   // ---------- Paso 1: oficio ----------
 
-  renderClass(direction = 0) {
+  renderClass() {
     const { width, centerX } = this.screen;
-    const { panel, bottomY, portrait, rowHeight } = this.frame;
+    const { panel, bottomY, portrait } = this.frame;
     const techClass = techClasses[this.draft.classId];
     this.keep(this.add.text(centerX, portrait ? 22 : 16, 'ELEGÍ TU OFICIO', textStyle('title', { color: css(palette.yellow) })).setOrigin(0.5, 0));
     const selector = this.keep(createArrowSelector(this, {
@@ -142,7 +140,12 @@ export class CreatorScene extends Phaser.Scene {
       onChange: (step) => this.cycleClass(step),
     }));
     selector.container.setDepth(5);
-    const firstNew = this.items.length;
+    if (this.changingClass && !reducedMotion()) {
+      // El selector conserva su zona táctil durante los cambios rápidos.
+      const selectorView = selector.container.setAlpha(0.6);
+      const fade = this.tweens.add({ targets: selectorView, alpha: 1, duration: 160 });
+      selectorView.once('destroy', () => fade.remove());
+    }
     let y = panel.y + 26;
     if (techClass.hard) {
       this.keep(this.add.text(panel.x + panel.width / 2, y, 'MODO DIFÍCIL', textStyle('label', { color: css(palette.red) })).setOrigin(0.5, 0));
@@ -150,21 +153,17 @@ export class CreatorScene extends Phaser.Scene {
     }
     const blurb = this.keep(this.add.text(panel.x + panel.width / 2, y, techClass.blurb, textStyle('body', { color: css(palette.muted), align: 'center', wordWrap: { width: panel.width } })).setOrigin(0.5, 0));
     y += blurb.height + 10;
-    y = this.drawAttributeBars(panel.x, y, panel.width, techClass.attributes, rowHeight);
+    y = this.drawAttributeBars(panel.x, y, panel.width, techClass.attributes);
     const items = techClass.items;
-    const itemsLine = this.keep(this.add
+    this.keep(this.add
       .text(panel.x + panel.width / 2, y + 6, `Arranca con mate x${items.mate} · cinta x${items.cinta} · facturas x${items.facturas}`, textStyle('body', { color: css(palette.muted), align: 'center', wordWrap: { width: panel.width } }))
       .setOrigin(0.5, 0));
-    // El nombre del oficio entra desde el lado de la flecha; el resto sube.
-    if (direction) staggerIn(this, [selector.container], { offsetX: direction * 18, offsetY: 0, duration: 200 });
-    const texts = this.items.slice(firstNew).filter((item) => item.type === 'Text' && item.originX !== 0 && item !== itemsLine);
-    staggerIn(this, [...texts, itemsLine], { step: 0, offsetY: 4, duration: 180 });
     this.keep(createTextLink(this, { x: 14, y: bottomY, originY: 0.5, text: '< VOLVER', onClick: () => this.backToMenu() }));
     this.keep(createTextLink(this, { x: width - 14, y: bottomY, originX: 1, originY: 0.5, kind: 'title', color: palette.yellow, hover: palette.green, text: 'SIGUIENTE >', onClick: () => this.goToStep('pinta') }));
   }
 
-  // Barras segmentadas que se llenan de a una, fila por fila, al cambiar de oficio.
-  drawAttributeBars(x, top, width, values, rowHeight = 22) {
+  drawAttributeBars(x, top, width, values) {
+    const rowHeight = this.frame.rowHeight ?? 22;
     const barWidth = barSegments * 7;
     const graphics = this.keep(this.add.graphics());
     const barX = x + width - barWidth - 26;
@@ -195,18 +194,20 @@ export class CreatorScene extends Phaser.Scene {
     if (reducedMotion()) paint(1);
     else {
       paint(0);
-      const fill = this.tweens.addCounter({ from: 0, to: 1, duration: 520, ease: 'Quad.easeOut', onUpdate: (tween) => paint(tween.getValue()), onComplete: () => paint(1) });
+      const fill = this.tweens.addCounter({ from: 0, to: 1, duration: 290, ease: 'Quad.easeOut', onUpdate: (tween) => paint(tween.getValue()), onComplete: () => paint(1) });
       graphics.once('destroy', () => fill.remove());
     }
     return top + attributeOrder.length * rowHeight;
   }
 
-  cycleClass(step, direction = step) {
+  cycleClass(step) {
     const index = classOrder.indexOf(this.draft.classId);
     const classId = classOrder[(index + step + classOrder.length) % classOrder.length];
     this.draft.classId = classId;
     if (!this.draft.customLook) this.draft.appearance = { ...defaultAppearance(classId), skin: this.draft.appearance.skin };
-    this.render({ hop: true, direction });
+    this.changingClass = true;
+    this.render();
+    this.changingClass = false;
   }
 
   // ---------- Paso 2: pinta ----------
@@ -249,13 +250,13 @@ export class CreatorScene extends Phaser.Scene {
     const index = Math.max(0, options.findIndex((option) => option.id === this.draft.appearance[key]));
     this.draft.appearance = { ...this.draft.appearance, [key]: options[(index + step + options.length) % options.length].id };
     this.draft.customLook = true;
-    this.render({ hop: true });
+    this.render();
   }
 
   randomizeLook() {
     this.draft.appearance = randomAppearance();
     this.draft.customLook = true;
-    this.render({ hop: true });
+    this.render();
   }
 
   rerollName() {
@@ -282,9 +283,7 @@ export class CreatorScene extends Phaser.Scene {
 
   goToStep(step) {
     this.step = step;
-    this.render({ hop: true });
-    const fresh = this.items.filter((item) => item.type === 'Text' || item.container);
-    staggerIn(this, fresh.map((item) => item.container ?? item), { step: 18, offsetY: 6, duration: 200 });
+    this.render();
   }
 
   backToMenu() {
