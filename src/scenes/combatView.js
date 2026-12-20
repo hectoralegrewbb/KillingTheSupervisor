@@ -6,6 +6,7 @@ import { readingMs, recordMessage } from '../ui/reading.js';
 import { reducedMotion } from '../ui/screen.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { PixelBar, createPanel, floatText, speechBubble, wait, drawPanel } from '../ui/uiKit.js';
+import { burst, confetti, edgePulse } from '../ui/juice.js';
 import { sfx, haptic } from '../ui/sfx.js';
 import { statusInfo } from '../data/playerActions.js';
 import { enemyArchetypes } from '../data/enemies.js';
@@ -141,9 +142,9 @@ export class CombatView {
     this.techSprite = scene.add.sprite(techPosition.x, techPosition.y, playerTextureKey, 0).setOrigin(0.5, 1).setScale(spriteScale).setDepth(10);
     createPanel(scene, 14, stageTop + 4, 138, 52, { fill: palette.bgDeep, alpha: 0.92 });
     this.patienceLabel = scene.add.text(20, stageTop + 9, '', textStyle('label'));
-    this.patienceBar = new PixelBar(scene, { x: 20, y: stageTop + 20, width: 126, height: 6, color: palette.green });
+    this.patienceBar = new PixelBar(scene, { x: 20, y: stageTop + 20, width: 126, height: 6, color: palette.green }).withTrail();
     this.focusLabel = scene.add.text(20, stageTop + 31, '', textStyle('label', { color: css(palette.blue) }));
-    this.focusBar = new PixelBar(scene, { x: 20, y: stageTop + 42, width: 126, height: 6, color: palette.blue });
+    this.focusBar = new PixelBar(scene, { x: 20, y: stageTop + 42, width: 126, height: 6, color: palette.blue }).withTrail();
     this.statusText = scene.add.text(14, stageTop + 60, '', textStyle('label', { color: css(palette.amber) }));
   }
 
@@ -187,7 +188,7 @@ export class CombatView {
     const archetype = enemyArchetypes[archetypeId];
     const sprite = scene.add.sprite(x, y, `char_${archetypeId}`, 0).setOrigin(0.5, 1).setScale(this.layout.spriteScale).setFlipX(true).setDepth(depth);
     const name = scene.add.text(x, y - 92, archetype.shortName, textStyle('label')).setOrigin(0.5).setDepth(11);
-    const bar = new PixelBar(scene, { x: x - 28, y: y - 84, width: 56, height: 5, color: palette.red, depth: 11 });
+    const bar = new PixelBar(scene, { x: x - 28, y: y - 84, width: 56, height: 5, color: palette.red, depth: 11 }).withTrail();
     const status = scene.add.text(x, y + 4, '', textStyle('label', { color: css(palette.amber) })).setOrigin(0.5, 0).setDepth(11);
     const zone = scene.add.zone(x - 32, y - 100, 64, 104).setOrigin(0).setDepth(12);
     return {
@@ -351,10 +352,7 @@ export class CombatView {
     const y = this.machineGroup ? this.machineTopY : groundY - 60;
     if (event.amount > 0) {
       floatText(this.scene, x, y, `+${Math.round(event.amount)}`, palette.green, { kind: 'title' });
-      if (!reducedMotion()) for (let index = 0; index < 6; index++) {
-        const spark = this.scene.add.image(x + Phaser.Math.Between(-30, 30), groundY - Phaser.Math.Between(10, 50), 'spark').setDepth(30).setScale(2);
-        this.scene.tweens.add({ targets: spark, y: spark.y - Phaser.Math.Between(8, 22), alpha: 0, duration: 400, onComplete: () => spark.destroy() });
-      }
+      burst(this.scene, x, y + 8, { colors: [palette.green, palette.yellow], count: 8, spread: Math.PI * 0.8, depth: 31 });
       sfx.play('repair');
     } else if (event.amount < 0) {
       floatText(this.scene, x, y, `${Math.round(event.amount)}`, palette.red, { kind: 'title' });
@@ -374,6 +372,10 @@ export class CombatView {
     floatText(this.scene, x, this.spriteTop(view.sprite) - 6, `-${Math.round(event.amount)}`, event.effective ? palette.yellow : palette.text, { kind: 'title' });
     if (event.effective) floatText(this.scene, x, this.spriteTop(view.sprite) + 12, '¡EFECTIVO!', palette.yellow);
     view.bar.setValue(event.hp, event.maxHp);
+    burst(this.scene, x, this.spriteTop(view.sprite) + 14, {
+      colors: event.effective ? [palette.yellow, palette.orange] : [palette.text, palette.borderLight],
+      count: event.effective ? 10 : 5, depth: 31,
+    });
     sfx.play('hit');
     await wait(this.scene, 450 * speed);
   }
@@ -456,7 +458,10 @@ export class CombatView {
     this.displayStats[event.stat] = event.value;
     this.refreshPlayerStats(true);
     sfx.play('hurt');
-    if (event.stat === 'patience') haptic(25);
+    if (event.stat === 'patience' && event.amount > 0) {
+      haptic(25);
+      edgePulse(this.scene, palette.red);
+    }
     await wait(this.scene, 400 * speed);
   }
 
@@ -543,6 +548,7 @@ export class CombatView {
     this.scene.add.text(width / 2, stageTop + 96, event.text, textStyle('body', { align: 'center', wordWrap: { width: panelWidth - 16 } })).setOrigin(0.5).setDepth(61);
     title.setScale(0.6);
     this.scene.tweens.add({ targets: title, scale: Math.min(1, (panelWidth - 16) / title.width), duration: 220, ease: 'Back.easeOut' });
+    if (['repaired', 'won'].includes(event.outcome)) confetti(this.scene, width / 2, stageTop + 42, { depth: 59 });
     this.addLog(event.text, style.color);
     await wait(this.scene, this.readTime(event.text));
   }

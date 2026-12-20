@@ -1,6 +1,6 @@
 import { readJson, writeJson } from '../core/storage.js';
 import { recentMessages } from './reading.js';
-export const version = '0.6.0';
+export const version = '0.6.1';
 const tutorialKey = 'kts.guide.v1';
 
 export function element(parent, tag, text, style = '') {

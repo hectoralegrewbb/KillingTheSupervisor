@@ -7,6 +7,7 @@ import { DispatchView } from './dispatchView.js';
 import { reducedMotion } from '../ui/screen.js';
 import { sfx } from '../ui/sfx.js';
 import { palette, textStyle, css, stateLabels, stateColors } from '../ui/theme.js';
+import { burst } from '../ui/juice.js';
 import { drawPanel } from '../ui/uiKit.js';
 import { machinePartsFor } from '../ui/pixelArt.js';
 import { tileSize, incidentServicePoint } from '../systems/plantLayout.js';
@@ -229,6 +230,10 @@ export class PlantView {
       if (previous && !incident) {
         view.restart = this.scene.time.now;
         sfx.play('restart');
+        const module = view.images?.[previous.moduleIndex ?? 0];
+        if (module) burst(this.scene, module.x + tileSize / 2, module.y, {
+          colors: [palette.green, palette.yellow], spread: Math.PI * 0.8, depth: depth.alarm - 1,
+        });
       }
       view.alarm.setVisible(Boolean(incident));
       if (view.graphics) {
