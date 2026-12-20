@@ -11,7 +11,8 @@ import { completeDay } from '../systems/runManager.js';
 import { saveBestScore } from '../core/storage.js';
 import { palette, textStyle, css, stateColors, stateLabels } from '../ui/theme.js';
 import { PixelButton, createPanel } from '../ui/uiKit.js';
-import { onScreenResize } from '../ui/screen.js';
+import { burst } from '../ui/juice.js';
+import { onScreenResize, reducedMotion } from '../ui/screen.js';
 import { transitionTo } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
 
@@ -40,6 +41,7 @@ export class ReportScene extends Phaser.Scene {
     mixer.setState('menu');
     const report = this.report;
     const firstTime = !this.applied;
+    this.animateIn = firstTime && !reducedMotion();
     if (firstTime) {
       const isRecord = saveBestScore(report.modeId, {
         score: report.score,
@@ -194,26 +196,46 @@ export class ReportScene extends Phaser.Scene {
     const report = this.report;
     const rankColor = rankColors[report.rank.id] ?? palette.text;
     const letter = this.add.text(rect.x + 32, rect.y + 36, report.rank.id, textStyle('huge', { color: css(rankColor) })).setOrigin(0.5).setDepth(1);
-    letter.setScale(0.3);
-    this.tweens.add({ targets: letter, scale: 1.4, duration: 500, ease: 'Back.easeOut' });
+    letter.setScale(this.animateIn ? 0.6 : 1.4);
+    if (this.animateIn) {
+      this.tweens.add({
+        targets: letter, scale: 1.4, duration: 260, ease: 'Back.easeOut',
+        onComplete: () => burst(this, letter.x, letter.y + 10, {
+          colors: [rankColor, palette.text], count: 8, speed: [30, 65], depth: 2,
+        }),
+      });
+    }
     this.add.text(rect.x + 60, rect.y + 10, report.rank.title, textStyle('label', { color: css(rankColor) })).setDepth(1);
     const rankText = this.add.text(rect.x + 60, rect.y + 22, report.rank.text, textStyle('body', { wordWrap: { width: rect.width - 68 }, lineSpacing: -3 })).setDepth(1);
 
     let y = Math.max(rect.y + 70, rankText.y + rankText.height + 6);
     const labelChars = Math.max(10, Math.floor((rect.width - 90) / bodyCharWidth));
-    report.breakdown.forEach((item) => {
-      this.add.text(rect.x + 10, y, truncate(item.label, labelChars), textStyle('body', { color: css(palette.muted) })).setDepth(1);
+    report.breakdown.forEach((item, index) => {
+      const label = this.add.text(rect.x + 10, y, truncate(item.label, labelChars), textStyle('body', { color: css(palette.muted) })).setDepth(1);
       const points = `${item.points > 0 ? '+' : ''}${formatThousands(item.points)}`.replace('+-', '-');
-      this.add.text(rect.x + rect.width - 10, y, points, textStyle('body', { color: css(item.points >= 0 ? palette.text : palette.red) })).setOrigin(1, 0).setDepth(1);
+      const value = this.add.text(rect.x + rect.width - 10, y, points, textStyle('body', { color: css(item.points >= 0 ? palette.text : palette.red) })).setOrigin(1, 0).setDepth(1);
+      if (this.animateIn) {
+        label.setAlpha(0);
+        value.setAlpha(0);
+        this.tweens.add({ targets: [label, value], alpha: 1, duration: 160, delay: index * 28 });
+      }
       y += 13;
     });
     y += 8;
     this.add.text(rect.x + 10, y + 5, tr('reportScene.score'), textStyle('label', { color: css(palette.muted) })).setDepth(1);
-    this.add.text(rect.x + rect.width - 10, y, formatThousands(report.score), textStyle('title')).setOrigin(1, 0).setDepth(1);
+    const scoreText = this.add.text(rect.x + rect.width - 10, y, formatThousands(report.score), textStyle('title')).setOrigin(1, 0).setDepth(1);
+    if (this.animateIn && report.score) {
+      scoreText.setText('0');
+      this.tweens.addCounter({
+        from: 0, to: report.score, delay: report.breakdown.length * 28, duration: 300, ease: 'Quad.easeOut',
+        onUpdate: (counter) => scoreText.setText(formatThousands(Math.round(counter.getValue()))),
+        onComplete: () => scoreText.setText(formatThousands(report.score)),
+      });
+    }
     y += 20;
     if (this.isRecord) {
       const record = this.add.text(rect.x + 10, y, tr('reportScene.record'), textStyle('label', { color: css(palette.green) })).setDepth(1);
-      this.tweens.add({ targets: record, alpha: 0.35, duration: 420, yoyo: true, repeat: -1 });
+      if (!reducedMotion()) this.tweens.add({ targets: record, alpha: 0.35, duration: 420, yoyo: true, repeat: -1 });
       y += 13;
     }
     const runText = this.add
@@ -248,8 +270,9 @@ export class ReportScene extends Phaser.Scene {
     graphics.lineStyle(3, palette.red, 0.9);
     graphics.strokeRect(-104, -22, 208, 44);
     stamp.add([graphics, this.add.text(0, 0, tr('reportScene.fired'), textStyle('title', { color: css(palette.red) })).setOrigin(0.5)]);
+    if (!this.animateIn) return;
     stamp.setScale(2).setAlpha(0);
-    this.tweens.add({ targets: stamp, scale: 1, alpha: 0.92, duration: 380, delay: 450, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: stamp, scale: 1, alpha: 0.92, duration: 260, delay: 450, ease: 'Back.easeOut' });
   }
 
   // ---------- Botones ----------

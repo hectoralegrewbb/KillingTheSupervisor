@@ -8,7 +8,7 @@ import { generatePlayerTexture } from '../ui/pixelArt.js';
 import { palette, textStyle, css } from '../ui/theme.js';
 import { createTextLink, createArrowSelector } from '../ui/textMenu.js';
 import { promptText } from '../ui/domPrompt.js';
-import { screenInfo, onScreenResize } from '../ui/screen.js';
+import { screenInfo, onScreenResize, reducedMotion } from '../ui/screen.js';
 import { transitionTo } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
 
@@ -55,7 +55,12 @@ export class CreatorScene extends Phaser.Scene {
   get frame() {
     const { width, height, portrait } = this.screen;
     if (portrait) {
-      return { portrait, preview: { x: Math.round(width / 2), y: 150, scale: 6 }, panel: { x: 16, y: 176, width: width - 32 }, bottomY: height - 28 };
+      // En pantallas altas las filas respiran y el bloque se centra en el espacio
+      // libre (antes quedaba medio celular vacío abajo).
+      const room = Math.max(0, height - 58 - 412);
+      const rowExtra = Math.min(8, Math.floor(room / 21));
+      const shift = Math.round(Math.min(110, (room - rowExtra * 7) / 2));
+      return { portrait, preview: { x: Math.round(width / 2), y: 150 + shift, scale: 6 }, panel: { x: 16, y: 176 + shift, width: width - 32 }, rowHeight: 22 + rowExtra, bottomY: height - 28 };
     }
     const leftWidth = Math.round(width * 0.36);
     return { portrait, preview: { x: Math.round(leftWidth / 2), y: 214, scale: 7 }, panel: { x: leftWidth + 8, y: 54, width: width - leftWidth - 24 }, bottomY: height - 22 };
@@ -76,6 +81,12 @@ export class CreatorScene extends Phaser.Scene {
     const shadow = this.keep(this.add.ellipse(preview.x, preview.y + 2, 18 * preview.scale * 0.6, 10, 0x000000, 0.35));
     shadow.setDepth(1);
     const sprite = this.keep(this.add.sprite(preview.x, preview.y, previewKey, 0).setOrigin(0.5, 1).setScale(preview.scale).setDepth(2));
+    if (reducedMotion()) return;
+    if (this.changingClass) {
+      sprite.setY(preview.y - 10);
+      const hop = this.tweens.add({ targets: sprite, y: preview.y, duration: 230, ease: 'Back.easeOut' });
+      sprite.once('destroy', () => hop.remove());
+    }
     let frame = 0;
     this.walkTimer = this.time.addEvent({
       delay: 420,
@@ -104,6 +115,12 @@ export class CreatorScene extends Phaser.Scene {
       onChange: (step) => this.cycleClass(step),
     }));
     selector.container.setDepth(5);
+    if (this.changingClass && !reducedMotion()) {
+      // El selector conserva su zona táctil durante los cambios rápidos.
+      const selectorView = selector.container.setAlpha(0.6);
+      const fade = this.tweens.add({ targets: selectorView, alpha: 1, duration: 160 });
+      selectorView.once('destroy', () => fade.remove());
+    }
     let y = panel.y + 26;
     if (techClass.hard) {
       this.keep(this.add.text(panel.x + panel.width / 2, y, 'MODO DIFÍCIL', textStyle('label', { color: css(palette.red) })).setOrigin(0.5, 0));
@@ -121,21 +138,40 @@ export class CreatorScene extends Phaser.Scene {
   }
 
   drawAttributeBars(x, top, width, values) {
-    const rowHeight = 22;
+    const rowHeight = this.frame.rowHeight ?? 22;
     const barWidth = barSegments * 7;
     const graphics = this.keep(this.add.graphics());
-    attributeOrder.forEach((id, index) => {
+    const barX = x + width - barWidth - 26;
+    const rows = attributeOrder.map((id, index) => {
       const y = top + index * rowHeight;
       const attribute = attributes[id];
       const value = values[id];
       this.keep(this.add.text(x, y, attribute.label, textStyle('body')));
-      const barX = x + width - barWidth - 26;
-      for (let segment = 0; segment < barSegments; segment++) {
-        graphics.fillStyle(segment < value ? attribute.color : palette.panelLight, 1);
-        graphics.fillRect(barX + segment * 7, y + 6, 6, 8);
-      }
-      this.keep(this.add.text(x + width, y + 2, String(value), textStyle('label', { color: css(value >= 7 ? palette.yellow : value <= 3 ? palette.red : palette.text) })).setOrigin(1, 0));
+      this.keep(this.add.text(x + width, y + 10, String(value), textStyle('label', { color: css(value >= 7 ? palette.yellow : value <= 3 ? palette.red : palette.text) })).setOrigin(1, 0.5));
+      return { y, value, color: attribute.color };
     });
+    const paint = (progress) => {
+      if (!graphics.active) return;
+      graphics.clear();
+      rows.forEach((row, index) => {
+        const rowProgress = Math.max(0, Math.min(1, progress * 1.6 - index * 0.09));
+        const filled = Math.round(row.value * rowProgress);
+        for (let segment = 0; segment < barSegments; segment++) {
+          graphics.fillStyle(segment < filled ? row.color : palette.panelLight, 1);
+          graphics.fillRect(barX + segment * 7, row.y + 6, 6, 8);
+          if (segment === filled - 1 && rowProgress < 1) {
+            graphics.fillStyle(0xffffff, 0.6);
+            graphics.fillRect(barX + segment * 7, row.y + 6, 6, 2);
+          }
+        }
+      });
+    };
+    if (reducedMotion()) paint(1);
+    else {
+      paint(0);
+      const fill = this.tweens.addCounter({ from: 0, to: 1, duration: 290, ease: 'Quad.easeOut', onUpdate: (tween) => paint(tween.getValue()), onComplete: () => paint(1) });
+      graphics.once('destroy', () => fill.remove());
+    }
     return top + attributeOrder.length * rowHeight;
   }
 
@@ -144,7 +180,9 @@ export class CreatorScene extends Phaser.Scene {
     const classId = classOrder[(index + step + classOrder.length) % classOrder.length];
     this.draft.classId = classId;
     if (!this.draft.customLook) this.draft.appearance = { ...defaultAppearance(classId), skin: this.draft.appearance.skin };
+    this.changingClass = true;
     this.render();
+    this.changingClass = false;
   }
 
   // ---------- Paso 2: pinta ----------

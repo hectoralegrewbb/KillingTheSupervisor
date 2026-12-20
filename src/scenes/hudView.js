@@ -174,7 +174,7 @@ export class HudView {
     const nameChars = Math.max(6, Math.floor((width - 34) / labelCharWidth));
     this.fixed(scene.add.text(x + 28, top + 2, truncate(this.session.techProfile.name.toUpperCase(), nameChars), textStyle('label', { color: css(palette.orange) })).setDepth(85));
     this.patienceText = this.fixed(scene.add.text(x + 28, top + 11, '', textStyle('body')).setDepth(85));
-    this.patienceBar = this.keep(new PixelBar(scene, { x: x + 28, y: top + 28, width: width - 40, height: 5, color: palette.green, depth: 85, fixed: true }));
+    this.patienceBar = this.keep(new PixelBar(scene, { x: x + 28, y: top + 28, width: width - 40, height: 5, color: palette.green, depth: 85, fixed: true }).withTrail());
     this.itemsText = this.fixed(scene.add.text(x + 8, top + 38, '', textStyle('body', { color: css(palette.text), lineSpacing: -3 })).setDepth(85));
     this.statusText = this.fixed(scene.add.text(x + 8, top + 74, '', textStyle('body', { color: css(palette.blue) })).setDepth(85));
     this.statusText.setWordWrapWidth(width - 14).setLineSpacing(-3);

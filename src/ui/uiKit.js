@@ -154,8 +154,31 @@ export class PixelBar {
     this.redraw();
   }
 
+  // Solo las barras de recursos muestran cuánto se perdió en el último golpe.
+  withTrail() {
+    this.trail = { ratio: this.ratio };
+    return this;
+  }
+
   setValue(value, max, { animate = true, color } = {}) {
     const target = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+    const still = reducedMotion();
+    if (still) animate = false;
+    if (this.trail && (target !== this.lastTarget || still && this.trail.ratio !== target)) {
+      // Un golpe consecutivo reemplaza el destino anterior sin borrar el rastro visible.
+      const trail = this.trail;
+      this.scene.tweens.killTweensOf(trail);
+      if (!still && target < this.lastTarget) {
+        trail.ratio = Math.max(this.ratio, trail.ratio);
+        this.scene.tweens.add({
+          targets: trail, ratio: target, delay: 160, duration: 290, ease: 'Quad.easeIn',
+          onUpdate: () => this.redraw(),
+        });
+      } else {
+        trail.ratio = target;
+      }
+      this.lastTarget = target;
+    }
     if (color !== undefined) this.color = color;
     if (!animate && this.ratio === target && this.lastColor === this.color && !this.scene.tweens.isTweening(this)) return this;
     this.lastColor = this.color;
@@ -177,6 +200,10 @@ export class PixelBar {
     graphics.fillStyle(this.backgroundColor, 1);
     graphics.fillRect(this.x, this.y, this.width, this.height);
     const fillWidth = Math.round(this.width * this.ratio);
+    if (this.trail && this.ratio >= this.lastTarget && this.trail.ratio > this.ratio) {
+      graphics.fillStyle(0xfff3c4, 0.85);
+      graphics.fillRect(this.x + fillWidth, this.y, Math.round(this.width * this.trail.ratio) - fillWidth, this.height);
+    }
     if (fillWidth > 0) {
       graphics.fillStyle(this.color, 1);
       graphics.fillRect(this.x, this.y, fillWidth, this.height);
@@ -204,6 +231,7 @@ export class PixelBar {
 
   destroy() {
     this.scene.tweens.killTweensOf(this);
+    if (this.trail) this.scene.tweens.killTweensOf(this.trail);
     this.graphics.destroy();
   }
 }

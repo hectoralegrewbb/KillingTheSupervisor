@@ -45,7 +45,7 @@ export const playerEffectHandlers = {
     if (!target || target.gone || target.awayRounds > 0) return [];
     if (!combat.rng.chance(effect.chance)) return [];
     target.stunned = 1;
-    return [{ type: 'enemyStatus', slot: target.slot, status: 'aturdido', text: `${target.archetype.name} quedó aturdido.` }];
+    return [{ type: 'enemyStatus', slot: target.slot, status: 'aturdido', text: `${target.archetype.name} se quedó en blanco.` }];
   },
 
   stunAll(combat, effect) {
@@ -72,7 +72,7 @@ export const playerEffectHandlers = {
 
   bribe(combat, effect, target) {
     if (!target) return [];
-    return combat.removeEnemy(target, `${target.archetype.name} se fue contento con dos medialunas.`);
+    return combat.removeEnemy(target, `${target.archetype.name} se fue feliz con dos medialunas.`);
   },
 
   heal(combat, effect) {

@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## 0.6.1 · Pruebas de combate, creador y parte · 2026-12-20
+
+- Las barras de paciencia, foco y vida muestran la pérdida reciente. Cada golpe actualiza el destino del rastro y una recuperación lo cancela. Los temporizadores y la reparación conservan sus barras habituales.
+- Chispas al golpear o reparar, borde rojo al perder paciencia y confeti detrás del resultado. Se mantiene la aceleración manual. Las animaciones nuevas respetan la preferencia de movimiento reducido.
+- Al elegir oficio se llenan las barras de atributos. El parte anima el rango, el desglose y el puntaje solo en la primera presentación.
+- Se corrigieron la despedida del pasante, las respuestas de aturdimiento y de las medialunas y el aviso de Segundo aire. Los trámites rechazan cinta, puenteo y golpecito sin gastar turno ni inventario.
+- Si la máquina está ocupada cuando debe volver una falla, el director reintenta 15 minutos de juego después. La cola existente se descarta al finalizar el turno. Las animaciones viven en memoria en sus escenas. Sin cambios de guardado, autenticación, red, rangos ni parámetros de dificultad.
+- Pruebas con `npm test`. En navegador, comprobar golpes seguidos, avance rápido, cambio de oficio y rotación del parte sin repetir premios.
+- Pendiente de revisión visual en pantallas angostas. En el parte de rango F, el sello de despido existente cruza parte del desglose.
+
 ## Teclado del taller · 2026-12-20
 
 - Las 24 reparaciones nuevas procesan una sola vez cada evento de teclado que Phaser entrega varias veces en el mismo cuadro. Dos pulsaciones distintas de la misma tecla siguen contando por separado. El filtro vive en memoria durante la ronda.

@@ -14,6 +14,7 @@ import { palette, textStyle, css } from '../ui/theme.js';
 import { PixelButton, PixelBar, createPanel } from '../ui/uiKit.js';
 import { reducedMotion, holdResize } from '../ui/screen.js';
 import { transitionTo, whenRevealed } from '../ui/transitions.js';
+import { confetti } from '../ui/juice.js';
 import { sfx } from '../ui/sfx.js';
 
 const bannerMs = 1800;
@@ -97,7 +98,7 @@ export class MinigameScene extends Phaser.Scene {
     createPanel(this, area.x, area.y, area.width, area.height, { fill: palette.bg });
     createPanel(this, footer.x, footer.y, footer.width, footer.height, { fill: palette.bgDeep });
     this.patienceLabel = this.add.text(footer.x + 8, footer.y + 6, '', textStyle('label'));
-    this.patienceBar = new PixelBar(this, { x: footer.x + 8, y: footer.y + 18, width: 120, height: 6, color: palette.green });
+    this.patienceBar = new PixelBar(this, { x: footer.x + 8, y: footer.y + 18, width: 120, height: 6, color: palette.green }).withTrail();
     const textX = this.layout.portrait ? footer.x + 8 : footer.x + 140;
     const textY = this.layout.portrait ? footer.y + 30 : footer.y + 5;
     this.instructionText = this.add.text(textX, textY, '', textStyle('body', { color: css(palette.text), wordWrap: { width: footer.x + footer.width - textX - 8 }, lineSpacing: -3 }));
@@ -293,6 +294,7 @@ export class MinigameScene extends Phaser.Scene {
     titleText.setScale(Math.min(1, (panelWidth - 20) / titleText.width) * 0.6);
     this.tweens.add({ targets: titleText, scale: Math.min(1, (panelWidth - 20) / titleText.width), duration: 220, ease: 'Back.easeOut' });
     this.add.text(centerX, centerY + 20, text, textStyle('body', { align: 'center', wordWrap: { width: panelWidth - 20 } })).setOrigin(0.5).setDepth(61);
+    if (outcome === 'repaired' && sound === 'win') confetti(this, centerX, centerY - 44, { depth: 59 });
     sfx.play(sound);
     this.refreshPatience();
     this.setInstruction(tr('minigameScene.leave'));
