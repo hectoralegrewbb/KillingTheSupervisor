@@ -14,6 +14,7 @@ import {
   dayDifficulty,
   progressionBalance,
   helperBalance,
+  gearBalance,
 } from '../config/balance.js';
 import { generatePlant, describeMachine } from './plantGenerator.js';
 import { FailureDirector } from './failureDirector.js';
@@ -23,6 +24,8 @@ import { buildShiftReport } from './scoreSystem.js';
 import { createTech, deriveStats } from './techProfile.js';
 import { QuietShift } from './quietShift.js';
 import { HelperSystem } from './helperSystem.js';
+import { Audit5s } from './audit5s.js';
+import { consume, drawItem, normalizeGear, receive } from './gearBag.js';
 
 const regenActivities = new Set(['planta', 'caminando']);
 
@@ -38,6 +41,7 @@ export class ShiftSession {
     this.combatRng = createRng(`${seed}:combate`);
     this.miscRng = createRng(`${seed}:varios`);
     this.quiet = new QuietShift(this);
+    this.audit = new Audit5s(this);
     this.director = new FailureDirector({
       plant: this.plant,
       mode: this.mode,
@@ -48,7 +52,10 @@ export class ShiftSession {
     });
     this.incidents = new IncidentSystem({ rng: createRng(`${seed}:incidentes`), crowdFactor: this.difficulty.crowdFactor });
     this.production = new ProductionSystem(this.plant.lines);
-    this.techProfile = tech ?? createTech();
+    // El equipo cambia durante el turno: se trabaja sobre una copia y vuelve a la partida con el parte.
+    const profile = tech ?? createTech();
+    this.techProfile = { ...profile, gear: normalizeGear(profile.gear, profile.gear ? null : profile.classId) };
+    this.findRng = createRng(`${seed}:hallazgos`);
     this.techStats = deriveStats(this.techProfile);
     this.tech = {
       patience: this.techStats.maxPatience,
@@ -76,6 +83,7 @@ export class ShiftSession {
       collapses: 0,
       escapes: 0,
       matesUsed: 0,
+      itemsFound: 0,
       minutesBy: { planta: 0, caminando: 0, combate: 0, vestuario: 0 },
     };
     this.lastInterceptAt = -Infinity;
@@ -84,6 +92,40 @@ export class ShiftSession {
     // Falla hacia la que va el técnico (el medio oficial no la toma).
     this.playerTargetId = null;
     this.helper = this.techStats.hasHelper ? new HelperSystem(this) : null;
+  }
+
+  // ---------- Equipo ----------
+
+  get gear() {
+    return this.techProfile.gear;
+  }
+
+  // Cambiar lo puesto recalcula al técnico. Los mates y cintas de regalo se dan solo al fichar.
+  setGear(gear) {
+    this.techProfile = { ...this.techProfile, gear };
+    this.techStats = deriveStats(this.techProfile);
+    this.tech.maxPatience = this.techStats.maxPatience;
+    this.tech.patience = Math.min(this.tech.patience, this.tech.maxPatience);
+    this.events.emit('gearChanged', gear);
+  }
+
+  useItem(id) {
+    const result = consume(this.gear, id);
+    if (result.ok) this.setGear(result.gear);
+    return result.ok;
+  }
+
+  // Al reparar bien, zafar o convencer al Jefe a veces aparece algo.
+  tryFind(source) {
+    const chance = gearBalance.findChance[source] + this.techStats.findBonus;
+    if (!this.findRng.chance(chance)) return null;
+    const id = drawItem(this.gear, this.findRng, this.day);
+    if (!id) return null;
+    const { gear, stored } = receive(this.gear, id);
+    this.setGear(gear);
+    this.stats.itemsFound++;
+    this.events.emit('itemFound', { id, stored, source });
+    return id;
   }
 
   get now() {
@@ -203,12 +245,13 @@ export class ShiftSession {
     this.earnOficio(Math.round(oficio * (byHelper ? helperBalance.oficioShare : 1)), byHelper ? 'medio oficial' : 'reparación');
     if (patched) {
       this.stats.patches++;
-      if (this.miscRng.chance(failureBalance.patchRecurrenceChance)) {
+      if (this.miscRng.chance(failureBalance.patchRecurrenceChance * this.techStats.recurrenceMult)) {
         const [minDelay, maxDelay] = failureBalance.patchRecurrenceRange;
         this.director.scheduleRecurrence(incident.machineId, incident.failureId, this.now + this.miscRng.range(minDelay, maxDelay), incident.moduleIndex);
       }
     } else {
       this.stats.cleanRepairs++;
+      if (!byHelper) this.tryFind('repair');
     }
     this.events.emit('incidentResolved', incident);
     return true;
@@ -217,6 +260,7 @@ export class ShiftSession {
   registerConvinced(incident, archetypeId) {
     this.stats.enemiesConvinced++;
     if (archetypeId === 'supervisor') this.stats.supervisors++;
+    if (archetypeId === 'jefe') this.tryFind('jefe');
     this.earnOficio(progressionBalance.oficio.convinced, 'convencido');
     if (incident) this.incidents.markConvinced(incident, archetypeId);
   }
@@ -226,13 +270,14 @@ export class ShiftSession {
     if (this.now < 30) this.stats.earlyCollapse = true;
     this.dropOficio();
     this.advanceMinutes(Math.round(techBalance.collapsePenaltyMinutes * this.techStats.collapseMult), 'vestuario');
-    this.tech.patience = Math.min(this.tech.maxPatience, techBalance.patienceAfterCollapse);
+    this.tech.patience = this.techStats.freshStart ? this.tech.maxPatience : Math.min(this.tech.maxPatience, techBalance.patienceAfterCollapse);
   }
 
   // ---------- Oficio ----------
 
   earnOficio(amount, reason) {
     if (amount <= 0) return;
+    amount = Math.round(amount * this.techStats.oficioMult);
     this.oficio.pool += amount;
     this.oficio.earned += amount;
     this.events.emit('oficioEarned', { amount, reason });

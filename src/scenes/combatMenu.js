@@ -16,6 +16,7 @@ const captions = {
   skills: tr('combatMenu.skills'),
   items: 'ITEMS',
   tecnicas: tr('combatMenu.techniques'),
+  bolsillo: tr('combatMenu.pocket'),
 };
 
 export class CombatMenu {
@@ -83,6 +84,7 @@ export class CombatMenu {
   render(menuId) {
     this.clear();
     const ids = menuId === 'main' ? [...this.mainMenu] : actionMenus[menuId].filter((id) => this.combat.isActionUnlocked(id));
+    if (menuId === 'items' && this.pocketCount()) ids.push('bolsillo');
     if (menuId !== 'main') ids.push('volver');
     const showFocus = menuId === 'skills' || menuId === 'tecnicas';
     const caption = showFocus ? `${captions[menuId]} · ${tr('combatMenu.focus')} ${Math.round(this.combat.player.focus)}` : captions[menuId];
@@ -107,15 +109,22 @@ export class CombatMenu {
     });
   }
 
+  // Cosas de un solo uso que lleva en el bolsillo.
+  pocketCount() {
+    return this.session.gear.pocket.filter((id) => actionMenus.bolsillo.includes(id)).length;
+  }
+
   buttonConfig(id) {
     const items = this.session.tech.items;
     if (id === 'skills') return { label: tr('combatMenu.skills'), sublabel: `${tr('combatMenu.focusLabel')} ${Math.round(this.combat.player.focus)}`, onClick: () => this.render('skills') };
     if (id === 'tecnicas') return { label: tr('combatMenu.tech'), sublabel: tr('combatMenu.skillTree'), accent: palette.orange, onClick: () => this.render('tecnicas') };
-    if (id === 'items') return { label: 'ITEMS', sublabel: `mate x${items.mate} · ${tr('combatMenu.tape')} x${items.cinta}`, onClick: () => this.render('items') };
+    if (id === 'bolsillo') return { label: tr('combatMenu.pocket'), sublabel: tr('combatMenu.pocketHint', { n: this.pocketCount() }), accent: palette.blue, onClick: () => this.render('bolsillo') };
+    if (id === 'items') return { label: 'ITEMS', sublabel: `mate x${items.mate} · ${this.pocketCount() ? `${tr('combatMenu.pocket').toLowerCase()} x${this.pocketCount()}` : `${tr('combatMenu.tape')} x${items.cinta}`}`, onClick: () => this.render('items') };
     if (id === 'volver') return { label: tr('combatMenu.back'), sublabel: '', accent: palette.muted, onClick: () => this.render('main') };
     const action = playerActions[id];
     const availability = this.combat.getActionAvailability(id);
-    const count = action.item ? ` x${items[action.item]}` : '';
+    const held = action.pocketItem ? this.session.gear.pocket.filter((item) => item === action.pocketItem).length : 0;
+    const count = action.item ? ` x${items[action.item]}` : held > 1 ? ` x${held}` : '';
     const cost = `${action.minutes}'${action.focusCost ? ` ${action.focusCost}F` : ''}`;
     return {
       label: `${actionName(action)}${count}`,

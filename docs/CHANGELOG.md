@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## 0.7.0 · Equipo, bolsillo y auditorías 5S · 2026-12-23
+
+- 39 ítems. 28 se equipan en cuatro ranuras y funcionan solos. 11 son de un solo uso y se gastan en las peleas desde ITEMS → BOLSILLO. Tres piezas del mismo conjunto (EPP, siesta o papeles) dan un extra.
+- El bolsillo arranca con 3 lugares y llega a 8. Dos se compran en el pañol y tres se ganan aprobando 1, 3 y 5 auditorías 5S.
+- La auditoría 5S se rinde una vez por turno desde ACTIVIDADES, sin alarmas. Son cinco pruebas, una por cada S, y se aprueba con cuatro. Una alarma la corta y después sigue en la misma S.
+- El pañol del vestuario vende cuatro cosas distintas por día con oficio y canjea lo que sobra. También aparecen ítems al reparar sin parche, al zafar de una interceptación, al convencer al Jefe y con rango S. Lo que no entra queda en objetos perdidos hasta fichar.
+- Cada oficio arranca con una pieza. Las partidas guardadas la reciben al continuar. El equipo se guarda en `kts.run` al cerrar el turno; salir a mitad del día lo deja como estaba al fichar.
+- En la simulación, el equipo suma entre medio día y un día de partida. No se tocó la dificultad.
+- Pruebas con `npm test` (se suma `tests/gear.mjs`) y navegador en horizontal y vertical. Falta probar en teléfonos físicos. Los textos de equipo están solo en español; las acciones de combate, también en inglés.
+
 ## Música original y efectos nuevos · 2026-12-23
 
 - Nueve temas chiptune compuestos para el juego reemplazan la música de terceros. La planta cambia por capas según las fallas y retoma el tema donde había quedado después de cada combate.

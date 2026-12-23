@@ -6,7 +6,8 @@ import { bindRotation } from './minigameRules.js';
 import { readJson, writeJson, removeKey } from '../core/storage.js';
 import { createTech } from './techProfile.js';
 import { ShiftSession } from './shiftSession.js';
-import { randomSeedCode } from '../core/rng.js';
+import { drawItem, normalizeGear, receive } from './gearBag.js';
+import { createRng, randomSeedCode } from '../core/rng.js';
 import { progressionBalance } from '../config/balance.js';
 
 const runKey = 'kts.run';
@@ -20,6 +21,9 @@ export function readRun() {
   if (!run || typeof run.day !== 'number') return null;
   // Partidas de la v0.2 (sin técnico): se les asigna un todero por defecto.
   if (!run.tech) run.tech = createTech();
+  // Partidas anteriores al equipo: arrancan con lo del oficio.
+  run.tech.gear = normalizeGear(run.tech.gear, run.tech.classId);
+  if (!run.tech.gear.seed) run.tech.gear.seed = randomSeedCode();
   return run;
 }
 
@@ -36,18 +40,20 @@ export function createDaySession(run, seed = null) {
 }
 
 export function startNewRun(modeId, tech = createTech()) {
-  return saveRun({ modeId, day: 1, totalScore: 0, history: [], startedAt: today(), tech });
+  const gear = { ...normalizeGear(tech.gear, tech.classId), seed: randomSeedCode() };
+  return saveRun({ modeId, day: 1, totalScore: 0, history: [], startedAt: today(), tech: { ...tech, gear } });
 }
 
 // Cierra el día: suma el puntaje y el oficio, y avanza; o despide y guarda el récord.
 export function completeDay(run, report) {
   const rankBonus = progressionBalance.oficio.rankBonus[report.rank.id] ?? 0;
   const oficio = (report.oficio?.pool ?? run.tech?.oficio ?? 0) + rankBonus;
+  const { gear, prize } = settleGear(run, report);
   const updated = {
     ...run,
     totalScore: run.totalScore + report.score,
     history: [...run.history, { day: run.day, rank: report.rank.id, score: report.score }],
-    tech: { ...run.tech, oficio },
+    tech: { ...run.tech, oficio, gear },
   };
   if (report.rank.id === firedRankId) {
     removeKey(runKey);
@@ -56,7 +62,15 @@ export function completeDay(run, report) {
   }
   updated.day = run.day + 1;
   saveRun(updated);
-  return { fired: false, run: updated, isRecord: false, rankBonus };
+  return { fired: false, run: updated, isRecord: false, rankBonus, prize };
+}
+
+// El equipo vuelve como quedó al sonar la sirena. Con rango S, alguien te deja algo raro en el locker.
+function settleGear(run, report) {
+  const gear = report.gear ?? normalizeGear(run.tech?.gear, run.tech?.classId);
+  if (report.rank.id !== 'S') return { gear, prize: null };
+  const prize = drawItem(gear, createRng(`${report.seed}:premio`), run.day, { minRarity: 'raro' });
+  return prize ? { gear: receive(gear, prize).gear, prize } : { gear, prize: null };
 }
 
 export function readBestRun(modeId) {

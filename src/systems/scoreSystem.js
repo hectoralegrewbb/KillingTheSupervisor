@@ -69,6 +69,7 @@ export function buildShiftReport(session) {
       recurrences: stats.recurrences,
     },
     stats: { ...stats, minutesBy: { ...stats.minutesBy } },
+    gear: session.gear,
     breakdown,
     score,
     rank: { id: rankId, ...rankTexts[rankId] },

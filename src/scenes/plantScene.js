@@ -3,6 +3,8 @@ import { drawLine } from '../core/rotation.js';
 import { readingMs } from '../ui/reading.js';
 import { mixer } from '../ui/mixer.js';
 import { openQuiet, closeQuiet, openAudio } from '../ui/quietPanel.js';
+import { openGear } from '../ui/gearPanel.js';
+import { gear as gearCatalog } from '../data/gear.js';
 import { MedalBook } from '../systems/medals.js';
 import { guide, openBook, version } from '../ui/betaPanel.js';
 // Escena principal del día: presentación de la planta sorpresa, reloj del turno,
@@ -51,6 +53,7 @@ export class PlantScene extends Phaser.Scene {
     const session = this.session;
     generatePlayerTexture(this, session.techProfile.appearance, appearanceOptions);
     this.quietDialog = null;
+    this.gearOpen = false;
     this.soundTimer = 0;
     this.stepTimer = 0;
     this.book = new MedalBook(session);
@@ -66,6 +69,7 @@ export class PlantScene extends Phaser.Scene {
       onHelperSelected: (incident) => this.sendHelperTo(incident),
       onPause: () => this.setPaused(true),
       onQuiet: role => openQuiet(this, null, role),
+      onGear: () => this.openGear(),
     });
     const techSpeed = techBalance.speedPxPerGameMinute * session.minutesPerRealSecond;
     this.tech = new Walker(this, { textureKey: playerTextureKey, position: this.layout.taller.servicePoint, speedPxPerSecond: techSpeed * session.techStats.walkMult });
@@ -107,13 +111,15 @@ export class PlantScene extends Phaser.Scene {
       session.events.on('incidentSpawned', (incident) => this.onIncidentSpawned(incident)),
       session.events.on('incidentEscalated', (incident) => this.onIncidentEscalated(incident)),
       session.events.on('oficioEarned', ({ amount }) => this.onOficioEarned(amount)),
+      session.events.on('itemFound', (find) => this.onItemFound(find)),
+      session.events.on('gearChanged', () => { this.tech.speed = techSpeed * session.techStats.walkMult; }),
       session.events.on('helperAssigned', (incident) => this.onHelperEvent('assigned', { incident })),
       session.events.on('helperWorking', (payload) => this.onHelperEvent('working', payload)),
       session.events.on('helperDone', (payload) => this.onHelperEvent('done', payload)),
       session.events.on('helperReleased', (payload) => this.onHelperEvent('released', payload)),
     ];
     const onHidden = () => {
-      if (this.started && !this.inCombat && !this.ended) this.setPaused(true);
+      if (this.started && !this.inCombat && !this.ended && !this.gearOpen) this.setPaused(true);
     };
     this.game.events.on('hidden', onHidden);
     this.events.once('shutdown', () => {
@@ -198,6 +204,7 @@ export class PlantScene extends Phaser.Scene {
       ],
       buttons: [
         { label: tr('plantScene.resume'), accent: palette.green, onClick: () => this.setPaused(false) },
+        { label: tr('plantScene.gear'), onClick: () => this.openGear() },
         { label: tr('plantScene.goals'), onClick: () => openBook(this, this.book) },
         { label: 'AUDIO', onClick: () => openAudio(this) },
         { label: tr('plantScene.bug'), onClick: () => openBook(this, this.book, null, 'feedback') },
@@ -329,6 +336,41 @@ export class PlantScene extends Phaser.Scene {
     this.pendingOficio = 0;
   }
 
+  // ---------- Equipo ----------
+
+  // El reloj de planta se detiene mientras acomodás el bolsillo.
+  openGear() {
+    if (!this.started || this.ended || this.inCombat || this.gearOpen) return;
+    closeQuiet(this);
+    const wasPaused = this.paused;
+    this.gearOpen = this.paused = this.cameraController.locked = true;
+    openGear(this, {
+      shop: false,
+      tech: () => this.session.techProfile,
+      commit: (tech) => this.session.setGear(tech.gear),
+    }, {
+      onClose: () => {
+        this.gearOpen = false;
+        this.paused = this.cameraController.locked = wasPaused;
+      },
+    });
+  }
+
+  // Lo que aparece en una pelea se anuncia al volver a la planta.
+  onItemFound(find) {
+    (this.pendingFinds ??= []).push(find);
+    if (!this.inCombat) this.flushFinds();
+  }
+
+  flushFinds() {
+    for (const { id, stored } of this.pendingFinds ?? []) {
+      const where = stored === 'pocket' ? 'Al bolsillo.' : 'No te entra: queda en objetos perdidos.';
+      this.hud.toast(`Encontraste: ${gearCatalog[id].label}. ${where}`, stored === 'pocket' ? palette.green : palette.amber, 2600);
+      sfx.play('ready');
+    }
+    this.pendingFinds = [];
+  }
+
   checkOficioStain() {
     const stain = this.session.oficio.stain;
     if (!stain) return;
@@ -390,7 +432,7 @@ export class PlantScene extends Phaser.Scene {
       }
       if (wanderer.rolledNear || this.session.now < wanderer.cooldownUntil) continue;
       wanderer.rolledNear = true;
-      if (!this.session.miscRng.chance(interceptBalance.chance)) continue;
+      if (!this.session.miscRng.chance(interceptBalance.chance * this.session.techStats.interceptMult)) continue;
       wanderer.cooldownUntil = this.session.now + interceptBalance.npcCooldown;
       this.startCombat({ interceptArchetypeId: wanderer.archetypeId });
       return;
@@ -479,6 +521,7 @@ export class PlantScene extends Phaser.Scene {
     }
     if (result.outcome === 'repaired') haptic([20, 40, 20]);
     this.time.delayedCall(350, () => this.flushOficioFloat());
+    this.time.delayedCall(700, () => this.flushFinds());
     if (this.session.isOver) this.endShift();
     else this.hud?.refreshAlarms();
   }

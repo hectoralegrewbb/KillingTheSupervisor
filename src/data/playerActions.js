@@ -6,6 +6,8 @@
 // target: 'none' | 'enemy' | 'allEnemies'
 // perkAction: true → solo aparece si el técnico compró la ventaja (menú TÉCNICAS).
 
+import { gearActions } from './gearActions.js';
+
 export const playerActions = {
   reparar: {
     id: 'reparar',
@@ -238,10 +240,13 @@ Object.assign(playerActions, {
   },
 });
 
+Object.assign(playerActions, gearActions);
+
 export const actionMenus = {
   main: ['reparar', 'skills', 'items', 'huir'],
   skills: ['explicar', 'pedirOt', 'llaveZurda', 'mirada', 'candadoLoto'],
   items: ['mate', 'cinta', 'facturas'],
+  bolsillo: Object.keys(gearActions),
   tecnicas: ['puentear', 'golpecito', 'purgar', 'forzarMarca', 'mandarMail'],
 };
 
