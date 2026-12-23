@@ -7,6 +7,8 @@ import { computeLayout, incidentServicePoint, moduleServicePoint } from '../src/
 import { planRoute, routeLength } from '../src/systems/routePlanner.js';
 import { techBalance, shiftDurationMinutes, progressionBalance, minigameBalance } from '../src/config/balance.js';
 import { createTech, spendGreedy, totalLevel } from '../src/systems/techProfile.js';
+import { gear as gearCatalog } from '../src/data/gear.js';
+import * as bag from '../src/systems/gearBag.js';
 import { classOrder } from '../src/data/techClasses.js';
 import { resolutionFor, applyMinigameResult, buildSteps, pressureRoster } from '../src/systems/minigameRules.js';
 import { createRng } from '../src/core/rng.js';
@@ -22,6 +24,27 @@ function assert(condition, message) {
   if (!condition) throw new Error(`INVARIANTE ROTO: ${message}`);
 }
 
+const withGear = !process.argv.includes('sin-equipo');
+
+// Se pone lo que encuentra, junta lo perdido y compra si le sobra oficio.
+function dressUp(tech, day) {
+  let current = { ...tech, gear: bag.openShop(tech.gear, day) };
+  const wear = () => {
+    for (let i = current.gear.pocket.length - 1; i >= 0; i--) {
+      if (current.gear.equipped.includes(null)) current = { ...current, gear: bag.equip(current.gear, i).gear };
+    }
+  };
+  wear();
+  while (current.gear.lost.length && bag.pocketRoom(current.gear) > 0) current = { ...current, gear: bag.recover(current.gear, 0).gear };
+  wear();
+  current.gear.shop.items.forEach((entry, index) => {
+    const useful = gearCatalog[entry.id].kind === 'use' || current.gear.equipped.includes(null);
+    if (useful && current.oficio > 2 * bag.priceOf(entry.id)) current = bag.buyItem(current, index).tech;
+  });
+  wear();
+  return { ...current, gear: { ...current.gear, lost: [] } };
+}
+
 const bots = {
   // Juega "bien": usa habilidades solo cuando el amontonamiento lo justifica.
   estratega(combat) {
@@ -29,6 +52,11 @@ const bots = {
     const can = (id) => combat.getActionAvailability(id).enabled;
     const present = combat.presentEnemies();
     const find = (...ids) => present.find((enemy) => ids.includes(enemy.archetypeId));
+    const pocket = combat.session.gear.pocket;
+    if (combat.session.tech.patience < 45 && pocket.includes('te') && can('te')) return { actionId: 'te' };
+    if (combat.session.tech.patience < 45 && can('alfajor')) return { actionId: 'alfajor' };
+    if (combat.hasRepair && can('aflojatodo')) return { actionId: 'aflojatodo' };
+    if (present.length >= 2 && can('milanesa')) return { actionId: 'milanesa' };
     if (combat.session.tech.patience < 35 && can('mate')) return { actionId: 'mate' };
     if (!combat.hasRepair) {
       const target = present[0];
@@ -135,6 +163,13 @@ function simulateShift(seed, modeId, botName, day = 1, tech = null) {
       if (session.helper?.incidentId === target.id) session.helper.release(target.id);
     }
     if (!target) {
+      // Una de cada dos auditorías sale bien.
+      if (withGear && session.now > 60 && !session.audit.outcome) {
+        const passes = minigameRng.chance(0.5);
+        for (let step = session.audit.step(); step; step = session.audit.step()) {
+          session.audit.answer(step, passes ? { limpiar: true, sostener: true }[step.id] ?? step.answer : null);
+        }
+      }
       session.advanceMinutes(rate, 'planta');
       overworldSeconds += 1;
       continue;
@@ -247,16 +282,20 @@ function simulateRun(modeId, botName, runIndex, maxDays, classId = classOrder[ru
   let tech = createTech({ name: `Bot ${runIndex}`, classId });
   let oficioEarned = 0;
   let helperDays = 0;
+  let found = 0;
   for (let day = 1; day <= maxDays; day++) {
     const { report } = simulateShift(`RUN${runIndex}D${day}`, modeId, botName, day, tech);
     ranks.push(report.rank.id);
     assert(report.oficio.pool >= 0 && report.oficio.lost >= 0, 'oficio negativo');
     oficioEarned += report.oficio.earned;
     if (tech.perks.includes('medioOficial')) helperDays = (helperDays ?? 0) + 1;
-    if (report.rank.id === 'F') return { days: day, fired: true, ranks, classId, level: totalLevel(tech), perks: tech.perks.length, oficioEarned, helperDays: helperDays ?? 0 };
-    tech = spendGreedy({ ...tech, oficio: report.oficio.pool + progressionBalance.oficio.rankBonus[report.rank.id] }, classPriorities[classId]);
+    if (report.rank.id === 'F') return { found, gear: tech.gear, days: day, fired: true, ranks, classId, level: totalLevel(tech), perks: tech.perks.length, oficioEarned, helperDays: helperDays ?? 0 };
+    tech = { ...tech, gear: withGear ? report.gear : tech.gear, oficio: report.oficio.pool + progressionBalance.oficio.rankBonus[report.rank.id] };
+    if (withGear) tech = dressUp(tech, day + 1);
+    found += report.stats.itemsFound;
+    tech = spendGreedy(tech, classPriorities[classId]);
   }
-  return { days: maxDays, fired: false, ranks, classId, level: totalLevel(tech), perks: tech.perks.length, oficioEarned, helperDays: helperDays ?? 0 };
+  return { found, gear: tech.gear, days: maxDays, fired: false, ranks, classId, level: totalLevel(tech), perks: tech.perks.length, oficioEarned, helperDays: helperDays ?? 0 };
 }
 
 function summarizeRuns(modeId, botName, runCount, maxDays = 14) {
@@ -268,6 +307,7 @@ function summarizeRuns(modeId, botName, runCount, maxDays = 14) {
   console.log(`llegaron al tope        ${runs.filter((run) => !run.fired).length}`);
   console.log(`ejemplo de rangos       ${runs.slice(0, 3).map((run) => run.ranks.join('')).join(' | ')}`);
   console.log(`días con ayudante      ${average(runs.map((run) => run.helperDays)).toFixed(1)} por partida`);
+  console.log(`equipo al final         ${average(runs.map((run) => run.gear.equipped.filter(Boolean).length)).toFixed(1)} puestos · bolsillo ${average(runs.map((run) => bag.pocketSize(run.gear))).toFixed(1)} · ${average(runs.map((run) => run.found / run.days)).toFixed(1)} hallazgos por día`);
   for (const classId of classOrder) {
     const ofClass = runs.filter((run) => run.classId === classId);
     if (!ofClass.length) continue;

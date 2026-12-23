@@ -29,14 +29,14 @@ export const playerEffectHandlers = {
   damage(combat, effect, target) {
     if (!target) return [];
     const multiplier = effect.vs?.[target.archetypeId] ?? 1;
-    const amount = Math.round(combat.rng.int(effect.min, effect.max) * multiplier * combat.persuasionMultiplier());
+    const amount = Math.round(combat.rng.int(effect.min, effect.max) * multiplier * combat.persuasionMultiplier() * combat.session.techStats.persuasionVs(target.archetypeId));
     return combat.damageEnemy(target, amount, multiplier > 1);
   },
 
   damageAll(combat, effect) {
     const events = [];
     for (const enemy of combat.presentEnemies()) {
-      events.push(...combat.damageEnemy(enemy, Math.round(combat.rng.int(effect.min, effect.max) * combat.persuasionMultiplier()), false));
+      events.push(...combat.damageEnemy(enemy, Math.round(combat.rng.int(effect.min, effect.max) * combat.persuasionMultiplier() * combat.session.techStats.persuasionVs(enemy.archetypeId)), false));
     }
     return events;
   },
@@ -62,21 +62,31 @@ export const playerEffectHandlers = {
   sendAway(combat, effect, target) {
     if (!target || target.gone) return [];
     const chance = effect.chanceBy?.[target.archetypeId] ?? 0.5;
-    if (!combat.rng.chance(chance)) {
+    if (!effect.sure && !combat.rng.chance(chance)) {
       return [{ type: 'log', text: `${target.archetype.name}: "Eso no existe. ¿Me estás cargando?"` }];
     }
     target.awayRounds = effect.rounds;
     target.stunned = 0;
-    return [{ type: 'enemyAway', slot: target.slot, text: `${target.archetype.name} se fue al pañol a buscarla.` }];
+    return [{ type: 'enemyAway', slot: target.slot, text: `${target.archetype.name} ${effect.text ?? 'se fue al pañol a buscarla.'}` }];
   },
 
   bribe(combat, effect, target) {
     if (!target) return [];
-    return combat.removeEnemy(target, `${target.archetype.name} se fue feliz con dos medialunas.`);
+    return combat.removeEnemy(target, `${target.archetype.name} ${effect.text ?? 'se fue feliz con dos medialunas.'}`);
   },
 
   heal(combat, effect) {
     return [combat.healPlayer(effect.stat, effect.amount)];
+  },
+
+  // Lo que cuesta tomarse un café de máquina: no puede hacerte colapsar.
+  strain(combat, effect) {
+    return [combat.hurtPlayer('patience', Math.min(effect.amount, Math.max(0, combat.session.tech.patience - 1)))];
+  },
+
+  escapeSure(combat) {
+    combat.pendingOutcome = 'escaped';
+    return [{ type: 'log', text: 'Te abren paso. Hasta te desean que te mejores.' }];
   },
 
   selfStatus(combat, effect) {
@@ -107,7 +117,14 @@ export const enemyEffectHandlers = {
       amount += Math.min(effect.growCap ?? Infinity, effect.growPerUse * (uses - 1));
     }
     if (combat.session.quiet.trust.has(enemy.archetypeId)) amount = Math.max(1, amount - 1);
-    return [combat.hurtPlayer(effect.stat, amount)];
+    if (effect.stat === 'patience') amount = Math.max(1, Math.round(amount * combat.session.techStats.hurtMult(enemy.archetypeId)));
+    const events = [combat.hurtPlayer(effect.stat, amount)];
+    const { stunOnHurt } = combat.session.techStats;
+    if (stunOnHurt && effect.stat === 'patience' && !enemy.stunned && combat.rng.chance(stunOnHurt)) {
+      enemy.stunned = 1;
+      events.push({ type: 'enemyStatus', slot: enemy.slot, status: 'aturdido', text: `El pollo chilla. ${enemy.archetype.name} se olvida de lo que venía a decir.` });
+    }
+    return events;
   },
 
   repairDelta(combat, effect) {
@@ -120,6 +137,8 @@ export const enemyEffectHandlers = {
   },
 
   playerStatus(combat, effect) {
+    const shield = combat.session.techStats.immune[effect.status];
+    if (shield) return [{ type: 'log', text: `${shield}: con eso no te pueden decir nada.` }];
     combat.setPlayerStatus(effect.status, effect.rounds, false);
     return [{ type: 'playerStatus', status: effect.status, text: statusInfo[effect.status]?.text ?? '' }];
   },

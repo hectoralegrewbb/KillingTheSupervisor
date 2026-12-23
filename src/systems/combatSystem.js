@@ -20,7 +20,6 @@ export class CombatSystem {
     this.incident = incident;
     this.isIntercept = !incident;
     this.timeMode = clockRunsDuringCombat ? 'realtime' : 'perAction';
-    this.stats = session.techStats;
     this.player = { focus: this.stats.startFocus, statuses: {} };
     this.slots = new Array(crowdBalance.maxEnemies).fill(null);
     this.round = 0;
@@ -55,6 +54,10 @@ export class CombatSystem {
 
   // ---------- Consultas ----------
 
+  get stats() {
+    return this.session.techStats;
+  }
+
   get hasRepair() {
     return Boolean(this.incident);
   }
@@ -87,6 +90,7 @@ export class CombatSystem {
   // Las técnicas del árbol solo existen si el técnico las compró.
   isActionUnlocked(actionId) {
     const action = playerActions[actionId];
+    if (action?.pocketItem) return this.session.gear.pocket.includes(action.pocketItem);
     return Boolean(action) && (!action.perkAction || this.stats.actions.includes(actionId));
   }
 
@@ -107,6 +111,7 @@ export class CombatSystem {
     if (blocking) return { enabled: false, reason: statusInfo[blocking].text };
     if (action.focusCost > this.player.focus) return { enabled: false, reason: `Necesitás ${action.focusCost} de foco.` };
     if (action.item && (this.session.tech.items[action.item] ?? 0) <= 0) return { enabled: false, reason: 'No te quedan.' };
+    if (action.pocketItem && !this.session.gear.pocket.includes(action.pocketItem)) return { enabled: false, reason: 'No te queda.' };
     if (action.target === 'enemy' && !this.presentEnemies().length) return { enabled: false, reason: 'No hay nadie a quien apuntar.' };
     if (action.id === 'candadoLoto' && this.hasPlayerStatus('loto')) return { enabled: false, reason: 'El candado ya está puesto.' };
     if (this.incident?.domain === 'labia' && isPatchAction(action)) return { enabled: false, reason: tr('combatSystem.paperwork') };
@@ -173,6 +178,7 @@ export class CombatSystem {
       this.session.tech.items[action.item] -= 1;
       if (action.item === 'mate') this.session.stats.matesUsed++;
     }
+    if (action.pocketItem) this.session.useItem(action.pocketItem);
     const target = action.target === 'enemy' ? this.resolveTarget(targetSlot) : null;
     const events = [{
       type: 'playerAction',
@@ -262,6 +268,7 @@ export class CombatSystem {
       case 'won':
         this.session.stats.interceptionsWon++;
         this.session.earnOficio(progressionBalance.oficio.interceptWon, 'interceptación');
+        this.session.tryFind('intercept');
         events.push({ type: 'end', outcome: finalOutcome, text: '¡Te lo sacaste de encima!' });
         break;
       case 'escaped':
@@ -392,7 +399,7 @@ export class CombatSystem {
     const slot = this.slots.findIndex((enemy) => !enemy || enemy.gone);
     const archetype = enemyArchetypes[archetypeId];
     if (slot < 0 || !archetype) return null;
-    const hpMult = this.session.mode.enemyHpMult * this.session.difficulty.enemyHpMult * (intercept ? interceptBalance.hpMult : 1);
+    const hpMult = this.session.mode.enemyHpMult * this.session.difficulty.enemyHpMult * (intercept ? interceptBalance.hpMult : 1) * this.stats.enemyHpMult;
     const maxHp = Math.max(8, Math.round(archetype.hp * hpMult));
     this.slots[slot] = {
       uid: this.nextUid++,

@@ -183,6 +183,85 @@ Dos ventajas por atributo: con 7, una técnica de combate (menú TÉCNICAS) o un
 
 Nodo del árbol (6 niveles comprados, 400 de oficio). Un ayudante que atiende solo fallas simples (dificultad 1-2, no rotas, sin papeles): toma la más vieja que no estés atendiendo vos, o lo mandás con el botón **AYU** de la alarma. Camina al 80%, tarda 28/40 min (+6 por cada persona que lo retiene charlando), deja parche el 45% de las veces, da la mitad del oficio y después de cada arreglo se toma 20 minutos de mate. Si vas vos a la falla que tenía, te la deja.
 
+## 11 bis. Equipo, bolsillo y 5S (v0.7)
+
+**Regla:** 4 ranuras puestas (cualquier pieza en cualquiera) y un bolsillo que comparten repuestos y consumibles. Los mates, cintas y facturas del oficio no ocupan bolsillo. Las piezas son únicas; los consumibles se repiten.
+
+**Lugar del bolsillo:** 3 de base + 2 comprados en el pañol (110 y 220 de oficio) + 3 por auditorías 5S aprobadas (1, 3 y 5). Máximo 8.
+
+**De dónde salen:** pañol (4 por día: 2 piezas y 2 consumibles), reparar sin parche (20%), zafar de una interceptación (25%), convencer al Jefe (60%) y rango S (uno raro o insólito asegurado). Si no entra, va a objetos perdidos hasta fichar.
+
+**Precios:** común 60 / 25, raro 120 / 50, insólito 190 / 80 (pieza / consumible). El canje devuelve 30%.
+
+### Auditoría 5S
+
+Una por turno, en ACTIVIDADES, sin alarmas. La alarma la corta y después sigue en la misma S. Con 4 de 5 se aprueba: +20 de oficio y suma para el bolsillo. Desaprobar no castiga.
+
+| S | Prueba |
+|---|---|
+| Clasificar | Marcar las tres cosas que no van en el taller (la pecera, el pony, el árbol de Navidad en marzo) |
+| Ordenar | Elegir la silueta de la herramienta en el tablero de sombras |
+| Limpiar | Sacar toda la grasa del piso en 9 segundos |
+| Estandarizar | Encontrar la única tarjeta que cumple palabra, color y forma |
+| Sostener | No tocar nada durante 7 segundos mientras todos te piden que toques |
+
+### Conjuntos (3 piezas puestas)
+
+- **EPP completo:** Seguridad molesta la mitad y +15 de paciencia máxima.
+- **Siesta reglamentaria:** +4 de foco por ronda y recuperación 50% más rápida.
+- **Todo en regla:** +20% al convencer y Calidad molesta la mitad.
+
+### Piezas
+
+| Ítem | Rareza | Conjunto | Efecto |
+|---|---|---|---|
+| Casco con calcos | Común | EPP | +12 de paciencia máxima. |
+| Lentes rayados | Raro | EPP | Nadie te hace perder el turno por la cofia o el EPP. |
+| Guantes dieléctricos | Común | EPP | +10% de reparación eléctrica. |
+| Protectores auditivos | Raro | EPP | Supervisor y Jefe te sacan 30% menos de paciencia. |
+| Botines punta de acero | Común | EPP | Caminás 10% más rápido. |
+| Chaleco de otra área | Común | EPP | Te cortan el paso la mitad de las veces. |
+| Faja lumbar | Común | EPP | +10% de reparación mecánica. |
+| Barbijo de 2020 | Raro | EPP | Las frases en el taller duelen 35% menos. |
+| Arnés con la etiqueta puesta | Insólito | EPP | Una vez por turno quedás en 1 de paciencia en vez de colapsar. |
+| Termo abollado | Común | Siesta | +2 mates al fichar. |
+| Silla plegable | Raro | Siesta | En planta recuperás paciencia al doble. |
+| Auriculares con cumbia | Raro | Siesta | +3 de foco por ronda. |
+| Almohadilla de micro | Común | Siesta | El colapso dura la mitad. |
+| Ventilador atado con alambre | Común | Siesta | +12 de foco al empezar cada pelea. |
+| Certificado de alta | Común | Papeles | Del vestuario volvés con la paciencia completa. |
+| Permiso firmado en blanco | Raro | Papeles | Nadie te frena por el permiso de trabajo. |
+| Sello de Calidad trucho | Raro | Papeles | Calidad no te puede retener la reparación. |
+| Credencial de auditor | Raro | Papeles | +15% al convencer. |
+| Carta documento | Raro | Papeles | +35% al convencer a Supervisor y Jefe. |
+| Planilla de horas extra | Raro | Papeles | +15% de oficio ganado. |
+| Notebook con 14 calcos | Común | — | +10% de reparación en automatización. |
+| Llave para caños del abuelo | Común | — | +10% de reparación en fluidos. |
+| Bandolera de cintas | Raro | — | +2 cintas y los parches aguantan el doble. |
+| Pollo de goma homologado | Insólito | — | Cuando te molestan, 25% de que se queden mudos. |
+| Rulemán de la suerte | Insólito | — | +8% de reparación en todo. |
+| Gnomo del jardín del gerente | Insólito | — | Encontrás muchas más cosas al reparar. |
+| Maniquí con tu uniforme | Insólito | — | +25% de escapar. |
+| Foto de tu suegra | Insólito | — | Todos llegan con 12% menos de insistencia. |
+
+### De un solo uso
+
+| Ítem | Rareza | Efecto |
+|---|---|---|
+| Alfajor triple | Común | +30 de paciencia. |
+| Café de máquina | Común | +45 de foco, -5 de paciencia. |
+| Sánguche de milanesa de ayer | Común | El olor les pega a todos (16-22). |
+| Certificado de 24 horas | Común | Te vas seguro de cualquier pelea. |
+| Té de la enfermería | Raro | +65 de paciencia. |
+| Aflojatodo | Raro | +45 de reparación, sin parche. |
+| Silbato del profe de gimnasia | Raro | Todos se quedan duros una ronda (90%). |
+| Paquete en portería | Raro | Uno se va 4 rondas a buscarlo. Nadie se resiste. |
+| Pan dulce con fruta | Raro | Uno se va contento, sea quien sea. |
+| Renuncia sin firmar | Insólito | 45-55 a uno. El doble al Jefe. |
+| Parada de emergencia portátil | Insólito | Todos quietos y nadie toca la máquina por 4 rondas. |
+
+Datos en `data/gear.js` y `data/gearActions.js`, dibujos en `ui/gearArt.js`, reglas en `systems/gearBag.js` y `systems/audit5s.js`, números en `gearBalance`.
+
 ## 12. Pantalla, transiciones y arte
 
 - **Pantalla adaptable:** el lado corto mide 360 px lógicos y el largo se estira (480 a 960): sin franjas negras, en horizontal y en vertical. En vertical el mapa va arriba y alarmas + técnico abajo; el combate apila escenario, log y botones grandes. Rotar en pleno turno reacomoda todo (en el combate y los minijuegos se aplica al cerrarlos).

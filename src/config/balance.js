@@ -192,3 +192,19 @@ export const helperBalance = {
   oficioShare: 0.5,
   breakMinutes: 20,
 };
+
+// Equipo: 4 ranuras puestas y un bolsillo que crece comprando (pañol) o aprobando auditorías 5S.
+export const gearBalance = {
+  slots: 4,
+  pocketBase: 3,
+  pocketPrices: [110, 220],
+  auditMilestones: [1, 3, 5],
+  auditPass: 4,
+  auditOficio: 20,
+  shopKinds: ['worn', 'worn', 'use', 'use'],
+  refund: 0.3,
+  rarityWeight: { comun: 6, raro: 2.5, insolito: 0.5 },
+  rarityWeightPerDay: { comun: 0, raro: 0.5, insolito: 0.3 },
+  // Probabilidad de encontrar algo según de dónde sale.
+  findChance: { repair: 0.2, intercept: 0.25, jefe: 0.6 },
+};

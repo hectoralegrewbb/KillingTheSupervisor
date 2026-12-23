@@ -3,6 +3,7 @@ import { mixer } from './mixer.js';
 import { sfx } from './sfx.js';
 import { inspections } from '../systems/quietShift.js';
 import { enemyArchetypes } from '../data/enemies.js';
+import { openAudit, auditLabel } from './auditPanel.js';
 
 // Cada nueva inspección del mismo tipo alterna la consigna durante el turno.
 const variants = new WeakMap();
@@ -108,8 +109,11 @@ export function openQuiet(scene, selected = null, role = null) {
     brew.className = 'brew';
     brew.disabled = !rounds;
     button(root, (q.order ? 'Retomar' : 'Armar') + ' pedido · ' + (q.orders < 2 ? '+5 oficio' : 'Práctica'), orderGame);
+    const review = button(root, 'Auditoría 5S · ' + auditLabel(session.audit), audit);
+    review.disabled = !!session.audit.outcome;
     element(root, 'small', 'Inventario de mates · ' + stock);
   }
+  const audit = () => openAudit(session.audit, { root, page, button, valid, home });
   function orderGame(retry = false) {
     const order = q.nextOrder();
     if (!order) return;

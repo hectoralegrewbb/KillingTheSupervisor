@@ -59,3 +59,42 @@
 @media (orientation:landscape) {
   .kts.guardia { margin:auto 3vw auto auto; width:min(62vw,28rem); max-height:78dvh }
 }
+
+/* Equipo, bolsillo y pañol */
+.kts.gear { width:min(94vw,34rem) }
+.gear .tabs, .gear .actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:.4rem }
+.gear .tabs button, .gear .actions button { margin:0 }
+.gear .tabs .selected, .gear .main { border-color:#ffcf44; color:#ffcf44 }
+.gear .cells { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:.3rem }
+.gear .cells.worn { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.gear .cell { margin:0; padding:.2rem; min-height:3rem; aspect-ratio:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:#1d2233; border:2px solid #4b5470; border-bottom-width:4px }
+.gear .worn .cell { aspect-ratio:auto; min-height:4.6rem }
+.gear .cell img { width:36px; height:36px; image-rendering:pixelated }
+.gear .worn .cell img { width:54px; height:54px }
+.gear .cell small { font-size:17px; color:#ffcf44 }
+.gear .cell.empty { opacity:.6; cursor:default }
+.gear .cell.locked { opacity:.35; border-style:dashed; min-height:0 }
+.gear .cell.selected { background:#39425f; border-color:#ffcf44 }
+.gear .cell.target { opacity:1; border-color:#ffcf44; cursor:pointer }
+.gear .detail { margin-top:.7rem; padding:.55rem .65rem; background:#202536; border:2px solid #4b5470; min-height:7.2rem }
+.gear .detail b { font-size:24px; font-weight:normal }
+.gear .flavor { color:#98a2bd; font-style:italic }
+.gear .good { color:#78e6a0 }
+.gear .bad { color:#ffc665 }
+@media (max-width:30rem) { .gear .cells:not(.worn) { grid-template-columns:repeat(4,minmax(0,1fr)) } .gear .cells:not(.worn) .cell { aspect-ratio:auto } }
+
+/* Auditoría 5S */
+.guardia .chosen { border-color:#ffcf44; color:#ffcf44; background:#4a3a1c }
+.guardia .toHang { text-align:center; padding:.3rem }
+.guardia .toHang img, .guardia .shadows img { width:54px; height:54px; image-rendering:pixelated }
+.guardia .shadows, .guardia .floor { display:grid; grid-template-columns:repeat(4,1fr); gap:.35rem }
+.guardia .shadows button { margin:0; background:#c9b27e; display:flex; justify-content:center }
+.guardia .shadow { filter:brightness(0) }
+.guardia .floor button { margin:0; min-height:3.4rem; background:#8d97b0; touch-action:none }
+.guardia .floor [data-dirt='1'] { background:radial-gradient(circle at 45% 55%,#5a4a35 0 28%,#8d97b0 30%) }
+.guardia .floor [data-dirt='2'] { background:radial-gradient(circle at 50% 50%,#43351f 0 48%,#8d97b0 50%) }
+.guardia .floor [data-dirt='3'] { background:radial-gradient(circle at 50% 50%,#2b2013 0 70%,#8d97b0 72%) }
+.guardia .tag { color:#14161f }
+.kts.guardia .tag:is(:hover,:focus-visible) { color:#14161f; border-color:#fff }
+.guardia .bait { background:#b3262b; border-color:#ff9a9d; font-size:1.7rem; min-height:5.5rem }

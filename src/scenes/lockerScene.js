@@ -13,6 +13,10 @@ import { screenInfo, onScreenResize } from '../ui/screen.js';
 import { transitionTo } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
 import { mixer } from '../ui/mixer.js';
+import { message as tr } from '../data/messages.js';
+import { openGear } from '../ui/gearPanel.js';
+import { PixelButton } from '../ui/uiKit.js';
+import { openShop, pocketSize } from '../systems/gearBag.js';
 import { formatThousands } from '../systems/scoreSystem.js';
 
 export class LockerScene extends Phaser.Scene {
@@ -26,6 +30,7 @@ export class LockerScene extends Phaser.Scene {
     this.message = data.message ?? 'Gastá tu oficio. Los niveles se pierden si te despiden.';
     this.messageColor = data.messageColor ?? palette.muted;
     this.starting = false;
+    this.gearOpen = false;
   }
 
   create() {
@@ -35,6 +40,7 @@ export class LockerScene extends Phaser.Scene {
     const { width, height } = this.screen;
     this.add.tileSprite(0, 0, width, height, 'floorTile').setOrigin(0).setScrollFactor(0);
     this.add.rectangle(0, 0, width, height, palette.bgDeep, 0.78).setOrigin(0).setScrollFactor(0);
+    this.commitTech({ ...this.run.tech, gear: openShop(this.run.tech.gear, this.run.day) });
     generatePlayerTexture(this, this.run.tech.appearance, appearanceOptions);
     this.render();
     onScreenResize(this, () => this.scene.restart({ run: this.run, message: this.message, messageColor: this.messageColor }));
@@ -159,17 +165,30 @@ export class LockerScene extends Phaser.Scene {
   // En horizontal el mensaje va en la columna del técnico; en vertical, arriba de los botones.
   drawFooter(contentBottom, messageColumn = null) {
     const { width, height } = this.screen;
-    const footerY = Math.max(contentBottom + 30, height - 22);
+    // En vertical el botón de equipo va debajo de la lista; en horizontal, en la columna del técnico.
+    const footerY = Math.max(contentBottom + (messageColumn ? 30 : 96), height - 22);
     if (messageColumn) {
       this.keep(this.add
         .text(messageColumn.x + messageColumn.width / 2, 250, this.message, textStyle('body', { color: css(this.messageColor), align: 'center', wordWrap: { width: messageColumn.width - 16 } }))
         .setOrigin(0.5, 0));
+      // Siempre a la vista, sin tener que bajar hasta el final de la lista.
+      this.drawGearButton(messageColumn.x + 8, height - 58, messageColumn.width - 16);
     } else {
+      this.drawGearButton(12, contentBottom + 6, width - 24, false);
       this.keep(this.add.text(width / 2, footerY - 26, this.message, textStyle('body', { color: css(this.messageColor), align: 'center', wordWrap: { width: width - 32 } })).setOrigin(0.5, 1));
     }
     this.keep(createTextLink(this, { x: 12, y: footerY, originY: 0.5, text: 'MENÚ', onClick: () => this.goToMenu() }));
     this.keep(createTextLink(this, { x: width - 12, y: footerY, originX: 1, originY: 0.5, kind: 'title', color: palette.green, hover: palette.yellow, text: '¡A FICHAR!', onClick: () => this.startDay() }));
     this.enableScroll(footerY + 20);
+  }
+
+  drawGearButton(x, y, width, fixed = true) {
+    const { gear } = this.run.tech;
+    this.keep(new PixelButton(this, {
+      x, y, width, height: 34, label: tr('lockerScene.gear'), labelKind: 'body', accent: palette.yellow, fixed, depth: 20,
+      sublabel: gear.lost.length ? `${gear.lost.length} en objetos perdidos` : `bolsillo ${gear.pocket.length}/${pocketSize(gear)}`,
+      onClick: () => this.openGear(),
+    }));
   }
 
   enableScroll(contentHeight) {
@@ -233,6 +252,23 @@ export class LockerScene extends Phaser.Scene {
     this.render();
   }
 
+  commitTech(tech) {
+    this.run.tech = tech;
+    saveRun(this.run);
+  }
+
+  openGear() {
+    if (this.gearOpen || this.starting) return;
+    this.gearOpen = true;
+    openGear(this, { shop: true, tech: () => this.run.tech, commit: (tech) => this.commitTech(tech) }, {
+      onClose: () => {
+        this.gearOpen = false;
+        this.changed = null;
+        this.render();
+      },
+    });
+  }
+
   goToMenu() {
     transitionTo(this, () => this.scene.start('menu', { fromGame: true }), { kind: 'fade' });
   }
@@ -241,6 +277,8 @@ export class LockerScene extends Phaser.Scene {
     if (this.starting) return;
     this.starting = true;
     sfx.unlock();
+    // Lo que quedó en objetos perdidos ya no vuelve.
+    this.commitTech({ ...this.run.tech, gear: { ...this.run.tech.gear, lost: [] } });
     const session = createDaySession(this.run);
     transitionTo(this, () => this.scene.start('plant', { session, run: this.run }), { kind: 'loader', title: 'FICHANDO' });
   }

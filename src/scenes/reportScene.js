@@ -15,6 +15,7 @@ import { burst } from '../ui/juice.js';
 import { onScreenResize, reducedMotion } from '../ui/screen.js';
 import { transitionTo } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
+import { gear as gearCatalog } from '../data/gear.js';
 
 const rankColors = { S: palette.yellow, A: palette.green, B: palette.blue, C: palette.text, D: palette.amber, F: palette.red };
 const singleColumnMaxLines = 8;
@@ -290,9 +291,18 @@ export class ReportScene extends Phaser.Scene {
       ];
     }
     return [
-      { label: tr('reportScene.locker'), sublabel: `gastar oficio · día ${this.dayResult.run.day}`, accent: palette.green, onClick: () => go('vestuario', { run: this.dayResult.run }) },
+      { label: tr('reportScene.locker'), sublabel: `gastar oficio · día ${this.dayResult.run.day}`, accent: palette.green, onClick: () => go('vestuario', { run: this.dayResult.run, message: this.lockerMessage() }) },
       { label: tr('reportScene.menu'), sublabel: tr('reportScene.saved'), onClick: goToMenu },
     ];
+  }
+
+  // Lo primero que se lee en el vestuario: el premio del rango S o lo que no entró en el bolsillo.
+  lockerMessage() {
+    const { prize, run } = this.dayResult;
+    const lost = run.tech.gear.lost.length;
+    if (prize) return `Técnico del mes: te dejaron ${gearCatalog[prize].label} en el locker.`;
+    if (lost) return `Tenés ${lost} en objetos perdidos. Pasá por EQUIPO Y PAÑOL antes de fichar.`;
+    return undefined;
   }
 
   resultsButton() {

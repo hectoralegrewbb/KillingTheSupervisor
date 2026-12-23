@@ -26,7 +26,10 @@ const en = {
     llaveZurda:['LEFT WRENCH','out 3 rounds'], mirada:['THE LOOK','hits all'], candadoLoto:['LOTO LOCK','hands off'],
     mate:['MATE','+35 patience'], cinta:['TAPE','+35 patch'], facturas:['PASTRIES','one leaves'],
     huir:['FLEE','escape'], puentear:['BYPASS','+40-50 patch'], golpecito:['TAP','55%: +45'],
-    purgar:['PURGE','+24-30 clean'], forzarMarca:['FORCE BIT','stun all'], mandarMail:['SEND EMAIL','out 2 rounds'],
+    purgar:['PURGE','+24-30 clean'], alfajor:['TRIPLE ALFAJOR','+30 patience'], cafe:['MACHINE COFFEE','+45 focus'], milanesa:['OLD SANDWICH','16-22 to all'],
+    certificado24:['24H SICK NOTE','sure escape'], te:['NURSE’S TEA','+65 patience'], aflojatodo:['PENETRATING OIL','+45 repair'],
+    silbato:['PE WHISTLE','all freeze'], porteria:['PARCEL AT GATE','out 4 rounds'], panDulce:['FRUIT CAKE','one leaves'],
+    renuncia:['RESIGNATION','45-55, 2x boss'], hongo:['POCKET E-STOP','all freeze'], forzarMarca:['FORCE BIT','stun all'], mandarMail:['SEND EMAIL','out 2 rounds'],
   },
 };
 const catalogs = { en };

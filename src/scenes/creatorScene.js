@@ -1,6 +1,7 @@
 // Creación del técnico en dos pasos: OFICIO (clase estilo Souls con sus
 // atributos de arranque) y PINTA (apariencia y nombre). Al fichar arranca la
 // partida nueva. Si cambia el tamaño de pantalla se rearma con el borrador.
+import { gear as gearCatalog, starterGear } from '../data/gear.js';
 import { attributes, attributeOrder, techClasses, classOrder, appearanceOptions, appearanceOrder, appearanceLabels, maxNameLength } from '../data/techClasses.js';
 import { createTech, defaultAppearance, randomAppearance, randomName, sanitizeName } from '../systems/techProfile.js';
 import { startNewRun, createDaySession } from '../systems/runManager.js';
@@ -131,7 +132,7 @@ export class CreatorScene extends Phaser.Scene {
     y = this.drawAttributeBars(panel.x, y, panel.width, techClass.attributes);
     const items = techClass.items;
     this.keep(this.add
-      .text(panel.x + panel.width / 2, y + 6, `Arranca con mate x${items.mate} · cinta x${items.cinta} · facturas x${items.facturas}`, textStyle('body', { color: css(palette.muted), align: 'center', wordWrap: { width: panel.width } }))
+      .text(panel.x + panel.width / 2, y + 6, `Arranca con mate x${items.mate} · cinta x${items.cinta} · facturas x${items.facturas} · ${gearCatalog[starterGear[techClass.id]].label}`, textStyle('body', { color: css(palette.muted), align: 'center', wordWrap: { width: panel.width } }))
       .setOrigin(0.5, 0));
     this.keep(createTextLink(this, { x: 14, y: bottomY, originY: 0.5, text: '< VOLVER', onClick: () => this.backToMenu() }));
     this.keep(createTextLink(this, { x: width - 14, y: bottomY, originX: 1, originY: 0.5, kind: 'title', color: palette.yellow, hover: palette.green, text: 'SIGUIENTE >', onClick: () => this.goToStep('pinta') }));

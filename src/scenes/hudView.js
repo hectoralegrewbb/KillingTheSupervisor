@@ -8,6 +8,7 @@ import { createPanel, PixelBar, PixelButton, ToastQueue, fixToCamera } from '../
 import { formatThousands } from '../systems/scoreSystem.js';
 import { stages } from '../data/plantData.js';
 import { playerTextureKey } from '../ui/pixelArt.js';
+import { pocketSize } from '../systems/gearBag.js';
 
 const entryHeight = 34;
 const listTop = 20;
@@ -21,13 +22,14 @@ const truncate = (text, max) => (text.length > max ? `${text.slice(0, Math.max(1
 const modeLabels = { completo: tr('menuScene.full'), expres: tr('menuScene.short') };
 
 export class HudView {
-  constructor(scene, session, screenLayout, { onAlarmSelected, onHelperSelected, onQuiet, onPause }) {
+  constructor(scene, session, screenLayout, { onAlarmSelected, onHelperSelected, onQuiet, onPause, onGear }) {
     this.scene = scene;
     this.session = session;
     this.onAlarmSelected = onAlarmSelected;
     this.onHelperSelected = onHelperSelected;
     this.onPause = onPause;
     this.onQuiet = onQuiet;
+    this.onGear = onGear;
     this.refreshTimer = 0;
     this.blink = false;
     this.objects = [];
@@ -176,7 +178,9 @@ export class HudView {
     this.patienceText = this.fixed(scene.add.text(x + 28, top + 11, '', textStyle('body')).setDepth(85));
     this.patienceBar = this.keep(new PixelBar(scene, { x: x + 28, y: top + 28, width: width - 40, height: 5, color: palette.green, depth: 85, fixed: true }).withTrail());
     this.itemsText = this.fixed(scene.add.text(x + 8, top + 38, '', textStyle('body', { color: css(palette.text), lineSpacing: -3 })).setDepth(85));
-    this.statusText = this.fixed(scene.add.text(x + 8, top + 74, '', textStyle('body', { color: css(palette.blue) })).setDepth(85));
+    this.gearText = this.fixed(scene.add.text(x + 8, top + 63, '', textStyle('body', { color: css(palette.yellow) })).setDepth(85));
+    this.fixed(scene.add.zone(x + 2, top, width - 4, 80).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(86)).on('pointerup', () => this.onGear?.());
+    this.statusText = this.fixed(scene.add.text(x + 8, top + 79, '', textStyle('body', { color: css(palette.blue) })).setDepth(85));
     this.statusText.setWordWrapWidth(width - 14).setLineSpacing(-3);
     this.statusChars = Math.max(10, Math.floor((width - 14) / bodyCharWidth));
   }
@@ -192,6 +196,7 @@ export class HudView {
     this.patienceBar.setValue(patience, session.tech.maxPatience, { animate: false, color: patienceColor });
     const items = session.tech.items;
     this.itemsText.setText(`MATE ${items.mate}   CINTA ${items.cinta}\nFACT ${items.facturas}   OFICIO ${session.oficio.pool}`);
+    this.gearText.setText(`${tr('hudView.gear', { n: `${session.gear.pocket.length}/${pocketSize(session.gear)}` })} >`);
     this.statusText.setText(truncate(techStatus ?? '', this.rects.portrait ? 2 * this.statusChars : this.statusChars));
 
     this.refreshTimer += seconds;

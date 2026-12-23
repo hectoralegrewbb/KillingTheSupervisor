@@ -235,8 +235,9 @@ export class MinigameScene extends Phaser.Scene {
   }
 
   // Devuelve true si el golpe te hizo colapsar.
-  takeHit(damage) {
+  takeHit(rawDamage) {
     const tech = this.session.tech;
+    const damage = Math.max(1, Math.round(rawDamage * this.session.techStats.pressureMult));
     tech.patience = Math.max(0, tech.patience - damage);
     if (tech.patience <= 0 && this.session.techStats.secondWind && !tech.secondWindUsed) {
       tech.secondWindUsed = true;

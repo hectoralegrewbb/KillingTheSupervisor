@@ -21,6 +21,7 @@ RPG por turnos absurdo de mantenimiento industrial. Sos el técnico de MTTO de u
 - **El resto → combate "Reparar bajo presión":** completás la barra de reparación mientras te interrumpen, o te sacás a todos de encima. Si la paciencia llega a 0, colapsás.
 - **Huir** pide confirmación en combate y en el pasillo. **Seguir** o Esc devuelve el menú sin gastar turno. **Sí, huir** consume un minuto y el intento puede fallar.
 - Cuanto más tiempo está parada una línea, más gente se amontona: el supervisor a los 18′, Calidad o Seguridad a los 40′ y, a los 80′, la falla pasa a **ROTA** y llega el Jefe de Planta.
+- **Equipo:** cuatro ranuras para lo puesto (EPP, termo, certificados y cosas peores) y un bolsillo con lugar limitado para repuestos y consumibles. Se cambia desde el recuadro del técnico, sin que corra el reloj. Más lugar: comprando en el pañol o aprobando la **auditoría 5S** del turno, en ACTIVIDADES.
 - Al final, el **parte de turno** muestra producción, estado de cada línea, puntaje, rango (S a F) y oficio.
 - Se juega en **horizontal o vertical**, en PC o celular. Durante el combate, tocar la pantalla acelera las animaciones.
 
@@ -55,6 +56,7 @@ Parámetros de URL para pruebas: `?seed=ABC123&mode=expres&autostart=1` (partida
 ```bash
 node tests/simulate.mjs 40        # 40 turnos sueltos (día 1) por modo y bot
 node tests/simulate.mjs runs 10   # 10 partidas enteras por modo y bot, hasta el despido
+node tests/simulate.mjs runs 10 sin-equipo   # lo mismo sin usar ítems, para comparar
 ```
 
 Simula con dos bots (estratega y bruto) que también resuelven minijuegos y gastan el oficio entre días. Valida invariantes (geometría de la planta, rutas, layouts en 16 tamaños de pantalla, pasos de minijuegos, minutos del turno, oficio) y muestra números de balance: fallas, minijuegos, colapsos, cumplimiento, rangos, días aguantados por clase y aporte del medio oficial.
