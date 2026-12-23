@@ -44,7 +44,7 @@ export class MinigameScene extends Phaser.Scene {
   }
 
   create() {
-    mixer.setState('combat');
+    mixer.setState('workshop');
     holdResize(this);
     const session = this.session;
     this.incident = session.incidents.byId(this.incidentId);

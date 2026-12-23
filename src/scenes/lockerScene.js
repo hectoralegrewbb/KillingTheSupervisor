@@ -12,6 +12,7 @@ import { createTextLink } from '../ui/textMenu.js';
 import { screenInfo, onScreenResize } from '../ui/screen.js';
 import { transitionTo } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
+import { mixer } from '../ui/mixer.js';
 import { formatThousands } from '../systems/scoreSystem.js';
 
 export class LockerScene extends Phaser.Scene {
@@ -28,6 +29,7 @@ export class LockerScene extends Phaser.Scene {
   }
 
   create() {
+    mixer.setState('locker');
     this.screen = screenInfo(this);
     this.items = [];
     const { width, height } = this.screen;

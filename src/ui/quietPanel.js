@@ -53,7 +53,7 @@ export function openAudio(scene) {
       range.onchange = () => sfx.play('tick');
     }
     button(root, 'Restablecer volúmenes', () => { mixer.reset(); show(); });
-    element(root, 'small', 'Empacotatron · Fupi / Factory Ambiance · yd / Mechanical Sounds · Brian MacIntosh · CC0');
+    element(root, 'small', 'Música original por código / Factory Ambiance · yd / Mechanical Sounds · Brian MacIntosh · CC0');
   }
   show();
 }

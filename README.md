@@ -84,4 +84,5 @@ La lógica no depende de Phaser: se puede testear y balancear en Node. Las accio
 
 - [Phaser 3](https://phaser.io) (MIT).
 - Fuentes [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) y [VT323](https://fonts.google.com/specimen/VT323) (SIL OFL 1.1, licencias en `assets/fonts/`).
-- Sprites y sonidos generados por código (placeholder hasta el arte final).
+- Sprites generados por código (placeholder hasta el arte final).
+- Música original y efectos por código (`src/audio/`, `src/data/soundPresets.js`). Ambiente de fábrica y golpes metálicos CC0, detallados en `assets/audio/CREDITS.md`.

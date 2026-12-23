@@ -25,13 +25,13 @@ export class CombatScene extends Phaser.Scene {
   }
 
   create() {
-    mixer.setState('combat');
     holdResize(this);
     const incident = this.incidentId ? this.session.incidents.byId(this.incidentId) : null;
     const frame = combatViewport(this.scale.width, this.scale.height);
     this.cameras.main.setViewport(frame.x, frame.y, frame.width, frame.height);
     const layout = computeCombatLayout(frame.width, frame.height);
     this.combat = new CombatSystem({ session: this.session, incident, interceptArchetypeId: this.interceptArchetypeId });
+    this.updateMusic();
     this.view = new CombatView(this, this.combat, layout);
     this.menu = new CombatMenu(this, this.combat, {
       view: this.view,
@@ -60,6 +60,12 @@ export class CombatScene extends Phaser.Scene {
     });
   }
 
+  // El Jefe de Planta entra con su propia marcha.
+  updateMusic() {
+    const bossIsHere = this.combat.activeEnemies().some((enemy) => enemy.archetypeId === 'jefe');
+    mixer.setState(bossIsHere ? 'boss' : 'combat');
+  }
+
   speedFactor() {
     const base = 1 / (this.session.mode.combatSpeed ?? 1);
     return this.fastForward ? base * fastForwardFactor : base;
@@ -71,6 +77,7 @@ export class CombatScene extends Phaser.Scene {
     for (const event of events) {
       // Ojo: durante create() la escena todavía no está "activa", por eso se usa un flag propio.
       if (!this.alive) return;
+      if (event.type === 'enemyJoined') this.updateMusic();
       await this.view.playEvent(event, 1);
     }
     if (!this.alive) return;
