@@ -38,7 +38,6 @@ export class ReportScene extends Phaser.Scene {
   }
 
   create() {
-    mixer.setState('menu');
     const report = this.report;
     const firstTime = !this.applied;
     this.animateIn = firstTime && !reducedMotion();
@@ -59,12 +58,14 @@ export class ReportScene extends Phaser.Scene {
     this.isRecord = this.applied.isRecord;
     this.dayResult = this.applied.dayResult;
     this.leaving = false;
+    const goodRank = ['S', 'A', 'B'].includes(report.rank.id);
+    mixer.setState(this.dayResult?.fired ? 'fired' : goodRank ? 'approved' : 'locker');
     const { width, height } = this.scale;
     this.add.tileSprite(0, 0, width, height, 'floorTile').setOrigin(0).setScrollFactor(0);
     this.add.rectangle(0, 0, width, height, palette.bgDeep, 0.7).setOrigin(0).setScrollFactor(0);
     if (width < stackedBelowWidth) this.renderStacked();
     else this.renderWide();
-    if (firstTime) sfx.play(['S', 'A', 'B'].includes(report.rank.id) ? 'win' : 'lose');
+    if (firstTime) sfx.play(goodRank ? 'win' : 'lose');
     onScreenResize(this, () => this.scene.restart({ report: this.report, run: this.run, applied: this.applied, book: this.book }));
   }
 

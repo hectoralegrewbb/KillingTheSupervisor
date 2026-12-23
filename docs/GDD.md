@@ -190,7 +190,12 @@ Nodo del árbol (6 niveles comprados, 400 de oficio). Un ayudante que atiende so
 - **Menú sin recuadros:** texto con cursor (tap, mouse y flechas + Enter).
 - Sprites generados por código (template humanoide con paletas; el técnico se arma por capas con la apariencia elegida; máquinas por módulos 16×24). Reemplazables por sprites finales con las mismas keys.
 - Fuentes pixel: Press Start 2P (títulos/etiquetas) y VT323 (texto), OFL.
-- Audio: blips WebAudio generados + vibración en Android.
+- Audio: música chiptune original y efectos por código, ambiente de fábrica grabado y vibración en Android.
+  - El silbido (planta) es la melodía del técnico. Sin fallas suena liviano, con una falla entra la batería y con tres vuelve en menor y apurado (crisis).
+  - El riff del turno (menú) vuelve en combate, más rápido, y arrastrado cuando te despiden.
+  - Temas propios para el taller, el Jefe de Planta, el vestuario y el parte aprobado.
+  - Cada personaje tiene su tono de voz. Las alarmas agachan la música.
+  - Partituras en `src/audio/songs.js` (el formato se explica en `src/audio/chipSong.js`). Qué suena en cada situación está en `src/ui/mixer.js`.
 
 ## 13. Arquitectura
 

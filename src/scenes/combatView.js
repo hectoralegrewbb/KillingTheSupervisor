@@ -329,6 +329,7 @@ export class CombatView {
     view.sprite.x = reducedMotion() ? targetX : this.layout.width + 40;
     this.scene.tweens.add({ targets: view.sprite, x: targetX, duration: 380 * speed, ease: 'Quad.easeOut' });
     this.say(targetX, event.quote, 1300 * Math.max(speed, 0.5), y);
+    if (event.quote) sfx.play(`voice_${event.archetypeId}`);
     this.addLog(event.text, palette.muted);
     await wait(this.scene, event.quote ? this.readTime(event.quote) : 650 * speed);
   }
@@ -441,6 +442,7 @@ export class CombatView {
       this.pose(view.sprite, pose[event.archetypeId] ?? 6, 580);
       if (!reducedMotion()) this.scene.tweens.add({ targets: view.sprite, x: x - 18, duration: 140 * speed, yoyo: true });
       this.say(x, event.quote, 1300 * Math.max(speed, 0.5), y);
+      sfx.play(`voice_${event.archetypeId}`);
     }
     this.addLog(`${event.actor}: ${event.name}`, palette.amber);
     await wait(this.scene, event.quote ? this.readTime(event.quote) : 750 * speed);

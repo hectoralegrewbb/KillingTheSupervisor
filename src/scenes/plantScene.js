@@ -241,6 +241,7 @@ export class PlantScene extends Phaser.Scene {
   startShift() {
     this.clearOverlay();
     this.started = true;
+    this.inCrisis = false;
     mixer.setState('plant', 1);
     this.cameraController.locked = false;
     sfx.unlock();
@@ -272,7 +273,9 @@ export class PlantScene extends Phaser.Scene {
       const rows = this.layout.rows.filter(row => row.beltY > rect.y && row.beltY < rect.y + rect.height && row.endX > rect.x);
       const running = rows.filter(row => session.lineState(row.lineId) === 'running').length;
       const count = session.incidents.active.length;
-      mixer.setState(count >= 3 ? 'crisis' : count ? 'fail' : 'plant', running / Math.max(1, rows.length));
+      // la crisis empieza con tres fallas y afloja recién con una, para no saltar de tema a cada rato
+      this.inCrisis = count >= 3 || (this.inCrisis && count === 2);
+      mixer.setState(this.inCrisis ? 'crisis' : count ? 'fail' : 'plant', running / Math.max(1, rows.length));
     }
     this.stepTimer -= seconds;
     if (this.tech.isMoving && this.stepTimer <= 0) { this.stepTimer = 0.31; sfx.play('step'); }

@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## Música original y efectos nuevos · 2026-12-23
+
+- Nueve temas chiptune compuestos para el juego reemplazan la música de terceros. La planta cambia por capas según las fallas y retoma el tema donde había quedado después de cada combate.
+- La crisis empieza con tres fallas activas y termina cuando queda una, para no saltar de tema a cada rato.
+- El Jefe de Planta entra al combate con su marcha. El taller, el vestuario y el parte tienen tema propio.
+- Efectos rehechos con variación en cada uso y un tono de voz por personaje. Un limitador evita la saturación cuando se juntan varios.
+- El audio descargado baja de 1,27 MB a 0,16 MB. El ambiente de fábrica ocupa la cuarta parte de la memoria y se repite sin corte. Con la pestaña oculta, el audio se suspende.
+- Se mantienen las claves `kts.mix.v1` y `kts.muted`. Sin cambios de guardado, dificultad ni reglas.
+- Pruebas con `npm test` y navegador. Falta escucharlo en teléfonos físicos.
+
 ## 0.6.1 · Pruebas de combate, creador y parte · 2026-12-20
 
 - Las barras de paciencia, foco y vida muestran la pérdida reciente. Cada golpe actualiza el destino del rastro y una recuperación lo cancela. Los temporizadores y la reparación conservan sus barras habituales.
