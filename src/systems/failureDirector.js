@@ -67,10 +67,10 @@ export class FailureDirector {
     return stateWeight * moduleFactor;
   }
 
-  buildSpec(machine, forcedFailureId = null, forcedModuleIndex = null) {
+  buildSpec(machine, forcedFailureId = null, forcedModuleIndex = null, forcedCauseId = null) {
     const failure = this.pickFailure(machine, forcedFailureId);
     const moduleIndex = forcedModuleIndex ?? this.rng.int(0, Math.max(0, (machine.modules ?? 1) - 1));
-    const causeId = this.rng.weighted(Object.keys(failure.causes), (id) => failure.causes[id]);
+    const causeId = failure.causes[forcedCauseId] ? forcedCauseId : this.rng.weighted(Object.keys(failure.causes), (id) => failure.causes[id]);
     const cause = causes[causeId];
     const culprits = failure.culprits ? [...failure.culprits] : [this.rng.pick(cause.culprits)];
     const causeText = this.rng.pick(failure.lines ?? cause.lines);

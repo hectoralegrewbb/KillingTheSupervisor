@@ -210,7 +210,7 @@ export class ShiftSession {
         if (due.recurrence) this.director.scheduleRecurrence(due.machineId, due.failureId, this.now + 15, due.moduleIndex);
         continue;
       }
-      const spec = this.director.buildSpec(machine, due.failureId ?? null, due.moduleIndex ?? null);
+      const spec = this.director.buildSpec(machine, due.failureId ?? null, due.moduleIndex ?? null, due.causeId ?? null);
       if (due.recurrence) {
         spec.recurrence = true;
         spec.causeText = 'Volvió a fallar: la cinta aisladora no aguantó.';

@@ -34,6 +34,7 @@ import { CameraController, attachUiCamera } from './cameraController.js';
 import { MinimapView } from './minimapView.js';
 import { computePlantScreen } from './plantScreenLayout.js';
 import { HelperView } from './helperView.js';
+import { TutorialGuide } from './tutorialGuide.js';
 
 const wandererSpeedFactor = 0.55;
 const chatterEverySeconds = [5, 9];
@@ -47,6 +48,7 @@ export class PlantScene extends Phaser.Scene {
   init(data) {
     this.session = data.session;
     this.run = data.run ?? null;
+    this.tutorialMode = Boolean(data.tutorial);
   }
 
   create() {
@@ -131,7 +133,10 @@ export class PlantScene extends Phaser.Scene {
 
     this.cameraController.centerOn(this.layout.taller.servicePoint);
     this.hud.update(0, 'Esperando que fiches...');
-    this.showIntro();
+    // La guía reemplaza la presentación: arranca con sus propias tarjetas.
+    this.guide = this.tutorialMode ? new TutorialGuide(this) : null;
+    if (this.guide) this.guide.start();
+    else this.showIntro();
   }
 
   createWanderers(speed) {
@@ -158,6 +163,7 @@ export class PlantScene extends Phaser.Scene {
     this.minimap.destroy();
     this.minimap = new MinimapView(this, this.session, this.layout, this.cameraController, this.screenLayout.minimap);
     if (this.overlayKind) this.showOverlay(this.overlayKind);
+    this.guide?.relayout();
   }
 
   // ---------- Tarjetas (presentación, pausa, fin de turno) ----------
@@ -270,6 +276,11 @@ export class PlantScene extends Phaser.Scene {
       return;
     }
     if (this.ended || this.paused || this.inCombat) return;
+    if (this.guide?.holdsTime) {
+      this.plantView.update(seconds);
+      this.hud.update(0, this.describeTechStatus());
+      return;
+    }
     const session = this.session;
     session.advanceMinutes(seconds * session.minutesPerRealSecond, this.tech.isMoving ? 'caminando' : 'planta');
     if (session.isOver) {
@@ -467,6 +478,7 @@ export class PlantScene extends Phaser.Scene {
     this.plantView.showTargetMarker(servicePoint);
     this.cameraController.follow(this.tech.sprite);
     this.tech.setRoute(route);
+    this.guide?.onSent();
     if (!route.length) {
       this.onTechArrived();
       return;
@@ -476,6 +488,7 @@ export class PlantScene extends Phaser.Scene {
   onTechArrived() {
     const incident = this.targetIncidentId ? this.session.incidents.byId(this.targetIncidentId) : null;
     this.targetIncidentId = null;
+    if (incident && this.guide?.beforeRepair(incident, () => this.startCombat({ incident }))) return;
     if (incident) this.startCombat({ incident });
     else this.session.playerTargetId = null;
   }
@@ -526,7 +539,10 @@ export class PlantScene extends Phaser.Scene {
     this.time.delayedCall(350, () => this.flushOficioFloat());
     this.time.delayedCall(700, () => this.flushFinds());
     if (this.session.isOver) this.endShift();
-    else this.hud?.refreshAlarms();
+    else {
+      this.hud?.refreshAlarms();
+      this.guide?.afterRepair(result);
+    }
   }
 
   onIncidentSpawned(incident) {
@@ -585,6 +601,10 @@ export class PlantScene extends Phaser.Scene {
     if (this.ended) return;
     closeQuiet(this);
     this.ended = true;
+    if (this.guide) {
+      this.guide.onShiftOver();
+      return;
+    }
     this.hud.update(0, this.describeTechStatus());
     this.hud.refreshAlarms();
     mixer.setState('pause');

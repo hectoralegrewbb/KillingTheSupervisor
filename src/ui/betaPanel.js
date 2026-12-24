@@ -36,6 +36,15 @@ export function panel(scene, title, closeText, onClose) {
   return root;
 }
 
+// La guía jugable cuenta como haber visto el instructivo de primer turno.
+export function markGuideSeen() {
+  writeJson(tutorialKey, true);
+}
+
+export function guideSeen() {
+  return readJson(tutorialKey, false) === true;
+}
+
 export function guide(scene, start) {
   if (readJson(tutorialKey, false) === true) return start();
   const root = panel(scene, 'PRIMER TURNO', 'Saltar', () => {

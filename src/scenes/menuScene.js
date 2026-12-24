@@ -5,7 +5,7 @@ import { mixer } from '../ui/mixer.js';
 // por el vestuario) o PARTIDA NUEVA eligiendo la duración del turno y armando el
 // técnico (la planta es sorpresa: se genera al fichar). Si cambia el tamaño de
 // pantalla, la escena se rearma en la misma vista.
-// Parámetros de URL para pruebas: ?seed=ABC123&mode=expres&autostart=1&fast=1
+// Parámetros de URL para pruebas: ?seed=ABC123&mode=expres&autostart=1&fast=1 · ?guia=1 abre la guía
 import { readRun, startNewRun, readBestRun, createDaySession, abandonInfo } from '../systems/runManager.js';
 import { readBestScore } from '../core/storage.js';
 import { shiftModes } from '../config/balance.js';
@@ -16,7 +16,8 @@ import { screenInfo, onScreenResize } from '../ui/screen.js';
 import { openPractice } from './practice.js';
 import { transitionTo, whenRevealed } from '../ui/transitions.js';
 import { sfx } from '../ui/sfx.js';
-import { version } from '../ui/betaPanel.js';
+import { version, guideSeen } from '../ui/betaPanel.js';
+import { buildTutorialSession } from '../systems/tutorialScript.js';
 
 const gameVersion = 'v' + version;
 
@@ -39,6 +40,7 @@ export class MenuScene extends Phaser.Scene {
     const requestedMode = params.get('mode');
     this.autostartMode = !this.practice && !data?.fromGame && params.get('autostart') === '1' ? (shiftModes[requestedMode] ? requestedMode : 'completo') : null;
     this.view = data?.view ?? 'main';
+    this.guideRequested = !this.practice && !data?.fromGame && params.get('guia') === '1';
     this.starting = false;
   }
 
@@ -55,6 +57,7 @@ export class MenuScene extends Phaser.Scene {
     onScreenResize(this, () => this.scene.restart({ fromGame: !this.practice || !document.querySelector('dialog[open]'), view: this.view }));
     if (this.practice) whenRevealed(this, () => openPractice(this));
     else if (this.autostartMode) this.time.delayedCall(50, () => this.startNewGame(this.autostartMode));
+    else if (this.guideRequested) this.time.delayedCall(50, () => this.startGuide());
   }
 
   // En vertical el bloque del título y el menú se reparten según el alto disponible.
@@ -120,6 +123,7 @@ export class MenuScene extends Phaser.Scene {
       },
     });
     createTextLink(this, { x: width - 8, y: height - 34, originX: 1, text: tr('menuScene.fullscreen'), onClick: () => this.toggleFullscreen() });
+    createTextLink(this, { x: centerX, y: height - 34, originX: 0.5, text: 'GUÍA', color: palette.blue, onClick: () => this.startGuide() });
     this.add.text(centerX, height - 8, gameVersion, textStyle('label', { color: css(palette.dim) })).setOrigin(0.5, 1);
   }
 
@@ -147,6 +151,10 @@ export class MenuScene extends Phaser.Scene {
       });
     }
     menuItems.push({ label: tr('menuScene.newGame'), sublabel: tr('menuScene.random'), onSelect: () => this.showView('mode') });
+    // Primera vez sin partida guardada: la guía se ofrece en el menú (después queda abajo).
+    if (!run && !guideSeen()) {
+      menuItems.push({ label: 'GUÍA', labelKind: 'label', sublabel: 'aprendé a jugar en dos fallas · se puede saltar', accent: palette.blue, onSelect: () => this.startGuide() });
+    }
     const menu = new TextMenu(this, { x: this.screen.centerX, y: this.metrics.menuTop, items: menuItems, width: Math.min(320, this.screen.width - 40) });
     this.items.push(menu);
     this.drawRecords(this.metrics.menuTop + menu.height + 22);
@@ -200,6 +208,15 @@ export class MenuScene extends Phaser.Scene {
     this.starting = true;
     sfx.unlock();
     transitionTo(this, () => this.scene.start(sceneKey, data), { kind: 'fade' });
+  }
+
+  // Nivel guía: un turno de práctica con dos fallas guionadas, sin guardado.
+  startGuide() {
+    if (this.starting) return;
+    this.starting = true;
+    sfx.unlock();
+    const session = buildTutorialSession();
+    transitionTo(this, () => this.scene.start('plant', { session, run: null, tutorial: true }), { kind: 'loader', title: 'GUÍA' });
   }
 
   // Atajo de pruebas (?autostart=1): partida nueva con un todero, directo a la planta.
