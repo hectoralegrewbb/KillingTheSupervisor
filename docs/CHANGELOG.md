@@ -1,6 +1,6 @@
 # Historial de cambios
 
-## En prueba · Guía paso a paso · 2026-12-24
+## Guía paso a paso · 2026-12-24
 
 - La guía pide una cosa por vez y espera a que la hagas: mover el mapa, tocar la alarma, cada acción del combate, el taller y ACTIVIDADES.
 - **Combate en 4 pasos:** REPARAR, EXPLICAR, LLAVE ZURDA y terminar. Solo se puede tocar lo que pide el paso; lo demás queda bloqueado y al tocarlo dice por qué. HUIR está bloqueado siempre y explica qué pasa si huís en el juego. Si EXPLICAR ya convence al operario, se saltea la llave zurda.
