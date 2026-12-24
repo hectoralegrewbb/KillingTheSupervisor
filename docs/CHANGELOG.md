@@ -1,13 +1,21 @@
 # Historial de cambios
 
-## En prueba · Nivel guía y rescate del gameplay · 2026-12-24
+## En prueba · Guía paso a paso · 2026-12-24
+
+- La guía pide una cosa por vez y espera a que la hagas: mover el mapa, tocar la alarma, cada acción del combate, el taller y ACTIVIDADES.
+- **Combate en 4 pasos:** REPARAR, EXPLICAR, LLAVE ZURDA y terminar. Solo se puede tocar lo que pide el paso; lo demás queda bloqueado y al tocarlo dice por qué. HUIR está bloqueado siempre y explica qué pasa si huís en el juego. Si EXPLICAR ya convence al operario, se saltea la llave zurda.
+- Tarjeta nueva "Lo que no se puede": reparar a distancia, huir y salir a mitad de turno.
+- Los textos no dependen de la orientación de la pantalla. SALTAR GUÍA también funciona en medio del combate.
+- Pruebas: `tests/tutorial.mjs` suma el orden de pasos del combate.
+
+## Nivel guía y rescate del gameplay · 2026-12-24
 
 - **Guía:** un turno corto en una planta fija que enseña a jugar con dos fallas guionadas. La primera es de negligencia y se resuelve peleando (REPARAR, EXPLICAR, LLAVE ZURDA, paciencia). La segunda es de desgaste y va al taller. Cierra con ACTIVIDADES y la nota del parte. No suma récords ni toca la partida guardada.
 - Se salta en cualquier momento con SALTAR GUÍA. Aparece en el menú como GUÍA hasta verla una vez y queda siempre como enlace al pie. También abre con `?guia=1`.
 - **Rescate:** desde la rama de pulido del 18/12 se trajeron el faltazo, la gente encima, el rango por índice, la curva de días, los arreglos y el mapa con zoom. El pulido visual de esa rama (título animado, destellos de alarma, golpe de pausa, reloj rojo, teclado en tarjetas) quedó afuera porque choca con los efectos de 0.7.0.
 - Pruebas: `tests/tutorial.mjs` y `npm test`.
 
-## En prueba · Gameplay, faltazo y mapa con zoom · 2026-12-18
+## Gameplay, faltazo y mapa con zoom · 2026-12-18
 
 - **Faltazo:** salir a mitad de turno (menú o pestaña cerrada) ya no cambia la planta. Al continuar se repite el mismo día en la misma planta y se descuentan hasta 50 de oficio una vez por salida. La pausa lo avisa y CONTINUAR muestra el descuento. Una semilla forzada por URL no guarda récords.
 - **Gente encima:** cada persona presente y despierta resta 10% a la reparación (piso 65%). Explicar, LOTO, Llave zurda y aturdir vuelven a valer la pena. En simulación, el bot estratega aguanta 6,6 días en turno completo y el bruto 4,2 (antes 6,9 y 6,4).

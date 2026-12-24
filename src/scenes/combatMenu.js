@@ -97,7 +97,7 @@ export class CombatMenu {
     ids.forEach((id, index) => {
       const column = index % this.columns;
       const row = Math.floor(index / this.columns);
-      const config = this.buttonConfig(id);
+      const config = this.coachConfig(id, this.buttonConfig(id));
       this.buttons.push(new PixelButton(this.scene, {
         x: area.x + 8 + column * (width + gap),
         y: area.y + buttonsTop + row * (height + gap),
@@ -107,6 +107,19 @@ export class CombatMenu {
         ...config,
       }));
     });
+    // En la guía, el cursor arranca en el botón que hay que tocar.
+    const first = this.scene.coach ? this.buttons.findIndex((button) => button.enabled) : -1;
+    if (first > 0) {
+      this.cursor = first;
+      this.buttons.forEach((button, i) => button.setSelected(i === first));
+    }
+  }
+
+  // En la guía, lo que todavía no toca queda bloqueado y explica por qué.
+  coachConfig(id, config) {
+    const reason = this.scene.coach?.lockReason(id);
+    if (!reason) return config;
+    return { ...config, enabled: false, onDisabledClick: () => this.onInfo(reason) };
   }
 
   // Cosas de un solo uso que lleva en el bolsillo.
