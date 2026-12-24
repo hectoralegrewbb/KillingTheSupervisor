@@ -1,6 +1,6 @@
 # Historial de cambios
 
-## En prueba · Combate con respuesta · 2026-12-24
+## Combate con respuesta · 2026-12-24
 
 - Cada persona tiene una acción que la frena: pasante → LLAVE ZURDA, operario → MIRADA MTTO, calidad → EXPLICAR, seguridad → CANDADO LOTO, supervisor y Jefe → ¿Y LA OT?.
 - Acertarla convence un 35% de su paciencia de una y la deja callada una ronda (y mientras está callada no frena la reparación).
