@@ -14,21 +14,21 @@ const steps = {
     allow: ['reparar'],
     wrong: 'Todavía no. Primero tocá REPARAR.',
   },
-  explicar: {
-    title: 'PASO 2 DE 4 · CONVENCER',
-    text: 'Sumó menos de lo que dice el botón: con alguien encima reparás 10% más lento. Abrí HABILIDADES y tocá EXPLICAR.',
-    allow: ['skills', 'explicar'],
-    wrong: 'Todavía no. Abrí HABILIDADES y tocá EXPLICAR.',
+  respuesta: {
+    title: 'PASO 2 DE 4 · SU RESPUESTA',
+    text: 'Con alguien encima reparás 10% más lento. Arriba de cada uno dice qué lo frena: al operario, MIRADA. Abrí HABILIDADES y tocá MIRADA MTTO.',
+    allow: ['skills', 'mirada'],
+    wrong: 'Todavía no. Abrí HABILIDADES y tocá MIRADA MTTO.',
   },
   llave: {
     title: 'PASO 3 DE 4 · SACARLO',
-    text: 'Mientras esté, puede deshacerte el arreglo. LLAVE ZURDA gasta 20 de FOCO y lo saca 3 rondas. Tocala en HABILIDADES.',
+    text: 'Si sigue ahí, puede deshacerte el arreglo. LLAVE ZURDA gasta 20 de FOCO y lo saca 3 rondas. Tocala en HABILIDADES.',
     allow: ['skills', 'llaveZurda'],
     wrong: 'Todavía no. En HABILIDADES, tocá LLAVE ZURDA.',
   },
   libre: {
     title: 'PASO 4 DE 4 · TERMINAR',
-    text: 'Sin nadie encima reparás más rápido. Terminá con REPARAR. Ya podés usar todo: el MATE recupera paciencia y la CINTA es un parche que puede volver.',
+    text: 'Sin nadie encima reparás más rápido. Terminá con REPARAR. Ya podés usar todo: EXPLICAR sirve con cualquiera y el MATE recupera paciencia.',
     allow: freeActions,
     wrong: 'Eso no se puede en la guía.',
   },
@@ -64,8 +64,8 @@ export class CombatCoach {
     const someone = combat.presentEnemies().length > 0;
     const previous = this.step;
     this.prefix = '';
-    if (this.step === 'reparar' && actionId === 'reparar') this.step = someone ? 'explicar' : 'libre';
-    else if (this.step === 'explicar' && actionId === 'explicar') {
+    if (this.step === 'reparar' && actionId === 'reparar') this.step = someone ? 'respuesta' : 'libre';
+    else if (this.step === 'respuesta' && actionId === 'mirada') {
       if (!someone) this.prefix = '¡Se fue convencido! ';
       this.step = someone && combat.player.focus >= 20 ? 'llave' : 'libre';
     } else if (this.step === 'llave' && actionId === 'llaveZurda') this.step = 'libre';

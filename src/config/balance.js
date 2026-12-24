@@ -95,6 +95,8 @@ export const combatBalance = {
   // Cada persona mirando (presente y no aturdida) resta este % a la reparación.
   crowdRepairPenalty: 0.1,
   crowdRepairFloor: 0.65,
+  // Combate con respuesta: acertar la acción que pide cada persona convence este % de su paciencia.
+  answerConvincePct: 0.35,
 };
 
 export const productionBalance = {
