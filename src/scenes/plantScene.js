@@ -276,6 +276,7 @@ export class PlantScene extends Phaser.Scene {
       return;
     }
     if (this.ended || this.paused || this.inCombat) return;
+    this.guide?.update(seconds);
     if (this.guide?.holdsTime) {
       this.plantView.update(seconds);
       this.hud.update(0, this.describeTechStatus());
@@ -506,7 +507,7 @@ export class PlantScene extends Phaser.Scene {
         this.hud.setClockVisible(false);
         this.combatShade = this.add.rectangle(0, 0, this.scale.width, this.scale.height, palette.bgDeep, 0.64)
           .setOrigin(0).setScrollFactor(0).setDepth(500);
-        this.scene.launch('combat', { session: this.session, incidentId: incident ? incident.id : null, interceptArchetypeId, onComplete });
+        this.scene.launch('combat', { session: this.session, incidentId: incident ? incident.id : null, interceptArchetypeId, onComplete, coach: this.guide?.coachFor(incident) ?? null });
       }
       this.scene.pause();
     };

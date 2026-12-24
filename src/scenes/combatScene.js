@@ -22,6 +22,7 @@ export class CombatScene extends Phaser.Scene {
     this.incidentId = data.incidentId ?? null;
     this.interceptArchetypeId = data.interceptArchetypeId ?? null;
     this.onComplete = data.onComplete;
+    this.coach = data.coach ?? null;
   }
 
   create() {
@@ -37,8 +38,9 @@ export class CombatScene extends Phaser.Scene {
       view: this.view,
       area: layout.menuArea,
       onAction: (actionId, targetSlot) => this.playTurn(actionId, targetSlot),
-      onInfo: (text) => this.view.addLog(text, palette.red),
+      onInfo: (text) => (this.coach ? this.coach.notice(text) : this.view.addLog(text, palette.red)),
     });
+    this.coach?.attach(this, layout);
     this.playing = true;
     this.fastForward = false;
     this.time.timeScale = this.tweens.timeScale = 1 / this.speedFactor();
@@ -85,17 +87,21 @@ export class CombatScene extends Phaser.Scene {
     this.fastForward = false;
     this.time.timeScale = this.tweens.timeScale = 1 / this.speedFactor();
     if (this.combat.outcome) this.finish();
-    else this.menu.show();
+    else {
+      this.coach?.afterTurn(this.combat, this.lastActionId);
+      this.menu.show();
+    }
   }
 
   playTurn(actionId, targetSlot) {
     if (this.playing || this.finished) return;
     const events = this.combat.takeTurn(actionId, targetSlot);
     if (events.length === 1 && events[0].type === 'invalid') {
-      this.view.addLog(events[0].text, palette.red);
+      this.menu.onInfo(events[0].text);
       this.menu.show();
       return;
     }
+    this.lastActionId = actionId;
     this.runEvents(events);
   }
 
@@ -105,6 +111,15 @@ export class CombatScene extends Phaser.Scene {
     const events = this.combat.tickRealTime(Math.min(delta, 100) / 1000);
     this.view.setClock(this.session.timeText);
     if (events.length) this.runEvents(events);
+  }
+
+  // La guía se salta desde el combate: se cierra y la planta vuelve al menú.
+  leaveGuide(onLeave) {
+    if (this.finished) return;
+    this.finished = true;
+    this.scene.resume('plant');
+    this.scene.stop();
+    onLeave?.();
   }
 
   finish() {
