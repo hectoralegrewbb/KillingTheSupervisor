@@ -22,6 +22,8 @@ export const messages = {
   'automation.step': { 'es-AR': 'Paso ', en: 'Step ' },
   'automation.threshold': { 'es-AR': '   ·   Umbral ', en: '   ·   Threshold ' },
   'combatSystem.paperwork': { 'es-AR': 'Los trámites no se arreglan con herramientas.', en: 'Tools won’t fix paperwork.' },
+  'combatMenu.answer': { 'es-AR': 'para {name}', en: 'for {name}' },
+  'combatMenu.hasAnswer': { 'es-AR': 'hay respuesta', en: 'answer here' },
   'combatMenu.back': { 'es-AR': 'VOLVER', en: 'BACK' },
   'combatMenu.blocked': { 'es-AR': 'NO PODÉS ACTUAR', en: 'TURN BLOCKED' },
   'combatMenu.fast': { 'es-AR': 'TOCÁ LA PANTALLA PARA ACELERAR >>', en: 'TAP TO SPEED UP >>' },

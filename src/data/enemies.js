@@ -12,6 +12,8 @@ export const enemyArchetypes = {
     id: 'pasante',
     name: 'Pasante',
     shortName: 'PASANTE',
+    // Respuesta: la acción que más lo frena (convence más y lo deja callado una ronda).
+    answer: { action: 'llaveZurda', tag: 'LLAVE', hint: 'Al pasante se lo saca con la llave zurda.', line: 'Vuelve rojo de vergüenza. Ya entendió.' },
     title: 'Pasante de Ingeniería',
     rank: 0,
     hp: 25,
@@ -33,6 +35,8 @@ export const enemyArchetypes = {
     id: 'operario',
     name: 'Operario',
     shortName: 'OPERARIO',
+    // Respuesta: la acción que más lo frena (convence más y lo deja callado una ronda).
+    answer: { action: 'mirada', tag: 'MIRADA', hint: 'Al operario lo frena una mirada de mantenimiento.', line: 'Con una mirada entiende que no se toca nada.' },
     title: 'Operario de línea',
     rank: 1,
     hp: 40,
@@ -55,6 +59,8 @@ export const enemyArchetypes = {
     id: 'calidad',
     name: 'Calidad',
     shortName: 'CALIDAD',
+    // Respuesta: la acción que más lo frena (convence más y lo deja callado una ronda).
+    answer: { action: 'explicar', tag: 'EXPLICAR', hint: 'Calidad se convence con datos: explicale.', line: '"Así sí, con datos." Lo anota todo.' },
     title: 'Checker de Calidad',
     rank: 2,
     hp: 50,
@@ -76,6 +82,8 @@ export const enemyArchetypes = {
     id: 'seguridad',
     name: 'Seguridad e H.',
     shortName: 'SEGURIDAD',
+    // Respuesta: la acción que más lo frena (convence más y lo deja callado una ronda).
+    answer: { action: 'candadoLoto', tag: 'LOTO', hint: 'Seguridad quiere ver el candado LOTO.', line: '"Candado y tarjeta. Así se trabaja."' },
     title: 'Seguridad e Higiene',
     rank: 2,
     hp: 55,
@@ -97,6 +105,8 @@ export const enemyArchetypes = {
     id: 'supervisor',
     name: 'Supervisor',
     shortName: 'SUPERVISOR',
+    // Respuesta: la acción que más lo frena (convence más y lo deja callado una ronda).
+    answer: { action: 'pedirOt', tag: 'OT', hint: 'Al supervisor se lo frena pidiendo la OT.', line: 'Se queda buscando la OT en el celular.' },
     title: 'Supervisor de Producción',
     rank: 3,
     hp: 60,
@@ -118,6 +128,8 @@ export const enemyArchetypes = {
     id: 'jefe',
     name: 'Jefe de Planta',
     shortName: 'JEFE',
+    // Respuesta: la acción que más lo frena (convence más y lo deja callado una ronda).
+    answer: { action: 'pedirOt', tag: 'OT', hint: 'Al Jefe se lo frena pidiendo la OT.', line: 'Se va a buscar quién firmó la OT.' },
     title: 'Jefe de Planta',
     rank: 4,
     hp: 100,

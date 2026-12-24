@@ -199,8 +199,33 @@ export class CombatSystem {
       const handler = playerEffectHandlers[effect.type];
       if (handler) events.push(...handler(this, effect, target, action));
     }
+    events.push(...this.answerBonus(actionId, action, target));
     events.push(...this.spendMinutes(action.minutes));
     return events;
+  }
+
+  // Combate con respuesta: cada persona tiene una acción que la frena más.
+  // Acertarla convence una parte fija de su paciencia y lo deja callado una ronda.
+  answerBonus(actionId, action, target) {
+    const affected = action.target === 'enemy' ? [target].filter(Boolean) : this.presentEnemies();
+    const events = [];
+    for (const enemy of affected) {
+      const answer = enemy.archetype.answer;
+      if (enemy.gone || answer?.action !== actionId) continue;
+      this.answersHit = (this.answersHit ?? 0) + 1;
+      events.push({ type: 'log', text: `¡Respuesta justa! ${enemy.archetype.name}: ${answer.line}` });
+      events.push(...this.damageEnemy(enemy, Math.round(enemy.maxHp * combatBalance.answerConvincePct * this.persuasionMultiplier()), true));
+      if (!enemy.gone && enemy.awayRounds === 0) {
+        enemy.stunned = 1;
+        events.push({ type: 'enemyStatus', slot: enemy.slot, status: 'aturdido', text: `${enemy.archetype.name} se queda callado una ronda.` });
+      }
+    }
+    return events;
+  }
+
+  // La acción que pide alguien presente, si la hay (para resaltarla en el menú).
+  answerFor(actionId) {
+    return this.presentEnemies().find((enemy) => enemy.archetype.answer?.action === actionId) ?? null;
   }
 
   enemyPhase() {
@@ -422,7 +447,7 @@ export class CombatSystem {
       usedOnce: new Set(),
     };
     const quotes = intercept ? archetype.interceptLines : archetype.introLines;
-    return { type: 'enemyJoined', hp: maxHp, slot, archetypeId, quote: drawLine(this.session, this.rng, quotes), text: `Llegó: ${archetype.title}.` };
+    return { type: 'enemyJoined', hp: maxHp, slot, archetypeId, quote: drawLine(this.session, this.rng, quotes), text: `Llegó: ${archetype.title}.${archetype.answer ? ` ${archetype.answer.hint}` : ''}` };
   }
 
   syncCrowd() {

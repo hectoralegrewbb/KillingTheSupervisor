@@ -190,6 +190,8 @@ export class CombatView {
     const name = scene.add.text(x, y - 92, archetype.shortName, textStyle('label')).setOrigin(0.5).setDepth(11);
     const bar = new PixelBar(scene, { x: x - 28, y: y - 84, width: 56, height: 5, color: palette.red, depth: 11 }).withTrail();
     const status = scene.add.text(x, y + 4, '', textStyle('label', { color: css(palette.amber) })).setOrigin(0.5, 0).setDepth(11);
+    // Lo que lo frena, a la vista: así se elige la habilidad sin adivinar.
+    const answer = scene.add.text(x, y - 106, archetype.answer?.tag ?? '', textStyle('label', { color: css(palette.green), backgroundColor: css(palette.bgDeep) })).setPadding(3, 1, 3, 1).setOrigin(0.5).setDepth(11);
     const zone = scene.add.zone(x - 32, y - 100, 64, 104).setOrigin(0).setDepth(12);
     return {
       slot: slotIndex,
@@ -197,10 +199,12 @@ export class CombatView {
       name,
       bar,
       status,
+      answer,
       zone,
       destroy() {
         sprite.destroy();
         name.destroy();
+        answer.destroy();
         bar.destroy();
         status.destroy();
         zone.destroy();
@@ -391,6 +395,7 @@ export class CombatView {
       view.name.setVisible(false);
       view.bar.setVisible(false);
       view.status.setVisible(false);
+      view.answer.setVisible(false);
       view.sprite.setFlipX(false);
       this.scene.tweens.add({ targets: view.sprite, x: reducedMotion() ? x : this.layout.width + 60, alpha: 0.2, duration: 650 * Math.max(speed, 0.5), onComplete: () => view.destroy() });
     }

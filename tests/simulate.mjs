@@ -64,6 +64,9 @@ const bots = {
       return { actionId: 'explicar', targetSlot: target?.slot ?? null };
     }
     const remaining = combat.incident.required - combat.incident.progress;
+    // Combate con respuesta: si alguien tiene la suya a mano, se la da.
+    const asker = present.find((enemy) => enemy.archetype.answer && enemy.hp > enemy.maxHp * 0.25 && can(enemy.archetype.answer.action));
+    if (asker && remaining > 30) return { actionId: asker.archetype.answer.action, targetSlot: asker.slot };
     const jefe = find('jefe');
     if (jefe && remaining > 40 && can('facturas')) return { actionId: 'facturas', targetSlot: jefe.slot };
     if (find('operario', 'pasante') && remaining > 45 && can('candadoLoto')) return { actionId: 'candadoLoto' };

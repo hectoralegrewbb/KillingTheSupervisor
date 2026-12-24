@@ -5,7 +5,7 @@
   "type": "module",
   "description": "RPG por turnos absurdo de mantenimiento industrial (Phaser 3).",
   "scripts": {
-    "test": "node tests/runRules.mjs && node tests/tutorial.mjs && node tests/polish.mjs && node tests/gear.mjs && node tests/workshop.mjs && node tests/locale.mjs && node tests/siren.mjs && node tests/readingAndGames.mjs && node tests/nightShift.mjs && node tests/quiet.mjs && node tests/dispatch.mjs && node tests/regression.mjs && node tests/simulate.mjs",
+    "test": "node tests/runRules.mjs && node tests/tutorial.mjs && node tests/answers.mjs && node tests/polish.mjs && node tests/gear.mjs && node tests/workshop.mjs && node tests/locale.mjs && node tests/siren.mjs && node tests/readingAndGames.mjs && node tests/nightShift.mjs && node tests/quiet.mjs && node tests/dispatch.mjs && node tests/regression.mjs && node tests/simulate.mjs",
     "serve": "npx --yes http-server -c-1 -p 8080 ."
   }
 }

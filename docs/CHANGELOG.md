@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## En prueba · Combate con respuesta · 2026-12-24
+
+- Cada persona tiene una acción que la frena: pasante → LLAVE ZURDA, operario → MIRADA MTTO, calidad → EXPLICAR, seguridad → CANDADO LOTO, supervisor y Jefe → ¿Y LA OT?.
+- Acertarla convence un 35% de su paciencia de una y la deja callada una ronda (y mientras está callada no frena la reparación).
+- Se ve sin adivinar: la respuesta aparece en verde arriba del nombre, el log la dice cuando la persona llega, el botón que la tiene se pinta de verde con "para PERSONA" y HABILIDADES avisa "hay respuesta".
+- La guía enseña la respuesta en el paso 2 del combate (MIRADA MTTO al operario).
+- Simulación (turno completo, día 1): el estratega baja de 6,3 a 5,1 rondas por reparación y de 0,23 a 0,03 colapsos; en partida aguanta 10,8 días contra 5,6 del bruto (antes 8,6 contra 4,8). En exprés casi no cambia.
+- Pruebas: `tests/answers.mjs` y `npm test`.
+
 ## Guía paso a paso · 2026-12-24
 
 - La guía pide una cosa por vez y espera a que la hagas: mover el mapa, tocar la alarma, cada acción del combate, el taller y ACTIVIDADES.

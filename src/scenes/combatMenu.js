@@ -129,7 +129,11 @@ export class CombatMenu {
 
   buttonConfig(id) {
     const items = this.session.tech.items;
-    if (id === 'skills') return { label: tr('combatMenu.skills'), sublabel: `${tr('combatMenu.focusLabel')} ${Math.round(this.combat.player.focus)}`, onClick: () => this.render('skills') };
+    if (id === 'skills') {
+      const hasAnswer = actionMenus.skills.some((skill) => this.combat.answerFor(skill));
+      const focus = `${tr('combatMenu.focusLabel')} ${Math.round(this.combat.player.focus)}`;
+      return { label: tr('combatMenu.skills'), sublabel: hasAnswer ? `${focus} · ${tr('combatMenu.hasAnswer')}` : focus, accent: hasAnswer ? palette.green : palette.yellow, onClick: () => this.render('skills') };
+    }
     if (id === 'tecnicas') return { label: tr('combatMenu.tech'), sublabel: tr('combatMenu.skillTree'), accent: palette.orange, onClick: () => this.render('tecnicas') };
     if (id === 'bolsillo') return { label: tr('combatMenu.pocket'), sublabel: tr('combatMenu.pocketHint', { n: this.pocketCount() }), accent: palette.blue, onClick: () => this.render('bolsillo') };
     if (id === 'items') return { label: 'ITEMS', sublabel: `mate x${items.mate} · ${this.pocketCount() ? `${tr('combatMenu.pocket').toLowerCase()} x${this.pocketCount()}` : `${tr('combatMenu.tape')} x${items.cinta}`}`, onClick: () => this.render('items') };
@@ -139,11 +143,12 @@ export class CombatMenu {
     const held = action.pocketItem ? this.session.gear.pocket.filter((item) => item === action.pocketItem).length : 0;
     const count = action.item ? ` x${items[action.item]}` : held > 1 ? ` x${held}` : '';
     const cost = `${action.minutes}'${action.focusCost ? ` ${action.focusCost}F` : ''}`;
+    const asker = this.combat.answerFor(id);
     return {
       label: `${actionName(action)}${count}`,
-      sublabel: `${cost} · ${actionHint(action)}`,
+      sublabel: asker ? `${cost} · ${tr('combatMenu.answer', { name: asker.archetype.shortName })}` : `${cost} · ${actionHint(action)}`,
       enabled: availability.enabled,
-      accent: id === 'reparar' ? palette.green : palette.yellow,
+      accent: id === 'reparar' || asker ? palette.green : palette.yellow,
       onClick: () => this.choose(id),
       onDisabledClick: () => this.onInfo(availability.reason),
     };
