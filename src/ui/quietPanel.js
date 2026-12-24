@@ -197,7 +197,7 @@ export function openQuiet(scene, selected = null, role = null) {
       element(root, 'small', line.productName + ' · ' + line.rate + ' paq/min · ' + machine.modules + ' módulos');
     }
     if (q.canInspect(machine)) {
-      element(root, 'p', 'Acierto · +10 oficio y menor riesgo por 90 min de turno.');
+      element(root, 'p', 'Acierto · +10 oficio y menor riesgo por 150 min de turno.');
       button(root, 'Iniciar · ' + inspections[type], () => challenge(machine, type));
     } else {
       const left = Math.ceil((q.protectedUntil.get(machine.id) ?? 0) - session.now);
@@ -251,7 +251,7 @@ export function openQuiet(scene, selected = null, role = null) {
       if (!valid()) return;
       if (q.inspect(machine, ok)) {
         sfx.play(type === 'lubricacion' ? 'air' : 'tool');
-        done('Inspección OK · +10 oficio · Menor riesgo 90 min');
+        done('Inspección OK · +10 oficio · Menor riesgo 150 min');
       } else done('Lectura incorrecta. Podés volver a intentar.', false);
     };
     const alternate = nextVariant(q, type);

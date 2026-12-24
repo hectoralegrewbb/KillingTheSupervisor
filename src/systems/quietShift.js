@@ -38,12 +38,12 @@ export class QuietShift {
   }
 
   risk(id) {
-    return this.protectedUntil.get(id) > this.session.now ? 0.45 : 1;
+    return this.protectedUntil.get(id) > this.session.now ? 0.3 : 1;
   }
 
   inspect(machine, correct) {
     if (!this.canInspect(machine) || correct !== true) return false;
-    this.protectedUntil.set(machine.id, this.session.now + 90);
+    this.protectedUntil.set(machine.id, this.session.now + 150);
     this.session.earnOficio(10, 'preventivo');
     return true;
   }

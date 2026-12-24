@@ -279,13 +279,15 @@ export function speechBubble(scene, x, y, text, { maxWidth = 160, duration = 150
     fixToCamera(container);
     const place = () => {
       const { map, minimap } = scene.screenLayout;
-      const camera = scene.cameras.main;
-      const px = speaker.x - camera.scrollX, py = speaker.y - camera.scrollY;
+      const zoom = scene.cameraController?.zoom ?? 1;
+      const point = scene.cameraController ? scene.cameraController.worldToScreen(speaker.x, speaker.y)
+        : { x: speaker.x - scene.cameras.main.scrollX, y: speaker.y - scene.cameras.main.scrollY };
+      const px = point.x, py = point.y;
       const leftEdge = map.x + 4, rightEdge = map.x + map.width - width - 4;
       const sx = Math.max(leftEdge, Math.min(rightEdge, Math.round(px - width / 2)));
       const topEdge = map.y + 5;
       const bottomEdge = (sx + width >= minimap.x ? minimap.y : map.y + map.height) - height - 8;
-      const above = py - speaker.displayHeight - height - 7;
+      const above = py - speaker.displayHeight * zoom - height - 7;
       container.setPosition(sx, Math.round(Math.max(topEdge, Math.min(bottomEdge, above < topEdge ? py + 5 : above))));
       const hidden = Boolean(scene.paused || scene.quietDialog?.open || scene.hud.toasts.active);
       container.setVisible(!hidden);

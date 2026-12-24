@@ -39,8 +39,8 @@ for (const machine of plant.machines.slice(0, 4)) {
 }
 assert.equal(quiet.inspect(plant.machines[4], true), false);
 assert.equal(session.oficio.earned, 40);
-assert.equal(session.director.risk(first.id), 0.45);
-session.clock.elapsed = 90;
+assert.equal(session.director.risk(first.id), 0.3);
+session.clock.elapsed = 150;
 assert.equal(quiet.risk(first.id), 1);
 assert.equal(quiet.talk('invalid'), false);
 assert.ok(quiet.talk('operario'));

@@ -1,5 +1,23 @@
 # Historial de cambios
 
+## En prueba · Nivel guía y rescate del gameplay · 2026-12-24
+
+- **Guía:** un turno corto en una planta fija que enseña a jugar con dos fallas guionadas. La primera es de negligencia y se resuelve peleando (REPARAR, EXPLICAR, LLAVE ZURDA, paciencia). La segunda es de desgaste y va al taller. Cierra con ACTIVIDADES y la nota del parte. No suma récords ni toca la partida guardada.
+- Se salta en cualquier momento con SALTAR GUÍA. Aparece en el menú como GUÍA hasta verla una vez y queda siempre como enlace al pie. También abre con `?guia=1`.
+- **Rescate:** desde la rama de pulido del 18/12 se trajeron el faltazo, la gente encima, el rango por índice, la curva de días, los arreglos y el mapa con zoom. El pulido visual de esa rama (título animado, destellos de alarma, golpe de pausa, reloj rojo, teclado en tarjetas) quedó afuera porque choca con los efectos de 0.7.0.
+- Pruebas: `tests/tutorial.mjs` y `npm test`.
+
+## En prueba · Gameplay, faltazo y mapa con zoom · 2026-12-18
+
+- **Faltazo:** salir a mitad de turno (menú o pestaña cerrada) ya no cambia la planta. Al continuar se repite el mismo día en la misma planta y se descuentan hasta 50 de oficio una vez por salida. La pausa lo avisa y CONTINUAR muestra el descuento. Una semilla forzada por URL no guarda récords.
+- **Gente encima:** cada persona presente y despierta resta 10% a la reparación (piso 65%). Explicar, LOTO, Llave zurda y aturdir vuelven a valer la pena. En simulación, el bot estratega aguanta 6,6 días en turno completo y el bruto 4,2 (antes 6,9 y 6,4).
+- **Rango por índice de turno:** cumplimiento ± líneas rotas (−2%), colapsos (−2%), parches que vuelven (−1%) y reparaciones limpias (+0,5%, tope +3%). El castigo total tiene tope de −10%. El parte muestra el índice.
+- **Curva de días:** fallas +10% por día (tope ×2,4), la gente llega 4,5% antes y aguanta 4% más por día. Preventivo: riesgo ×0,3 durante 150 min. Medio oficial: 4 niveles y 300 de oficio.
+- **Arreglos:** frase rota del pasante, textos sin género fijo, sin cinta ni puenteo en fallas de papeles, recurrencias que se perdían con la máquina ocupada, aviso de segundo aire siempre.
+- **Mapa con zoom:** en vertical la planta llena el alto disponible; en horizontal se ve entera. Pellizcar (táctil), Ctrl+rueda o + y − (PC) hacen zoom; 0 lo restablece. La UI va en su propia cámara y no se agranda.
+- **Pantallas:** alarmas en dos renglones en el panel lateral, estado del técnico en dos renglones, panel lateral algo más ancho y menú centrado en pantallas altas.
+- Pruebas: `tests/runRules.mjs` y `npm test`.
+
 ## 0.7.0 · Equipo, bolsillo y auditorías 5S · 2026-12-23
 
 - 39 ítems. 28 se equipan en cuatro ranuras y funcionan solos. 11 son de un solo uso y se gastan en las peleas desde ITEMS → BOLSILLO. Tres piezas del mismo conjunto (EPP, siesta o papeles) dan un extra.

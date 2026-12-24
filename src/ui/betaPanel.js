@@ -36,6 +36,15 @@ export function panel(scene, title, closeText, onClose) {
   return root;
 }
 
+// La guía jugable cuenta como haber visto el instructivo de primer turno.
+export function markGuideSeen() {
+  writeJson(tutorialKey, true);
+}
+
+export function guideSeen() {
+  return readJson(tutorialKey, false) === true;
+}
+
 export function guide(scene, start) {
   if (readJson(tutorialKey, false) === true) return start();
   const root = panel(scene, 'PRIMER TURNO', 'Saltar', () => {
@@ -43,7 +52,7 @@ export function guide(scene, start) {
     start();
   });
   for (const [label, text] of [
-    ['01  ·  Elegí una alarma', 'Tocá una falla para caminar hasta la máquina. Sin alarmas, tocá ACTIVIDADES para revisar equipos, hablar o cebar mate.'],
+    ['01  ·  Elegí una alarma', 'Tocá una falla para caminar hasta la máquina. Arrastrá para mover el mapa y pellizcá (o Ctrl+rueda, + y −) para hacer zoom. Sin alarmas, tocá ACTIVIDADES para revisar equipos, hablar o cebar mate.'],
     ['02  ·  Recuperá la línea', 'Repará, convencé a quienes te frenan o resolvé el minijuego. Cuidá la paciencia y el foco.'],
     ['03  ·  Cumplí el plan', 'Cada 6 cajas sale un pallet. El retiro muestra puntos de producción. En pausa podés ver objetivos y medallas.'],
   ]) {

@@ -16,6 +16,10 @@ export const firedRankId = 'F';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+// Faltazo: salir a mitad de turno (menú o pestaña cerrada) no rerolea la planta.
+// El día se repite en la misma planta y se descuenta oficio una sola vez por salida.
+export const abandonPenalty = 50;
+
 export function readRun() {
   const run = readJson(runKey, null);
   if (!run || typeof run.day !== 'number') return null;
@@ -24,7 +28,24 @@ export function readRun() {
   // Partidas anteriores al equipo: arrancan con lo del oficio.
   run.tech.gear = normalizeGear(run.tech.gear, run.tech.classId);
   if (!run.tech.gear.seed) run.tech.gear.seed = randomSeedCode();
+  settleAbandon(run);
   return run;
+}
+
+// Idempotente: el descuento se aplica una vez por intento abandonado.
+function settleAbandon(run) {
+  const pending = run.inProgress;
+  if (!pending || pending.day !== run.day || pending.penalized) return;
+  pending.penalized = true;
+  pending.abandons = (pending.abandons ?? 0) + 1;
+  pending.lastPenalty = Math.min(abandonPenalty, run.tech.oficio ?? 0);
+  run.tech = { ...run.tech, oficio: (run.tech.oficio ?? 0) - pending.lastPenalty };
+  saveRun(run);
+}
+
+export function abandonInfo(run) {
+  const pending = run?.inProgress;
+  return pending?.day === run?.day && pending.penalized ? { abandons: pending.abandons, penalty: pending.lastPenalty } : null;
 }
 
 export function saveRun(run) {
@@ -33,9 +54,15 @@ export function saveRun(run) {
 }
 
 // Turno del día actual de la partida, con su técnico (planta nueva salvo semilla fija).
+// Al fichar queda registrado el intento: si no se llega al parte, se retoma la misma planta.
 export function createDaySession(run, seed = null) {
-  const session = new ShiftSession({ seed: seed ?? randomSeedCode(), modeId: run.modeId, day: run.day, tech: run.tech });
+  const pending = run.inProgress?.day === run.day ? run.inProgress : null;
+  const daySeed = seed ?? pending?.seed ?? randomSeedCode();
+  const session = new ShiftSession({ seed: daySeed, modeId: run.modeId, day: run.day, tech: run.tech });
   run.rotation = bindRotation(session.miscRng, run.rotation);
+  if (seed) run.seeded = true;
+  run.inProgress = { day: run.day, seed: daySeed, abandons: pending?.abandons ?? 0, penalized: false };
+  saveRun(run);
   return session;
 }
 
@@ -55,8 +82,10 @@ export function completeDay(run, report) {
     history: [...run.history, { day: run.day, rank: report.rank.id, score: report.score }],
     tech: { ...run.tech, oficio, gear },
   };
+  delete updated.inProgress;
   if (report.rank.id === firedRankId) {
     removeKey(runKey);
+    if (run.seeded) return { fired: true, run: updated, isRecord: false, rankBonus: 0 };
     const isRecord = saveBestRun(run.modeId, { days: run.day, totalScore: updated.totalScore, date: today() });
     return { fired: true, run: updated, isRecord, rankBonus: 0 };
   }

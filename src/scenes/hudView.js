@@ -130,18 +130,22 @@ export class HudView {
     const scene = this.scene;
     const rect = this.alarmRect;
     const entryWidth = rect.width - 8;
+    // Panel angosto (horizontal): la falla se lee completa en dos renglones.
+    this.detailLines = this.alarmRect.width < 300 ? 2 : 1;
+    this.entryHeight = entryHeight + (this.detailLines - 1) * 11;
     this.titleChars = Math.max(6, Math.floor((entryWidth - 44) / labelCharWidth));
     this.detailChars = Math.max(8, Math.floor((entryWidth - 12) / bodyCharWidth));
     this.alarmHeader = this.fixed(scene.add.text(rect.x + 8, rect.y + 6, tr('hudView.alarms'), textStyle('label', { color: css(palette.yellow) })).setDepth(85));
-    const maxEntries = Math.max(1, Math.floor((rect.height - listTop - 14) / entryHeight));
+    const maxEntries = Math.max(1, Math.floor((rect.height - listTop - 14) / this.entryHeight));
     this.entries = [];
     for (let index = 0; index < maxEntries; index++) {
-      const y = rect.y + listTop + index * entryHeight;
+      const y = rect.y + listTop + index * this.entryHeight;
       const background = this.fixed(scene.add.graphics().setDepth(84));
       const title = this.fixed(scene.add.text(rect.x + 8, y + 4, '', textStyle('label')).setDepth(85));
       const minutes = this.fixed(scene.add.text(rect.x + rect.width - 8, y + 4, '', textStyle('label')).setOrigin(1, 0).setDepth(85));
-      const detail = this.fixed(scene.add.text(rect.x + 8, y + 14, '', textStyle('body', { color: css(palette.muted) })).setDepth(85));
-      const zone = this.fixed(scene.add.zone(rect.x + 4, y, entryWidth, entryHeight - 2).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(86));
+      const detail = this.fixed(scene.add.text(rect.x + 8, y + 14, '', textStyle('body', { color: css(palette.muted), lineSpacing: -4 })).setDepth(85));
+      if (this.detailLines > 1) detail.setWordWrapWidth(entryWidth - 12).setMaxLines(this.detailLines);
+      const zone = this.fixed(scene.add.zone(rect.x + 4, y, entryWidth, this.entryHeight - 2).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(86));
       // Botón AYU: manda al medio oficial (si lo compraste y la falla es simple).
       const helperButton = this.fixed(scene.add.text(rect.x + rect.width - 8, y + 15, tr('hudView.helper'), textStyle('label', { color: css(palette.blue) })).setOrigin(1, 0).setDepth(87).setPadding(4, 3, 4, 3).setVisible(false));
       helperButton.setInteractive({ useHandCursor: true });
@@ -154,7 +158,7 @@ export class HudView {
       });
       this.entries.push(entry);
     }
-    this.moreText = this.fixed(scene.add.text(rect.x + 8, rect.y + listTop + maxEntries * entryHeight, '', textStyle('label', { color: css(palette.red) })).setDepth(85));
+    this.moreText = this.fixed(scene.add.text(rect.x + 8, rect.y + listTop + maxEntries * this.entryHeight, '', textStyle('label', { color: css(palette.red) })).setDepth(85));
     const height = Math.min(80, Math.floor((rect.height - listTop - 20) / 2));
     const action = {
       x: rect.x + 5, width: rect.width - 10, height, labelKind: 'bodyLarge', depth: 88, fixed: true,
@@ -240,9 +244,9 @@ export class HudView {
       const color = incident.broken ? palette.purple : incident.lineIds.length > 1 ? palette.red : palette.amber;
       const fresh = downtime < 4 && this.blink;
       entry.background.fillStyle(fresh ? color : palette.panel, fresh ? 0.35 : 1);
-      entry.background.fillRect(entry.x, entry.y, entry.width, entryHeight - 3);
+      entry.background.fillRect(entry.x, entry.y, entry.width, this.entryHeight - 3);
       entry.background.fillStyle(color, 1);
-      entry.background.fillRect(entry.x, entry.y, 2, entryHeight - 3);
+      entry.background.fillRect(entry.x, entry.y, 2, this.entryHeight - 3);
       const machine = session.plant.machineById.get(incident.machineId);
       const where = machine.stage === 'silos' ? machine.label : `${machine.lineId} ${stages[machine.stage].short}`;
       entry.title.setText(truncate(where, this.titleChars)).setColor(css(color));
@@ -255,7 +259,7 @@ export class HudView {
         const status = helper.state === 'working' ? `${Math.round(helper.progress * 100)}%` : 'en camino';
         entry.detail.setText(truncate(`AYUDANTE ${status}`, this.detailChars)).setColor(css(palette.blue));
       } else {
-        const chars = canSendHelper ? this.detailChars - 5 : this.detailChars;
+        const chars = (canSendHelper ? this.detailChars - 5 : this.detailChars) * this.detailLines;
         entry.detail.setText(truncate(incident.broken ? `ROTA · ${incident.name}` : incident.name, chars)).setColor(css(palette.muted));
       }
     });
